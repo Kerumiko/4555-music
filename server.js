@@ -6,8 +6,7 @@ const path = require('path');
 const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const http = require('http');
-const { mountQueue } = require('./lib/queue');
-const twitchRewards = require('./lib/twitch-rewards');
+const store = require('./lib/store-cloud');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -21,16 +20,13 @@ const SESSION_DAYS = 30;
 const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 
 // ---------- хранилище ----------
-function loadDb() {
-  if (!fs.existsSync(DB_FILE)) return { users: [], sessions: [] };
-  return JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); // битый файл: падаем, не затираем
-}
-function saveDb() {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-  fs.writeFileSync(DB_FILE + '.tmp', JSON.stringify(db, null, 2));
-  fs.renameSync(DB_FILE + '.tmp', DB_FILE);
-}
-const db = loadDb();
+async function main() {
+  await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
+  const { mountQueue } = require('./lib/queue');
+  const twitchRewards = require('./lib/twitch-rewards');
+
+  let db = store.get('users', { users: [], sessions: [] });
+  function saveDb() { store.set('users', db); }
 
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -180,15 +176,8 @@ app.get('/api/auth/me', (req, res) => {
 
 // вход через Twitch: шаг 1. State хранится на диске — перезапуск сервера
 // не должен обрывать已进入ный логин.
-const PENDING_FILE = path.join(__dirname, 'data', 'twitch-pending.json');
-function loadPending() {
-  try { return JSON.parse(fs.readFileSync(PENDING_FILE, 'utf8')); } catch { return {}; }
-}
-function savePending(obj) {
-  fs.mkdirSync(path.dirname(PENDING_FILE), { recursive: true });
-  fs.writeFileSync(PENDING_FILE + '.tmp', JSON.stringify(obj));
-  fs.renameSync(PENDING_FILE + '.tmp', PENDING_FILE);
-}
+function loadPending() { return store.get('twitchPending', {}); }
+function savePending(obj) { store.set('twitchPending', obj); }
 app.get('/auth/twitch', (req, res) => {
   if (!TW_ID) return res.status(500).send('Не задан TWITCH_CLIENT_ID в .env');
   const state = crypto.randomBytes(16).toString('hex');
@@ -301,3 +290,6 @@ app.use((err, req, res, next) => {
 Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
 
 server.listen(PORT, () => console.log(`Открой: http://localhost:${PORT}`));
+}
+
+main().catch(e => { console.error('[main]', e); process.exit(1); });
