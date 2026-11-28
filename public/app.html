@@ -207,6 +207,7 @@
         <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
       </div>
       <div class="row" style="margin-top:14px">
+        <button id="btnAddTrack" class="sm ok">➕ Добавить трек</button>
         <button id="btnSkip" class="sm">⏭ Пропустить текущий</button>
         <button id="btnPlayer" class="sm">🎬 Открыть плеер</button>
         <button id="btnOut2" class="sm bad">Выйти из аккаунта</button>
@@ -428,6 +429,10 @@ $('#banForm').onsubmit = async e => {
   } catch (err) { toast(err.message, true); }
 };
 
+$('#btnAddTrack').onclick = () => {
+  document.getElementById('sec-order').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setTimeout(() => $('#url').focus(), 350);
+};
 $('#btnRefresh').onclick = () => { load(); toast('Обновлено'); };
 $('#btnSkip').onclick = () => act('skip');
 $('#btnPlayer').onclick = () => window.open('/player', '_blank');
