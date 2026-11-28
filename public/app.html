@@ -125,6 +125,11 @@
     <div id="queueBox"></div>
   </section>
 
+  <section id="sec-pending" hidden>
+    <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
+    <div id="pendingBox"></div>
+  </section>
+
   <section id="sec-order">
     <h2><span class="dot"></span>Заказать видео с YouTube</h2>
     <div class="panel">
@@ -181,9 +186,6 @@
         </form>
       </div>
     </div>
-
-    <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
-    <div id="pendingBox"></div>
   </section>
 
   <section id="sec-cabinet">
@@ -284,6 +286,8 @@ function render(s) {
     : `<div class="empty">Очередь пуста</div>`;
 
   const pending = s.pending || [];
+  // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
+  $('#sec-pending').hidden = !owner || !pending.length;
   $('#pendingCount').textContent = pending.length ? `· ${pending.length}` : '';
   $('#pendingBox').innerHTML = pending.length
     ? pending.map(i => card(i, 'на проверке', 'pending',
