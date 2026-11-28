@@ -16,17 +16,17 @@
 <body>
 <div id="yt"></div>
 <div id="start">▶ Нажми, чтобы включить звук</div>
-<div id="dbg">ожидание…</div>
+<div id="dbg">подключение…</div>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const KEY = params.get('key') || '';
-const OBS = params.get('obs') === '1';   // в OBS кнопка старта не нужна
+const OBS = params.get('obs') === '1';
 const dbg = t => document.getElementById('dbg').textContent = t;
 const startBox = document.getElementById('start');
 
 let player = null, ready = false, pending = null;
-let curId = null, sentId = null;
+let curId = null, startSent = null;
 
 startBox.onclick = () => {
   startBox.classList.remove('on');
@@ -39,10 +39,14 @@ function onYouTubeIframeAPIReady() {
     events: {
       onReady: () => { ready = true; if (pending) apply(pending); },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) { startBox.classList.remove('on'); dbg('играет'); }
-        if (e.data === YT.PlayerState.ENDED) finish();
+        if (e.data === YT.PlayerState.PLAYING) {
+          startBox.classList.remove('on');
+          dbg('играет');
+          if (curId && startSent !== curId) { startSent = curId; report('started'); }
+        }
+        if (e.data === YT.PlayerState.ENDED) { dbg('трек закончен'); report('next'); }
       },
-      onError: e => { dbg('ошибка YouTube, код ' + e.data + ', пропускаю'); finish(); }
+      onError: e => { dbg('ошибка YouTube ' + e.data + ', пропускаю'); report('failed'); }
     }
   });
 }
@@ -57,30 +61,34 @@ function apply(s) {
   }
   if (now.id !== curId) {
     curId = now.id;
-    sentId = null;
     player.loadVideoById(now.youtubeId, 0);
     if (!OBS) startBox.classList.add('on');
-    dbg('загрузка: ' + now.youtubeId);
+    dbg('загрузка ' + now.youtubeId + (now.status === 'starting' ? ', жду старта' : ''));
   }
 }
 
-async function finish() {
-  if (!curId || sentId === curId) return;
-  sentId = curId;
-  const r = await fetch(`/api/player/next?key=${encodeURIComponent(KEY)}&id=${curId}`, { method: 'POST' })
-    .catch(() => null);
-  if (!r) return dbg('нет связи с сервером');
-  if (r.status === 403) return dbg('неверный ключ: проверь PLAYER_KEY в адресе');
-  dbg('трек закончен, перехожу дальше');
+function report(action) {
+  const id = curId;
+  if (!id) return;
+  fetch(`/api/player/${action}?key=${encodeURIComponent(KEY)}&id=${id}`, { method: 'POST' })
+    .then(r => { if (r.status === 403) dbg('неверный ключ: в адресе должен быть PLAYER_KEY из .env'); })
+    .catch(() => dbg('нет связи с сервером'));
 }
 
 function connect() {
   const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ type: 'hello', role: 'player' }));
+    dbg('подключено к серверу');
+  };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'state') apply(m.state);
   };
-  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onclose = () => {
+    dbg('нет связи с сервером, переподключаюсь…');
+    setTimeout(connect, 2000);
+  };
 }
 connect();
 </script>

@@ -20,6 +20,9 @@
   .meta{font-size:13px;opacity:.7}
   .msg{min-height:20px;margin-top:10px;font-size:13px;color:#ff9ab4}
   .empty{opacity:.4;font-size:13px}
+  .plr{font-size:13px;padding:8px 12px;border-radius:10px;margin-top:14px}
+  .plr.on{background:#0f2a1c;color:#7ef0a8}
+  .plr.off{background:#2a1218;color:#ff9ab4}
 </style>
 </head>
 <body>
@@ -28,6 +31,8 @@
     <div><b id="name">…</b> <span class="role" id="role"></span></div>
     <button class="ghost" id="out">Выйти</button>
   </header>
+
+  <div class="plr" id="plr"></div>
 
   <h3>Заказать видео с YouTube</h3>
   <form class="row" id="form">
@@ -52,27 +57,38 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me = null;
 
-function card(i, buttons) {
+function card(i, buttons, label) {
   const btns = buttons.map(([act, text, cls]) =>
     `<button class="${cls}" data-act="${act}" data-id="${i.id}">${text}</button>`).join(' ');
   return `<div class="card"><div>
       <div>https://youtu.be/${esc(i.youtubeId)}</div>
-      <div class="meta">заказал: ${esc(i.requester)}</div>
+      <div class="meta">заказал: ${esc(i.requester)}${label ? ' · ' + label : ''}</div>
     </div><div>${btns}</div></div>`;
 }
 
 function render(s) {
   const isOwner = me.role === 'owner';
   const removeBtn = isOwner ? [['remove', 'Убрать', 'bad']] : [];
-  $('#now').innerHTML = s.now ? card(s.now, removeBtn) : '<div class="empty">ничего</div>';
+
+  const plr = $('#plr');
+  plr.className = 'plr ' + (s.players ? 'on' : 'off');
+  plr.textContent = s.players
+    ? 'Плеер подключён'
+    : 'Плеер НЕ подключён. Открой player.html, иначе заказы пропускаются через 20 с';
+
+  $('#now').innerHTML = s.now
+    ? card(s.now, removeBtn, s.now.status === 'starting' ? 'запускается в плеере…' : 'играет')
+    : '<div class="empty">ничего</div>';
+
   $('#queue').innerHTML = s.queue.length
-    ? s.queue.map(i => card(i, removeBtn)).join('')
+    ? s.queue.map(i => card(i, removeBtn, '')).join('')
     : '<div class="empty">пусто</div>';
+
   $('#ownerBox').hidden = !isOwner;
   if (isOwner) {
     const p = s.pending || [];
     $('#pending').innerHTML = p.length
-      ? p.map(i => card(i, [['approve', 'Одобрить', ''], ['remove', 'Отклонить', 'bad']])).join('')
+      ? p.map(i => card(i, [['approve', 'Одобрить', ''], ['remove', 'Отклонить', 'bad']], '')).join('')
       : '<div class="empty">никого</div>';
   }
 }
@@ -106,9 +122,7 @@ $('#form').onsubmit = async e => {
   }
   let d = {};
   try { d = JSON.parse(text); } catch {}
-  if (!r.ok) {
-    return ($('#msg').textContent = `Ошибка ${r.status}: ${d.error || text.slice(0, 120)}`);
-  }
+  if (!r.ok) return ($('#msg').textContent = `Ошибка ${r.status}: ${d.error || text.slice(0, 120)}`);
   $('#url').value = '';
   $('#msg').textContent = me.role === 'owner' ? 'Добавлено в очередь' : 'Заказ отправлен на одобрение';
   load();
