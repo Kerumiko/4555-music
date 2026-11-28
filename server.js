@@ -14,6 +14,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 const TW_ID = process.env.TWITCH_CLIENT_ID || '';
 const TW_SECRET = process.env.TWITCH_CLIENT_SECRET || '';
 const OWNER = (process.env.OWNER_USERNAME || 'demonesa_fox').toLowerCase();
+const CALLBACK_PATH = '/auth/twitch/callback';
 const DB_FILE = path.join(__dirname, 'data', 'users.json');
 const SESSION_DAYS = 30;
 const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
@@ -197,16 +198,17 @@ app.get('/auth/twitch', (req, res) => {
   const url = new URL('https://id.twitch.tv/oauth2/authorize');
   url.search = new URLSearchParams({
     client_id: TW_ID,
-    redirect_uri: PUBLIC_URL + '/auth/callback',
+    redirect_uri: PUBLIC_URL + CALLBACK_PATH,
     response_type: 'code',
     state
   }).toString();
+  console.log('[twitch] redirect_uri =', PUBLIC_URL + CALLBACK_PATH);
   res.redirect(url.toString());
 });
 
 // вход через Twitch: шаг 2
-app.get('/auth/callback', wrap(async (req, res) => {
-  const { code, state, error } = req.query;
+async function twitchCallback(req, res) {
+  const { code, state, error, error_description } = req.query;
   const pending = loadPending();
   let rec = pending[state];
   if (typeof rec === 'number') { rec = { exp: rec, used: false }; pending[state] = rec; }
@@ -217,7 +219,10 @@ app.get('/auth/callback', wrap(async (req, res) => {
   }
   if (rec) { rec.used = true; savePending(pending); }
   savePending(pending);
-  if (error) return res.redirect('/?error=denied');
+  if (error) {
+    console.error('[twitch] ошибка от Twitch:', error, '|', error_description || '');
+    return res.redirect('/?error=' + encodeURIComponent(error));
+  }
   if (!exp || exp < Date.now()) return res.redirect('/?error=state');
   if (!code) return res.redirect('/?error=code');
 
@@ -229,7 +234,7 @@ app.get('/auth/callback', wrap(async (req, res) => {
       client_secret: TW_SECRET,
       code,
       grant_type: 'authorization_code',
-      redirect_uri: PUBLIC_URL + '/auth/callback'
+      redirect_uri: PUBLIC_URL + CALLBACK_PATH
     })
   });
   if (!tok.ok) {
@@ -262,7 +267,10 @@ app.get('/auth/callback', wrap(async (req, res) => {
   }
   startSession(res, user.id);
   res.redirect('/app');
-}));
+}
+
+// Оба адреса работают: старый '/auth/callback' и новый '/auth/twitch/callback'.
+for (const route of [CALLBACK_PATH, '/auth/callback']) app.get(route, wrap(twitchCallback));
 
 mountQueue(app, server, {
   currentUser,

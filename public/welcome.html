@@ -93,13 +93,15 @@
   };
 
   const ERR = {
-    denied: 'Вход через Twitch отменён',
-    state: 'Сессия входа устарела, попробуй ещё раз',
-    code: 'Twitch не вернул код',
-    twitch: 'Ошибка Twitch, смотри консоль сервера'
+    access_denied: 'Ты отменил вход на странице Twitch',
+    redirect_mismatch: 'Callback не совпадает с консолью Twitch. Нужно: https://my-site.erikassov00.workers.dev/auth/twitch/callback',
+    state: 'Сессия входа устарела, нажми «Войти через Twitch» ещё раз',
+    code: 'Twitch не вернул код, смотри логи сервера',
+    twitch: 'Twitch не отдал профиль, смотри логи сервера',
+    denied: 'Вход через Twitch отменён'
   };
   const err = new URLSearchParams(location.search).get('error');
-  if (err) $('#msg').textContent = ERR[err] || 'Ошибка входа';
+  if (err) $('#msg').textContent = ERR[err] || ('Twitch вернул ошибку: ' + err);
   // Уникальный адрес — браузер не подсунет закешированный редирект со старым state.
   const tw = $('#twitchLogin');
   if (tw) tw.addEventListener('click', () => { tw.href = '/auth/twitch?_=' + Date.now(); });
