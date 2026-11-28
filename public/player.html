@@ -4,25 +4,45 @@
 <meta charset="utf-8">
 <title>4555 — плеер</title>
 <style>
-  html,body{margin:0;height:100%;background:#000;overflow:hidden}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:system-ui,"Segoe UI",sans-serif}
   #yt{position:fixed;inset:0;width:100vw;height:100vh;border:0}
+  #start{position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:#000c;color:#fff;font-size:26px;cursor:pointer;z-index:5}
+  #start.on{display:flex}
+  #dbg{position:fixed;left:8px;bottom:8px;font-size:12px;color:#fffc;background:#000a;
+    padding:4px 8px;border-radius:6px;z-index:6}
 </style>
 </head>
 <body>
 <div id="yt"></div>
+<div id="start">▶ Нажми, чтобы включить звук</div>
+<div id="dbg">ожидание…</div>
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
-const KEY = new URLSearchParams(location.search).get('key') || '';
+const params = new URLSearchParams(location.search);
+const KEY = params.get('key') || '';
+const OBS = params.get('obs') === '1';   // в OBS кнопка старта не нужна
+const dbg = t => document.getElementById('dbg').textContent = t;
+const startBox = document.getElementById('start');
+
 let player = null, ready = false, pending = null;
 let curId = null, sentId = null;
+
+startBox.onclick = () => {
+  startBox.classList.remove('on');
+  if (player && ready) { player.unMute(); player.playVideo(); }
+};
 
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('yt', {
     playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1 },
     events: {
       onReady: () => { ready = true; if (pending) apply(pending); },
-      onStateChange: e => { if (e.data === YT.PlayerState.ENDED) finish(); },
-      onError: () => finish()
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { startBox.classList.remove('on'); dbg('играет'); }
+        if (e.data === YT.PlayerState.ENDED) finish();
+      },
+      onError: e => { dbg('ошибка YouTube, код ' + e.data + ', пропускаю'); finish(); }
     }
   });
 }
@@ -32,18 +52,26 @@ function apply(s) {
   const now = s.now;
   if (!now) {
     if (curId) { player.stopVideo(); curId = null; }
+    dbg('очередь пуста');
     return;
   }
   if (now.id !== curId) {
     curId = now.id;
+    sentId = null;
     player.loadVideoById(now.youtubeId, 0);
+    if (!OBS) startBox.classList.add('on');
+    dbg('загрузка: ' + now.youtubeId);
   }
 }
 
-function finish() {
+async function finish() {
   if (!curId || sentId === curId) return;
   sentId = curId;
-  fetch(`/api/player/next?key=${encodeURIComponent(KEY)}&id=${curId}`, { method: 'POST' }).catch(() => {});
+  const r = await fetch(`/api/player/next?key=${encodeURIComponent(KEY)}&id=${curId}`, { method: 'POST' })
+    .catch(() => null);
+  if (!r) return dbg('нет связи с сервером');
+  if (r.status === 403) return dbg('неверный ключ: проверь PLAYER_KEY в адресе');
+  dbg('трек закончен, перехожу дальше');
 }
 
 function connect() {
