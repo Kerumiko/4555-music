@@ -242,12 +242,9 @@ function startTrack(t) {
   document.body.classList.remove('frame-on');
 
   if (!direct && t.youtubeId) {
-    // ждём yt-dlp, чтобы не дёргать эмбед и не обрывать начало ролика
-    loadedId = t.id;
-    engine = 'pending';
-    pendingTimer = setTimeout(() => {
-      if (loadedId === t.id && engine === 'pending') startYoutube(t);
-    }, 12000);
+    // На Render yt-dlp ловит «not a bot», прямого потока может не быть.
+    // Стартуем YouTube-эмбед сразу, а не ждём 12 секунд впустую.
+    startYoutube(t, video);
     return;
   }
 
