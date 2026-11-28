@@ -140,6 +140,10 @@
       <div class="msg" id="orderMsg"></div>
       <div class="hint">Вставь ссылку на YouTube — видео или музыку.</div>
     </div>
+    <div class="panel" id="rewardPublic" style="margin-top:10px">
+      <div style="font-weight:700">Заказ за баллы Twitch</div>
+      <div class="muted" id="rewardPublicText">…</div>
+    </div>
   </section>
 
   <section id="sec-admin" hidden>
@@ -324,6 +328,11 @@ function render(s) {
       ? (tw.connected ? `подключено · ${tw.rewardTitle || 'награда'} · ${tw.settings.cost} баллов`
         : 'токен есть, EventSub не подключён')
       : 'нет токена Twitch — заказы за баллы выключены';
+    const name = (s.settings && s.settings.rewardName) || tw.rewardTitle || 'Заказать музыку';
+    const cost = (s.settings && s.settings.rewardCost) || (tw.settings && tw.settings.cost) || 1;
+    $('#rewardPublicText').textContent = tw.enabled
+      ? `Выкупи награду «${name}» за ${cost} баллов и вставь ссылку на YouTube в текст выкупа — трек появится в эфире.`
+      : 'Выкупы за баллы пока не подключены — заказывай через форму выше.';
   }
 }
 
