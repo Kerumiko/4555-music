@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: 4555
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install --include=dev
+    startCommand: node server.js
+    healthCheckPath: /api/player/state
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Заполняется после создания сервиса (адрес Render)
+      - key: PUBLIC_URL
+        sync: false
+      - key: TWITCH_CLIENT_ID
+        sync: false
+      - key: TWITCH_CLIENT_SECRET
+        sync: false
+      - key: OWNER_USERNAME
+        value: demonesa_fox
+      - key: PLAYER_KEY
+        sync: false
+      # Токены для выкупов за баллы (из старого secrets.json)
+      - key: TW_REWARD_CLIENT_ID
+        sync: false
+      - key: TW_REWARD_CLIENT_SECRET
+        sync: false
+      - key: TW_REWARD_ACCESS_TOKEN
+        sync: false
+      - key: TW_REWARD_REFRESH_TOKEN
+        sync: false

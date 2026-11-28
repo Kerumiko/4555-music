@@ -3,145 +3,453 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>4555</title>
+<title>4555 — панель</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;min-height:100vh;background:#07060d;color:#eae7ff;font-family:system-ui,"Segoe UI",sans-serif;padding:24px}
-  .wrap{max-width:720px;margin:0 auto}
-  header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
-  .role{opacity:.6;font-size:13px}
-  h3{margin:28px 0 10px;font-size:15px;opacity:.8}
-  .row{display:flex;gap:8px}
-  input{flex:1;padding:12px;border-radius:10px;border:1px solid #ffffff1a;background:#0b0a16;color:#fff;font-size:15px}
-  button{padding:10px 16px;border:0;border-radius:10px;background:#7b5cff;color:#fff;font-weight:700;cursor:pointer}
-  button.ghost{background:#ffffff14}
-  button.bad{background:#c2375c}
-  .card{background:#12101f;border:1px solid #ffffff10;border-radius:12px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px}
-  .meta{font-size:13px;opacity:.7}
+  :root{
+    --bg:#07060d; --panel:#12101f; --panel2:#0b0a16; --line:#ffffff14;
+    --txt:#eae7ff; --mut:#9b95b8; --acc:#7b5cff; --acc2:#00c2ff;
+    --ok:#2fd27d; --bad:#ff5c7c; --warn:#ffc75c;
+  }
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100vh;background:
+      radial-gradient(1000px 500px at 10% -10%,#7b5cff22,transparent),
+      radial-gradient(900px 500px at 100% 0%,#00c2ff18,transparent),var(--bg);
+    color:var(--txt);font-family:system-ui,"Segoe UI",sans-serif;padding:0 20px 60px}
+  .topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;
+    margin:0 -20px 22px;padding:12px 20px;background:#0a0914ee;backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .brand{font-weight:900;font-size:19px;letter-spacing:-.5px;margin-right:8px;
+    background:linear-gradient(90deg,#fff,#a99bff,#5ef0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .nav{display:flex;gap:4px;flex-wrap:wrap;margin-right:auto}
+  button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;
+    background:#ffffff12;color:var(--txt);font-weight:600;transition:.15s}
+  button:hover{background:#ffffff1f}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;
+    box-shadow:0 8px 24px #7b5cff44}
+  button.primary:hover{filter:brightness(1.08)}
+  button.bad{background:#ff5c7c22;color:#ff9ab4}
+  button.bad:hover{background:#ff5c7c33}
+  button.ok{background:#2fd27d22;color:#8df0bb}
+  button.ok:hover{background:#2fd27d33}
+  button.sm{padding:7px 11px;font-size:12.5px;border-radius:8px}
+  .pill{font-size:12.5px;padding:7px 11px;border-radius:999px;background:#ffffff0d;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+  .pill.on{color:#8df0bb;border-color:#2fd27d55;background:#2fd27d14}
+  .pill.off{color:#ff9ab4;border-color:#ff5c7c55;background:#ff5c7c14}
+  .wrap{max-width:860px;margin:0 auto}
+  section{margin-bottom:26px;scroll-margin-top:90px}
+  h2{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.12em;
+    text-transform:uppercase;color:var(--mut);margin:0 0 12px;font-weight:700}
+  h2 .dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2))}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row.col{flex-direction:column}
+  input{flex:1;min-width:200px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:#fff;font-size:15px;outline:none}
+  input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7b5cff33}
   .msg{min-height:20px;margin-top:10px;font-size:13px;color:#ff9ab4}
-  .empty{opacity:.4;font-size:13px}
-  .plr{font-size:13px;padding:8px 12px;border-radius:10px;margin-top:14px}
-  .plr.on{background:#0f2a1c;color:#7ef0a8}
-  .plr.off{background:#2a1218;color:#ff9ab4}
+  .msg.ok{color:#8df0bb}
+  .card{display:flex;justify-content:space-between;align-items:center;gap:14px;
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:9px}
+  .card:hover{border-color:#ffffff26}
+  .card .info{min-width:0}
+  .card .t{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .card .m{font-size:12.5px;color:var(--mut);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
+  .card .acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+  .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em}
+  .tag.playing{background:#2fd27d22;color:#8df0bb}
+  .tag.starting{background:#ffc75c22;color:#ffd88a}
+  .tag.pending{background:#7b5cff22;color:#c0b1ff}
+  .tag.queued{background:#00c2ff1a;color:#8fe8ff}
+  .empty{color:var(--mut);font-size:13.5px;padding:12px 2px}
+  .empty b{color:#cfc9e6}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat .v{font-size:22px;font-weight:800;line-height:1.2}
+  .stat .k{font-size:12px;color:var(--mut);margin-top:2px}
+  .who{display:flex;align-items:center;gap:12px}
+  .ava{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;
+    background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:18px}
+  .muted{color:var(--mut);font-size:13px}
+  a.link{color:#a99bff;text-decoration:none}
+  a.link:hover{text-decoration:underline}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);z-index:50;
+    background:#17142a;border:1px solid #ffffff22;border-radius:12px;padding:11px 18px;
+    font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;box-shadow:0 18px 50px #000a}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .toast.err{border-color:#ff5c7c66;color:#ffb3c5}
+  .hint{font-size:12px;color:var(--mut);margin-top:8px}
+  .admin-block{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
+  .admin-title{font-weight:700;font-size:13px;letter-spacing:.06em;color:#cfc9e6;margin-bottom:8px}
+  label.field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut);min-width:0}
+  label.field input{min-width:0;flex:none;width:100%}
+  label.check{flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
+  input[type=checkbox]{flex:none;min-width:0;width:17px;height:17px;accent-color:var(--acc);cursor:pointer}
+  textarea{width:100%;min-height:68px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:#fff;font:inherit;font-size:13px;outline:none;resize:vertical}
+  textarea:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7b5cff33}
+  @media(max-width:560px){
+    .grid{grid-template-columns:1fr}
+    .brand{font-size:17px}
+    .topbar{padding:10px 14px}
+    body{padding:0 14px 40px}
+    .topbar{margin:0 -14px 18px}
+    .card{flex-direction:column;align-items:stretch}
+    .card .acts{justify-content:flex-start}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div><b id="name">…</b> <span class="role" id="role"></span></div>
-    <button class="ghost" id="out">Выйти</button>
-  </header>
 
-  <div class="plr" id="plr"></div>
-
-  <h3>Заказать видео с YouTube</h3>
-  <form class="row" id="form">
-    <input id="url" placeholder="https://youtu.be/…" required>
-    <button type="submit">Заказать</button>
-  </form>
-  <div class="msg" id="msg"></div>
-
-  <div id="ownerBox" hidden>
-    <h3>Ждут одобрения</h3>
-    <div id="pending"></div>
+<div class="topbar">
+  <div class="brand">4555</div>
+  <div class="nav">
+    <button data-go="sec-queue">Очередь</button>
+    <button data-go="sec-order">Заказ</button>
+    <button data-go="sec-cabinet">Кабинет</button>
+    <button data-go="sec-admin" id="navAdmin" hidden>Админ</button>
   </div>
-
-  <h3>Сейчас играет</h3>
-  <div id="now"></div>
-
-  <h3>Очередь</h3>
-  <div id="queue"></div>
+  <span class="pill" id="playerPill">плеер: —</span>
+  <button class="sm" id="btnRefresh" title="Обновить">↻</button>
+  <button class="sm" id="btnOut">Выйти</button>
 </div>
+
+<div class="wrap">
+
+  <section id="sec-queue">
+    <h2><span class="dot"></span>Сейчас в эфире</h2>
+    <div id="nowBox"></div>
+
+    <h2 style="margin-top:22px"><span class="dot"></span>Очередь <span class="muted" id="queueCount"></span></h2>
+    <div id="queueBox"></div>
+  </section>
+
+  <section id="sec-order">
+    <h2><span class="dot"></span>Заказать видео с YouTube</h2>
+    <div class="panel">
+      <form class="row" id="orderForm">
+        <input id="url" placeholder="https://youtu.be/…" autocomplete="off" required>
+        <button class="primary" type="submit" id="orderBtn">Заказать</button>
+      </form>
+      <div class="msg" id="orderMsg"></div>
+      <div class="hint">Вставь ссылку на YouTube — видео или музыку.</div>
+    </div>
+  </section>
+
+  <section id="sec-admin" hidden>
+    <h2><span class="dot"></span>Админ</h2>
+    <div class="panel">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:700">Ручная проверка заказов</div>
+          <div class="muted" id="modHint">…</div>
+        </div>
+        <button class="sm" id="btnMod">Переключить</button>
+      </div>
+      <div class="admin-block">
+        <div class="admin-title">Награда за баллы</div>
+        <div class="muted" id="rewardHint">…</div>
+        <form class="row" id="rewardForm" style="margin-top:10px;align-items:flex-end">
+          <label class="field" style="flex:2">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
+          <label class="field" style="flex:1">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
+          <button class="primary" type="submit">Сохранить</button>
+        </form>
+      </div>
+
+      <div class="admin-block">
+        <div class="admin-title">Очередь</div>
+        <form id="queueSettingsForm" class="row" style="align-items:flex-end">
+          <label class="field" style="flex:1">Кулдаун, сек<input id="setCooldown" type="number" min="0" max="3600"></label>
+          <label class="field" style="flex:1">Максимум в очереди<input id="setMaxQueue" type="number" min="1" max="500"></label>
+          <label class="field check" style="flex:1"><input id="setDuplicates" type="checkbox"> разрешить дубликаты</label>
+          <button class="primary" type="submit">Сохранить</button>
+        </form>
+      </div>
+
+      <div class="admin-block">
+        <div class="admin-title">Баны</div>
+        <div class="hint">По одной строке на запись. Слова и артисты режут по названию, домены — по ссылке.</div>
+        <form id="banForm" style="margin-top:10px">
+          <div class="grid">
+            <label class="field">Слова<textarea id="banWords" rows="3"></textarea></label>
+            <label class="field">Домены<textarea id="banDomains" rows="3"></textarea></label>
+            <label class="field">Пользователи<textarea id="banUsers" rows="3"></textarea></label>
+            <label class="field">Артисты<textarea id="banArtists" rows="3"></textarea></label>
+          </div>
+          <button class="primary" type="submit" style="margin-top:10px">Сохранить баны</button>
+        </form>
+      </div>
+    </div>
+
+    <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
+    <div id="pendingBox"></div>
+  </section>
+
+  <section id="sec-cabinet">
+    <h2><span class="dot"></span>Кабинет</h2>
+    <div class="panel">
+      <div class="who">
+        <div class="ava" id="ava">?</div>
+        <div>
+          <div style="font-weight:700" id="meName">…</div>
+          <div class="muted" id="meRole"></div>
+        </div>
+      </div>
+      <div class="grid" style="margin-top:14px">
+        <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
+        <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <button id="btnSkip" class="sm">⏭ Пропустить текущий</button>
+        <button id="btnPlayer" class="sm">🎬 Открыть плеер</button>
+        <button id="btnOut2" class="sm bad">Выйти из аккаунта</button>
+      </div>
+      <div class="hint">Плеер открывается в новой вкладке. Для OBS используйте адрес с ключом.</div>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
 <script>
 const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let me = null;
+let lastState = null;
+let toastTimer = null;
 
-function card(i, buttons, label) {
-  const btns = buttons.map(([act, text, cls]) =>
-    `<button class="${cls}" data-act="${act}" data-id="${i.id}">${text}</button>`).join(' ');
-  return `<div class="card"><div>
-      <div>https://youtu.be/${esc(i.youtubeId)}</div>
-      <div class="meta">заказал: ${esc(i.requester)}${label ? ' · ' + label : ''}</div>
-    </div><div>${btns}</div></div>`;
+function toast(text, isErr) {
+  const el = $('#toast');
+  el.textContent = text;
+  el.className = 'toast on' + (isErr ? ' err' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 2600);
+}
+
+async function api(url, opts = {}) {
+  const r = await fetch(url, {
+    cache: 'no-store',
+    headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+    ...opts
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d.error || ('Ошибка ' + r.status));
+  return d;
+}
+
+function card(item, statusText, tagClass, acts) {
+  return `<div class="card">
+    <div class="info">
+      <div class="t">${esc(item.title || item.youtubeId)}</div>
+      <div class="m">
+        <span>заказал: <b>${esc(item.requester)}</b></span>
+        <span class="tag ${tagClass}">${esc(statusText)}</span>
+        <span>${esc(item.youtubeId)}</span>
+      </div>
+    </div>
+    <div class="acts">${acts}</div>
+  </div>`;
 }
 
 function render(s) {
-  const isOwner = me.role === 'owner';
-  const removeBtn = isOwner ? [['remove', 'Убрать', 'bad']] : [];
+  lastState = s;
+  const owner = me && me.role === 'owner';
 
-  const plr = $('#plr');
-  plr.className = 'plr ' + (s.players ? 'on' : 'off');
-  plr.textContent = s.players
-    ? 'Плеер подключён'
-    : 'Плеер НЕ подключён. Открой player.html, иначе заказы пропускаются через 20 с';
+  const pill = $('#playerPill');
+  if (s.players > 0) { pill.className = 'pill on'; pill.textContent = 'плеер: онлайн'; }
+  else { pill.className = 'pill off'; pill.textContent = 'плеер: нет'; }
 
-  $('#now').innerHTML = s.now
-    ? card(s.now, removeBtn, s.now.status === 'starting' ? 'запускается в плеере…' : 'играет')
-    : '<div class="empty">ничего</div>';
+  const ownerRemove = owner ? `<button class="sm bad" data-act="remove" data-id="ID">Убрать</button>` : '';
+  const own = (item, extra) => (ownerRemove + (extra || '')).replaceAll('ID', esc(item.id));
 
-  $('#queue').innerHTML = s.queue.length
-    ? s.queue.map(i => card(i, removeBtn, '')).join('')
-    : '<div class="empty">пусто</div>';
+  $('#nowBox').innerHTML = s.now
+    ? card(s.now,
+        s.now.status === 'starting' ? 'запускается' : 'играет',
+        s.now.status === 'starting' ? 'starting' : 'playing',
+        `<button class="sm" data-act="skip">⏭ Пропустить</button>` + own(s.now))
+    : `<div class="panel empty">Эфир ждёт заказ. <b>Закажи видео</b> — и оно появится здесь.</div>`;
 
-  $('#ownerBox').hidden = !isOwner;
-  if (isOwner) {
-    const p = s.pending || [];
-    $('#pending').innerHTML = p.length
-      ? p.map(i => card(i, [['approve', 'Одобрить', ''], ['remove', 'Отклонить', 'bad']], '')).join('')
-      : '<div class="empty">никого</div>';
+  const q = s.queue || [];
+  $('#queueCount').textContent = q.length ? `· ${q.length}` : '';
+  $('#queueBox').innerHTML = q.length
+    ? q.map((i, n) => {
+        const kindBtn = owner
+          ? `<button class="sm" data-act="kind" data-id="${esc(i.id)}" data-kind="${i.kind === 'audio' ? 'video' : 'audio'}">${i.kind === 'audio' ? '▶ видео' : '♪ аудио'}</button>`
+          : '';
+        return card(i, 'в очереди · ' + (n + 1), 'queued', own(i, kindBtn));
+      }).join('')
+    : `<div class="empty">Очередь пуста</div>`;
+
+  const pending = s.pending || [];
+  $('#pendingCount').textContent = pending.length ? `· ${pending.length}` : '';
+  $('#pendingBox').innerHTML = pending.length
+    ? pending.map(i => card(i, 'на проверке', 'pending',
+        `<button class="sm ok" data-act="approve" data-id="${esc(i.id)}">Одобрить</button>
+         <button class="sm bad" data-act="reject" data-id="${esc(i.id)}">Отклонить</button>`)).join('')
+    : `<div class="empty">Никого нет — все заказы обработаны</div>`;
+
+  if (s.stats) {
+    $('#stTotal').textContent = s.stats.total || 0;
+    $('#stPlayed').textContent = s.stats.played || 0;
+  }
+
+  if (s.settings) {
+    const on = !!s.settings.requireModeration;
+    $('#modHint').textContent = on
+      ? 'включена — заказы ждут одобрения в админке'
+      : 'выключена — заказы сразу попадают в очередь';
+    const b = $('#btnMod');
+    b.textContent = on ? 'Выключить' : 'Включить';
+    b.className = 'sm ' + (on ? '' : 'ok');
+    if (document.activeElement !== $('#rewardName')) $('#rewardName').value = s.settings.rewardName || '';
+    if (document.activeElement !== $('#rewardCost')) $('#rewardCost').value = s.settings.rewardCost || 100;
+    if (document.activeElement !== $('#setCooldown')) $('#setCooldown').value = s.settings.cooldownSec ?? 10;
+    if (document.activeElement !== $('#setMaxQueue')) $('#setMaxQueue').value = s.settings.maxQueue ?? 50;
+    $('#setDuplicates').checked = !!s.settings.allowDuplicates;
+    for (const [id, key] of [['banWords','bannedWords'],['banDomains','bannedDomains'],['banUsers','bannedUsers'],['banArtists','bannedArtists']]) {
+      const el = $('#' + id);
+      if (document.activeElement !== el) el.value = (s.settings[key] || []).join('\n');
+    }
+  }
+  const tw = s.twitchReward;
+  if (tw) {
+    $('#rewardHint').textContent = tw.enabled
+      ? (tw.connected ? `подключено · ${tw.rewardTitle || 'награда'} · ${tw.settings.cost} баллов`
+        : 'токен есть, EventSub не подключён')
+      : 'нет токена Twitch — заказы за баллы выключены';
   }
 }
 
 async function load() {
-  const s = await (await fetch('/api/queue')).json();
-  render(s);
+  try {
+    const s = await api('/api/queue');
+    render(s);
+  } catch (e) {
+    if (/401/.test(e.message) || /Нужен вход/.test(e.message)) location.href = '/';
+  }
 }
 
-document.addEventListener('click', async e => {
-  const b = e.target.closest('button[data-act]');
-  if (!b) return;
-  const r = await fetch(`/api/queue/${b.dataset.id}/${b.dataset.act}`, { method: 'POST' });
-  if (!r.ok) $('#msg').textContent = (await r.json().catch(() => ({}))).error || 'Ошибка';
-  load();
+async function act(action, id, kind) {
+  try {
+    await api('/api/queue/' + (id ? encodeURIComponent(id) + '/' + action : action), {
+      method: 'POST',
+      body: action === 'kind' ? JSON.stringify({ kind }) : undefined
+    });
+    toast(action === 'skip' ? 'Трек пропущен' : action === 'approve' ? 'Заказ одобрен'
+      : action === 'reject' ? 'Заказ отклонён' : action === 'kind' ? 'Режим изменён' : 'Готово');
+    load();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b) return act(b.dataset.act, b.dataset.id || '', b.dataset.kind);
+  const g = e.target.closest('[data-go]');
+  if (g) document.getElementById(g.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
-$('#form').onsubmit = async e => {
+$('#orderForm').onsubmit = async e => {
   e.preventDefault();
-  $('#msg').textContent = '';
-  let r, text;
+  const msg = $('#orderMsg');
+  msg.className = 'msg';
+  msg.textContent = '';
+  const url = $('#url').value.trim();
+  if (!url) return;
+  $('#orderBtn').disabled = true;
   try {
-    r = await fetch('/api/queue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: $('#url').value.trim() })
-    });
-    text = await r.text();
+    await api('/api/queue', { method: 'POST', body: JSON.stringify({ url }) });
+    $('#url').value = '';
+    msg.className = 'msg ok';
+    msg.textContent = me && me.role === 'owner' ? 'Добавлено в очередь' : 'Заказ отправлен на одобрение';
+    load();
   } catch (err) {
-    return ($('#msg').textContent = 'Нет связи с сервером: ' + err.message);
+    msg.textContent = err.message;
+  } finally {
+    $('#orderBtn').disabled = false;
   }
-  let d = {};
-  try { d = JSON.parse(text); } catch {}
-  if (!r.ok) return ($('#msg').textContent = `Ошибка ${r.status}: ${d.error || text.slice(0, 120)}`);
-  $('#url').value = '';
-  $('#msg').textContent = me.role === 'owner' ? 'Добавлено в очередь' : 'Заказ отправлен на одобрение';
-  load();
 };
 
-$('#out').onclick = async () => {
+$('#rewardForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/settings', {
+      method: 'POST',
+      body: JSON.stringify({
+        rewardName: $('#rewardName').value.trim(),
+        rewardCost: Number($('#rewardCost').value)
+      })
+    });
+    toast('Награда сохранена');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+$('#queueSettingsForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      cooldownSec: Number($('#setCooldown').value),
+      maxQueue: Number($('#setMaxQueue').value),
+      allowDuplicates: $('#setDuplicates').checked
+    }) });
+    toast('Настройки очереди сохранены');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+$('#banForm').onsubmit = async e => {
+  e.preventDefault();
+  const lines = id => ($('#' + id).value || '').split('\n');
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      bannedWords: lines('banWords'), bannedDomains: lines('banDomains'),
+      bannedUsers: lines('banUsers'), bannedArtists: lines('banArtists')
+    }) });
+    toast('Баны сохранены');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+$('#btnRefresh').onclick = () => { load(); toast('Обновлено'); };
+$('#btnSkip').onclick = () => act('skip');
+$('#btnPlayer').onclick = () => window.open('/player', '_blank');
+$('#btnMod').onclick = async () => {
+  const on = !(lastState && lastState.settings && lastState.settings.requireModeration);
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: on }) });
+    toast(on ? 'Ручная проверка включена' : 'Заказы идут сразу в очередь');
+    load();
+  } catch (e) { toast(e.message, true); }
+};
+$('#btnOut').onclick = $('#btnOut2').onclick = async () => {
   await fetch('/api/auth/logout', { method: 'POST' });
   location.href = '/';
 };
 
 async function init() {
-  const d = await (await fetch('/api/auth/me')).json();
+  let d;
+  try { d = await api('/api/auth/me'); } catch { return (location.href = '/'); }
   if (!d.user) return (location.href = '/');
   me = d.user;
-  $('#name').textContent = me.username;
-  $('#role').textContent = 'роль: ' + me.role;
+
+  $('#meName').textContent = me.username;
+  $('#meRole').textContent = 'роль: ' + me.role;
+  $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
+  if (me.role === 'owner') { $('#navAdmin').hidden = false; $('#sec-admin').hidden = false; }
+
   load();
-  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onmessage = () => load();
+
+  try {
+    const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'app' }));
+    ws.onmessage = () => load();
+  } catch {}
+
   setInterval(load, 5000);
 }
 init();

@@ -7,6 +7,7 @@ const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const http = require('http');
 const { mountQueue } = require('./lib/queue');
+const twitchRewards = require('./lib/twitch-rewards');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -92,6 +93,7 @@ const app = express();
 const server = http.createServer(app);
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '4kb' }));
+app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // страницы
@@ -103,6 +105,19 @@ app.get('/app', (req, res) => {
   if (!currentUser(req)) return res.redirect('/');
   res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
+
+// плеер для OBS и браузера: ключ подставляется сам, чтобы OBS-источник
+// мог подтверждать старт/конец трека без ручной правки адреса
+for (const route of ['/player', '/widget', '/widget-framed']) {
+  app.get(route, (req, res) => {
+    const q = new URLSearchParams(req.query);
+    if (process.env.PLAYER_KEY && q.get('key') !== process.env.PLAYER_KEY) {
+      q.set('key', process.env.PLAYER_KEY);
+      return res.redirect(route + '?' + q.toString());
+    }
+    res.sendFile(path.join(__dirname, 'public', 'player.html'));
+  });
+}
 
 // регистрация
 app.post('/api/auth/register', wrap(async (req, res) => {
@@ -249,7 +264,20 @@ app.get('/auth/callback', wrap(async (req, res) => {
   res.redirect('/app');
 }));
 
-mountQueue(app, server, { currentUser });
+mountQueue(app, server, {
+  currentUser,
+  onSettingsChanged: twitchRewards.settingsChanged,
+  rewardStatus: twitchRewards.status,
+  onTrackStarted: twitchRewards.onTrackStarted,
+  onTrackFailed: twitchRewards.onTrackFailed
+});
+
+// диагностика подключения баллов (только владелец)
+app.get('/api/twitch/status', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  res.json(twitchRewards.status());
+});
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });
@@ -259,5 +287,8 @@ app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ error: 'Внутренняя ошибка сервера' });
 });
+
+// Заказы за баллы Twitch. Ошибки тут не должны ронять сервер/плеер.
+Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
 
 server.listen(PORT, () => console.log(`Открой: http://localhost:${PORT}`));
