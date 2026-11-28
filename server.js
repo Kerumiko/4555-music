@@ -14,7 +14,8 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 const TW_ID = process.env.TWITCH_CLIENT_ID || '';
 const TW_SECRET = process.env.TWITCH_CLIENT_SECRET || '';
 const OWNER = (process.env.OWNER_USERNAME || 'demonesa_fox').toLowerCase();
-const CALLBACK_PATH = '/auth/twitch/callback';
+// В консоли Twitch уже настроен именно этот адрес (работал изначально).
+const CALLBACK_PATH = '/auth/callback';
 const DB_FILE = path.join(__dirname, 'data', 'users.json');
 const SESSION_DAYS = 30;
 const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
