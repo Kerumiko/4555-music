@@ -25,6 +25,11 @@ body.media-full #media{display:block}
 body.media-full .stage{display:none}
 body.media-full #yt{display:none}
 
+/* ?fit=1 — картинка Inside прозрачного окна рамки енота (лицо не обрезается) */
+body.fit-frame.yt-full #yt{inset:16% 6% 23% 6%;width:auto!important;height:auto!important}
+body.fit-frame.yt-full #yt iframe{position:absolute;inset:0;width:100%!important;height:100%!important}
+body.fit-frame #media{inset:16% 6% 23% 6%;width:auto;height:auto}
+
 /* Рамка енота — часть самого плеера. Пока нет трека — скрыта, поэтому
    выключается/пропадает вместе с OBS-источником плеера. */
 #raccoon{position:fixed;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:8;display:none}
@@ -130,6 +135,7 @@ const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s /
 
 const QS = new URLSearchParams(location.search);
 if (!QS.has('transparent')) document.body.classList.add('bg');
+if (QS.get('fit') === '1') document.body.classList.add('fit-frame');
 const KEY = QS.get('key') || '';
 // OBS: transparent=1 / auto=1 / obs=1. Звук там разрешён без клика.
 const OBS = QS.get('obs') === '1' || QS.has('transparent') || QS.has('auto');
