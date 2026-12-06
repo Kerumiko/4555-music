@@ -43,6 +43,10 @@ async function main() {
     saveDb();
   }
 
+  let botCfg = store.get('bot', { enabled: true });
+  if (typeof botCfg.enabled !== 'boolean') botCfg = { enabled: true };
+  function saveBotCfg() { store.set('bot', botCfg); }
+
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('hex');
@@ -73,7 +77,7 @@ function readCookies(req) {
 function currentUser(req) {
   // Сервисный ключ бота даёт доступ ко всем правам владельца без сессии.
   if (String(req.get('x-bot-key') || '') === BOT_KEY)
-    return db.users.find(u => u.lower === BOT_NAME) || null;
+    return botCfg.enabled ? (db.users.find(u => u.lower === BOT_NAME) || null) : null;
   const token = readCookies(req).sid;
   if (!token) return null;
   const s = db.sessions.find(x => x.hash === sha(token));
@@ -157,6 +161,8 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 app.post('/api/auth/login', wrap(async (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
+  if (username.toLowerCase() === BOT_NAME && !botCfg.enabled)
+    return res.status(403).json({ error: 'Бот-модератор выключен' });
   const key = req.ip + '|' + username.toLowerCase();
   if (tooMany(key))
     return res.status(429).json({ error: 'Слишком много попыток. Подожди 15 минут' });
@@ -401,6 +407,20 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
     obs.close();
   }
 }));
+
+// Управление ботом-модератором (только владелец).
+app.get('/api/bot/status', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  res.json({ enabled: !!botCfg.enabled, username: BOT_NAME, role: 'owner' });
+});
+app.post('/api/bot/toggle', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
+  saveBotCfg();
+  res.json({ ok: true, enabled: botCfg.enabled });
+});
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });

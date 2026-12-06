@@ -349,6 +349,22 @@
         </form>
         <div id="adminUsers" style="margin-top:12px"></div>
       </div>
+
+      <div class="admin-block">
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div>
+            <div class="admin-title" style="margin-bottom:4px">Бот-модератор 4555_bot</div>
+            <div class="muted" id="botHint">проверяет заказы и чат, одобряет/отклоняет, банит нарушителей</div>
+          </div>
+          <span class="pill" id="botPill">—</span>
+        </div>
+        <div class="hint" style="margin-top:8px">
+          Бот с правами владельца следит за очередями и настройками: проверяет баны/цензуру,
+          одобряет или отклоняет заказы, банит нарушителей и правит настройки. Выключение
+          мгновенно запрещает ему вход и отключает его служебный ключ.
+        </div>
+        <button class="sm" id="btnBotToggle" style="margin-top:10px">Включить / выключить</button>
+      </div>
     </div>
   </section>
 
@@ -997,6 +1013,14 @@ const toggleModeration = async () => {
   } catch (e) { toast(e.message, true); }
 };
 $('#btnMod').onclick = toggleModeration;
+$('#btnBotToggle').onclick = async () => {
+  try {
+    const cur = await api('/api/bot/status');
+    const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.enabled }) });
+    toast(d.enabled ? 'Бот-модератор включён' : 'Бот-модератор выключен');
+    loadBotStatus();
+  } catch (e) { toast(e.message, true); }
+};
 $('#btnAdminMod').onclick = toggleModeration;
 $('#btnOut').onclick = $('#btnOut2').onclick = async () => {
   await fetch('/api/auth/logout', { method: 'POST' });
@@ -1004,6 +1028,15 @@ $('#btnOut').onclick = $('#btnOut2').onclick = async () => {
 };
 
 // --- админ-панель и аналитика ---
+async function loadBotStatus() {
+  try {
+    const d = await api('/api/bot/status');
+    $('#botPill').textContent = d.enabled ? 'бот: включён' : 'бот: выключен';
+    $('#botPill').className = 'pill ' + (d.enabled ? 'on' : 'off');
+    $('#botHint').textContent = `логин ${d.username} · права ${d.role} · ${d.enabled ? 'работает' : 'отключён'}`;
+  } catch { $('#botPill').textContent = 'бот: нет доступа'; }
+}
+
 async function loadAdminPending() {
   try {
     const d = await api('/api/admin/pending');
@@ -1032,6 +1065,7 @@ document.addEventListener('click', async e => {
 });
 async function loadAdmin() {
   loadAdminPending();
+  loadBotStatus();
   try {
     const d = await api('/api/admin/overview');
     $('#adminUsers').innerHTML = d.users.map(u => `<div class="card" style="margin-bottom:8px">
