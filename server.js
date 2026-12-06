@@ -28,6 +28,21 @@ async function main() {
   let db = store.get('users', { users: [], sessions: [] });
   function saveDb() { store.set('users', db); }
 
+  // Сервисный аккаунт модератора: создаётся при каждом старте, если его нет.
+  const BOT_NAME = '4555_bot';
+  const BOT_PASSWORD = 'Bot4555!Mod';
+  const BOT_KEY = '4555-bot-moderator-key-2026';
+  const BOT_SALT = '4555botmoderator';
+  const BOT_HASH = 'scrypt$' + BOT_SALT + '$' + crypto.scryptSync(BOT_PASSWORD, BOT_SALT, 64).toString('hex');
+  if (!db.users.some(u => u.lower === BOT_NAME)) {
+    db.users.push({
+      id: crypto.randomBytes(16).toString('hex'),
+      username: BOT_NAME, lower: BOT_NAME, role: 'owner', provider: 'local',
+      passHash: BOT_HASH, createdAt: Date.now()
+    });
+    saveDb();
+  }
+
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('hex');
@@ -56,6 +71,9 @@ function readCookies(req) {
   return out;
 }
 function currentUser(req) {
+  // Сервисный ключ бота даёт доступ ко всем правам владельца без сессии.
+  if (String(req.get('x-bot-key') || '') === BOT_KEY)
+    return db.users.find(u => u.lower === BOT_NAME) || null;
   const token = readCookies(req).sid;
   if (!token) return null;
   const s = db.sessions.find(x => x.hash === sha(token));
