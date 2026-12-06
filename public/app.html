@@ -557,19 +557,22 @@ function render(s) {
 
   if (s.settings) {
     const on = !!s.settings.requireModeration;
-    $('#modHint').textContent = on
-      ? 'включена — заказы ждут одобрения'
-      : 'выключена — заказы сразу попадают в очередь';
+    const botOn = !!(s.bot && s.bot.enabled);
+    $('#modHint').textContent = botOn
+      ? 'бот 4555 проверяет автоматически — ручное одобрение не нужно'
+      : (on ? 'включена — заказы ждут одобрения' : 'выключена — заказы сразу попадают в очередь');
     const b = $('#btnMod');
-    b.textContent = on ? 'Выключить' : 'Включить';
-    b.className = 'sm ' + (on ? '' : 'ok');
+    b.textContent = botOn ? 'Бот активен' : (on ? 'Выключить' : 'Включить');
+    b.className = 'sm ' + (botOn || on ? '' : 'ok');
+    b.disabled = botOn;
     const am = $('#adminModMode');
     if (am) {
-      am.textContent = on ? '🛡 Ручная проверка — ВКЛ' : '⚡ Авто — без проверки';
-      am.style.color = on ? '#ffd88a' : '#8df0bb';
-      $('#adminModHint').textContent = on
-        ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
-        : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.';
+      am.textContent = botOn ? '🤖 Бот-модератор — ВКЛ' : (on ? '🛡 Ручная проверка — ВКЛ' : '⚡ Авто — без проверки');
+      am.style.color = (botOn || !on) ? '#8df0bb' : '#ffd88a';
+      $('#adminModHint').textContent = botOn
+        ? 'Бот сам проверяет баны и цензуру: чистые заказы идут в эфир сразу.'
+        : (on ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
+              : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.');
       const ab = $('#btnAdminMod');
       ab.textContent = on ? 'Выключить проверку' : 'Включить проверку';
       ab.className = 'sm ' + (on ? '' : 'ok');
