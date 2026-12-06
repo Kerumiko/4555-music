@@ -394,6 +394,7 @@ app.use((err, req, res, next) => {
 });
 
 // Заказы за баллы Twitch. Ошибки тут не должны ронять сервер/плеер.
+// Сервисный аккаунт 4555_bot создаётся в данных, код меняется для синхронизации.
 Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
 
 server.listen(PORT, () => console.log(`Открой: http://localhost:${PORT}`));
