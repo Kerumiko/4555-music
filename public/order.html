@@ -4,64 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Заказ музыки</title>
-<style>
-  * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(1200px 800px at 50% -10%, #1b1440 0%, #0b0b12 55%);
-    color: #eee; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; padding: 20px; }
-  .card { width: 100%; max-width: 460px; background: #14141fdd; border: 1px solid #ffffff14;
-    border-radius: 20px; padding: 28px; box-shadow: 0 30px 80px #0008; }
-  h1 { font-size: 22px; margin: 0 0 4px; }
-  .sub { color: #9a93b8; font-size: 14px; margin-bottom: 18px; }
-  input { width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid #ffffff1f;
-    background: #0d0d16; color: #fff; font-size: 15px; outline: none; }
-  input:focus { border-color: #9146ff; }
-  button { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px;
-    background: linear-gradient(135deg, #9146ff, #5b2ee5); color: #fff; font-size: 15px;
-    font-weight: 700; cursor: pointer; }
-  button:disabled { opacity: .55; cursor: default; }
-  .msg { margin-top: 14px; font-size: 14px; min-height: 20px; text-align: center; }
-  .ok { color: #5eead4; } .err { color: #ff8a8a; }
-  .hint { margin-top: 16px; font-size: 12.5px; color: #6f6890; text-align: center; line-height: 1.5; }
-</style>
+<link rel="stylesheet" href="/css/theme.css">
+<script src="/js/common.js" defer></script>
+<script src="/js/order.js" defer></script>
 </head>
-<body>
+<body class="page-order">
 <div class="card">
   <h1>Заказать трек</h1>
   <div class="sub" id="chan">…</div>
   <input id="name" placeholder="Твоё имя в чате" maxlength="40" autocomplete="off">
   <input id="url" placeholder="Ссылка на YouTube" style="margin-top:10px" autocomplete="off">
   <button id="go">Отправить в очередь</button>
-  <div class="msg" id="msg"></div>
+  <div class="msg" id="msg" role="alert" aria-live="polite"></div>
   <div class="hint">Трек попадёт в очередь стримера.<br>Правила и баны определяет автор канала.</div>
 </div>
-<script>
-const chan = decodeURIComponent(location.pathname.split('/u/')[1] || '');
-document.getElementById('chan').textContent = 'канал: ' + chan;
-const msg = document.getElementById('msg');
-document.getElementById('go').onclick = async () => {
-  const url = document.getElementById('url').value.trim();
-  const name = document.getElementById('name').value.trim();
-  if (!url) { msg.className = 'msg err'; msg.textContent = 'Вставь ссылку на YouTube'; return; }
-  const b = document.getElementById('go');
-  b.disabled = true; msg.className = 'msg'; msg.textContent = 'Отправляю…';
-  try {
-    const r = await fetch('/api/public/order', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ user: chan, name, url })
-    });
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error || 'Ошибка');
-    msg.className = 'msg ok';
-    msg.textContent = d.item && d.item.status === 'pending'
-      ? 'Принято — трек на проверке у стримера'
-      : 'Готово — трек в очереди!';
-    document.getElementById('url').value = '';
-  } catch (e) {
-    msg.className = 'msg err'; msg.textContent = e.message;
-  } finally { b.disabled = false; }
-};
-document.getElementById('url').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('go').click(); });
-</script>
 </body>
 </html>

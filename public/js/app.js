@@ -1,0 +1,841 @@
+/* 4555 — streamer console. Uses $ / esc / api / toast from common.js. */
+'use strict';
+
+let me = null;
+let lastState = null;
+let loadToken = 0;
+let loadTimer = null;
+let loadInFlight = false;
+let actionBusy = false;
+let obsBusy = false;
+let obsPassword = '';          // OBS password lives in memory only, never in localStorage
+let subOpen = false;
+let prevNowId = null;
+let wsStopped = false;
+let wsRetries = 0;
+
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const pct = v => Math.max(0, Math.min(100, num(v)));
+const ytUrl = id => YT_ID.test(String(id || '')) ? 'https://youtu.be/' + String(id) : '';
+
+/* Only build a YouTube link for IDs that match the real YouTube format. */
+function ytButton(id) {
+  const url = ytUrl(id);
+  return url
+    ? `<a class="yt" href="${esc(url)}" target="_blank" rel="noopener" title="Открыть на YouTube">▶</a>`
+    : '';
+}
+
+/* Never let a render overwrite a control the user is currently editing. */
+function setField(sel, value) {
+  const el = $(sel);
+  if (el && document.activeElement !== el) el.value = value ?? '';
+}
+function setCheck(sel, checked) {
+  const el = $(sel);
+  if (el && document.activeElement !== el) el.checked = !!checked;
+}
+function setSelect(sel, value) {
+  const el = $(sel);
+  if (el && document.activeElement !== el) el.value = value ?? '';
+}
+
+/* One busy flag per clicked button prevents double submits. */
+async function withButton(btn, task) {
+  if (!btn || btn.disabled) return;
+  btn.disabled = true;
+  try { await task(); }
+  catch (e) { toast(e.message, true); }
+  finally { btn.disabled = false; }
+}
+function submitButton(e) {
+  return e.submitter || e.target.querySelector('button[type="submit"]');
+}
+
+async function loadCoins() {
+  try { const d = await api('/api/currency'); $('#stCoins').textContent = num(d.balance); }
+  catch { /* банан */ }
+}
+
+function card(item, statusText, tagClass, acts) {
+  const mine = me && item.userId && item.userId === me.id ? ' mine' : '';
+  return `<div class="card${mine}">
+    <div class="info">
+      <div class="t">${esc(item.title || item.youtubeId)}</div>
+      <div class="m">
+        <span>заказал: <b>${esc(item.requester)}</b></span>
+        <span class="tag ${esc(tagClass)}">${esc(statusText)}</span>
+        <span>${esc(item.youtubeId)}</span>
+      </div>
+    </div>
+    <div class="acts">${ytButton(item.youtubeId)}${acts}</div>
+  </div>`;
+}
+
+function render(s) {
+  lastState = s;
+  // У каждого юзера своя очередь — он же и модератор своей очереди.
+  const owner = !!me;
+
+  const pill = $('#playerPill');
+  if (num(s.players) > 0) { pill.className = 'pill on'; pill.textContent = 'плеер: онлайн'; }
+  else { pill.className = 'pill off'; pill.textContent = 'плеер: нет'; }
+
+  const ownerRemove = owner ? '<button class="sm bad" data-act="remove" data-id="ID">Убрать</button>' : '';
+  // Действия над карточкой: свой заказ можно отменить, владелец может убрать любой.
+  const actsFor = (i, extra) => {
+    let a = '';
+    if (me && i.userId && i.userId === me.id && (i.status === 'queued' || i.status === 'pending'))
+      a += `<button class="sm" data-act="cancel" data-id="${esc(i.id)}">Отменить</button>`;
+    a += extra || '';
+    if (ownerRemove) a += ownerRemove.replace('ID', esc(i.id));
+    return a;
+  };
+
+  $('#nowBox').innerHTML = s.now
+    ? card(s.now,
+        s.now.status === 'starting' ? 'запускается' : 'играет',
+        s.now.status === 'starting' ? 'starting' : 'playing',
+        `<button class="sm" data-act="skip">⏭ Пропустить</button>` + actsFor(s.now))
+    : `<div class="panel empty">Эфир ждёт заказ. <b>Закажи видео</b> — и оно появится здесь.</div>`;
+
+  const q = Array.isArray(s.queue) ? s.queue : [];
+  $('#queueCount').textContent = q.length ? `· ${q.length}` : '';
+  $('#queueBox').innerHTML = q.length
+    ? q.map((i, n) => {
+        const kindBtn = owner
+          ? `<button class="sm" data-act="kind" data-id="${esc(i.id)}" data-kind="${i.kind === 'audio' ? 'video' : 'audio'}">${i.kind === 'audio' ? '▶ видео' : '♪ аудио'}</button>`
+          : '';
+        return card(i, 'в очереди · ' + (n + 1), 'queued', actsFor(i, kindBtn));
+      }).join('')
+    : `<div class="empty">Очередь пуста</div>`;
+
+  const pending = Array.isArray(s.pending) ? s.pending : [];
+  // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
+  $('#sec-pending').hidden = !pending.length;
+  $('#pendingCount').textContent = pending.length ? `· ${pending.length}` : '';
+  $('#pendingBox').innerHTML = pending.length
+    ? pending.map(i => card(i, 'на проверке', 'pending',
+        `<button class="sm ok" data-act="approve" data-id="${esc(i.id)}">Одобрить</button>
+         <button class="sm bad" data-act="reject" data-id="${esc(i.id)}">Отклонить</button>`)).join('')
+    : `<div class="empty">Никого нет — все заказы обработаны</div>`;
+
+  if (s.stats) {
+    $('#stTotal').textContent = num(s.stats.total);
+    $('#stPlayed').textContent = num(s.stats.played);
+  }
+  // валюта и настройки приоритета
+  const pc = num(s.settings && s.settings.priorityCost);
+  $('#priorityWrap').style.display = pc > 0 ? '' : 'none';
+  const prioLabel = $('#priorityWrap input').nextSibling;
+  if (prioLabel) prioLabel.textContent = ` ⭐ приоритет (${pc} 🪙)`;
+  const earn = num(s.settings && s.settings.earnPerTrack);
+  const bonus = num(s.settings && s.settings.dailyBonus);
+  $('#orderHint').textContent = earn > 0
+    ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} 🪙; ежедневный бонус — ${bonus} 🪙.`
+    : 'Вставь ссылку на YouTube — видео или музыку.';
+  $('#btnDaily').style.display = bonus > 0 ? '' : 'none';
+  loadCoins();
+
+  // Свои заказы «на проверке» показывает общий блок pending выше —
+  // дублирующий список под формой не нужен.
+  $('#myPendingBox').innerHTML = '';
+
+  // Аналитика своей очереди.
+  const an = s.analytics;
+  const anRow = (name, n, share, rank) => {
+    const count = num(n);
+    const r = num(rank, 1);
+    return `
+    <div class="an-row">
+      <span class="an-rank${r <= 3 ? ' top' : ''}">${r}</span>
+      <span class="an-name" title="${esc(name)}">${esc(name)}</span>
+      <span class="an-bar"><i style="width:${pct(share)}%"></i></span>
+      <span class="an-n">×${count}</span>
+    </div>`;
+  };
+  $('#analyticsBox').innerHTML = an ? `
+    <div class="admin-title" style="margin-bottom:8px">Аналитика очереди</div>
+    <div class="an-grid">
+      <div class="an-chip"><div class="v">${esc(num(an.total))}</div><div class="k">всего заказов</div></div>
+      <div class="an-chip"><div class="v">${esc(num(an.played))}</div><div class="k">сыграно</div></div>
+      <div class="an-chip"><div class="v">${esc(num(an.active))}</div><div class="k">в работе</div></div>
+      <div class="an-chip"><div class="v">${esc(num(an.today))}</div><div class="k">за сегодня</div></div>
+      <div class="an-chip"><div class="v">${esc(num(an.week))}</div><div class="k">за неделю</div></div>
+      <div class="an-chip"><div class="v">${esc(num(an.uniqueRequesters))}</div><div class="k">заказчиков</div></div>
+    </div>
+    ${Array.isArray(an.topTracks) && an.topTracks.length ? `<div class="an-col"><div class="admin-title">Топ треков</div>${an.topTracks.map((t, i) => anRow(t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}
+    ${Array.isArray(an.topRequesters) && an.topRequesters.length ? `<div class="an-col"><div class="admin-title">Топ заказчиков</div>${an.topRequesters.map((t, i) => anRow('@' + t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}` : '';
+
+  // Прогресс-бар текущего трека.
+  const pb = $('#nowProgress');
+  const n = s.now;
+  if (n && num(n.startedAt) && num(n.duration) > 0) {
+    const p = (num(s.serverNow) - num(n.startedAt)) / 1000 / num(n.duration) * 100;
+    pb.hidden = false;
+    pb.firstElementChild.style.width = pct(p).toFixed(1) + '%';
+  } else {
+    pb.hidden = true;
+  }
+
+  if (s.settings) {
+    const on = !!s.settings.requireModeration;
+    const botOn = !!(s.bot && s.bot.enabled);
+    $('#modHint').textContent = botOn
+      ? 'бот 4555 проверяет автоматически — ручное одобрение не нужно'
+      : (on ? 'включена — заказы ждут одобрения' : 'выключена — заказы сразу попадают в очередь');
+    const b = $('#btnMod');
+    b.textContent = botOn ? 'Бот активен' : (on ? 'Выключить' : 'Включить');
+    b.className = 'sm ' + (botOn || on ? '' : 'ok');
+    b.disabled = botOn;
+    const am = $('#adminModMode');
+    if (am) {
+      am.textContent = botOn ? '🤖 Бот-модератор — ВКЛ' : (on ? '🛡 Ручная проверка — ВКЛ' : '⚡ Авто — без проверки');
+      am.style.color = (botOn || !on) ? '#8df0bb' : '#ffd88a';
+      $('#adminModHint').textContent = botOn
+        ? 'Бот сам проверяет баны и цензуру: чистые заказы идут в эфир сразу.'
+        : (on ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
+              : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.');
+      const ab = $('#btnAdminMod');
+      ab.textContent = on ? 'Выключить проверку' : 'Включить проверку';
+      ab.className = 'sm ' + (on ? '' : 'ok');
+    }
+    setField('#rewardName', s.settings.rewardName || '');
+    setField('#rewardCost', s.settings.rewardCost || 100);
+    setField('#setCooldown', s.settings.cooldownSec ?? 10);
+    setField('#setMaxQueue', s.settings.maxQueue ?? 50);
+    setCheck('#setDuplicates', s.settings.allowDuplicates);
+    setCheck('#setChatEnabled', s.settings.chatEnabled !== false);
+    setField('#setChatPrefix', s.settings.chatPrefix || '!');
+    setSelect('#setChatMinRole', s.settings.chatMinRole || 'all');
+    setField('#setVoteSkip', s.settings.voteSkipNeed ?? 5);
+    setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
+    setField('#setMaxDur', s.settings.maxDurationSec ?? 600);
+    setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
+    setCheck('#setPublicOrders', s.settings.publicOrders);
+    setField('#setFallback', (Array.isArray(s.settings.fallbackUrls) ? s.settings.fallbackUrls : []).join('\n'));
+    setField('#setEarn', s.settings.earnPerTrack ?? 5);
+    setField('#setPriorityCost', s.settings.priorityCost ?? 50);
+    setField('#setDaily', s.settings.dailyBonus ?? 50);
+    $('#publicLinkHint').textContent = s.settings.publicOrders && me
+      ? 'Ссылка для зрителей: ' + location.origin + '/u/' + encodeURIComponent(me.username)
+      : '';
+    for (const [id, key] of [['banWords', 'bannedWords'], ['banDomains', 'bannedDomains'], ['banUsers', 'bannedUsers'], ['banArtists', 'bannedArtists']]) {
+      setField('#' + id, (Array.isArray(s.settings[key]) ? s.settings[key] : []).join('\n'));
+    }
+  }
+  const tw = s.twitchReward;
+  if (tw) {
+    const rp = $('#rewardStatusPill');
+    if (tw.enabled && tw.connected) { rp.className = 'pill on'; rp.textContent = 'Twitch: подключено'; }
+    else if (tw.enabled) { rp.className = 'pill'; rp.textContent = 'Twitch: переподключение'; }
+    else { rp.className = 'pill off'; rp.textContent = 'Twitch: не подключён'; }
+    $('#rewardHint').textContent = tw.enabled
+      ? (tw.connected ? `канал ${tw.login || ''} · ${tw.rewardTitle || 'награда'} · ${num(tw.settings && tw.settings.cost)} баллов`
+        : 'канал подключён, EventSub переподключается')
+      : 'подключи свой Twitch-канал — зрители смогут заказывать за баллы';
+    const name = (s.settings && s.settings.rewardName) || tw.rewardTitle || 'Заказать музыку';
+    const cost = (s.settings && s.settings.rewardCost) || (tw.settings && tw.settings.cost) || 1;
+    $('#rewardPublicText').textContent = tw.enabled
+      ? `Зрители канала ${tw.login || ''} выкупают награду «${name}» за ${cost} баллов со ссылкой на YouTube.`
+      : `После подключения канала зрители смогут выкупать «${name}» за ${cost} баллов в чате Twitch.`;
+    $('#btnTwitchLink').style.display = (tw.enabled && !tw.chatNeedsLink) ? 'none' : '';
+    $('#btnTwitchUnlink').hidden = !tw.enabled;
+    $('#twitchLoginName').textContent = tw.login ? '@' + tw.login : '';
+    $('#chatScopeHint').hidden = !tw.chatNeedsLink;
+    $('#btnTwitchLink').textContent = tw.chatNeedsLink ? 'Переподключить канал (для чата)' : 'Подключить Twitch-канал';
+  }
+}
+
+/* Монотонный токен: поздний ответ старого запроса не перезапишет свежий UI.
+   WS-события и 5-секундный опрос проходят через одну Debounce-очередь. */
+async function load() {
+  if (loadInFlight) return;
+  loadInFlight = true;
+  const token = ++loadToken;
+  try {
+    const s = await api('/api/queue');
+    if (token !== loadToken) return;
+    const nid = s.now ? s.now.id : null;
+    if (nid && nid !== prevNowId && prevNowId !== null)
+      toast('Теперь играет: ' + (s.now.title || s.now.youtubeId));
+    prevNowId = nid;
+    render(s);
+  } catch {
+    // 401 уже обработан централизованно в api(); остальное тихо дождётся следующего опроса.
+  } finally {
+    loadInFlight = false;
+  }
+}
+function scheduleLoad() {
+  clearTimeout(loadTimer);
+  loadTimer = setTimeout(load, 180);
+}
+
+async function act(action, id, kind, btn) {
+  if (actionBusy) return;
+  actionBusy = true;
+  if (btn) btn.disabled = true;
+  try {
+    await api('/api/queue/' + (id ? encodeURIComponent(id) + '/' + action : action), {
+      method: 'POST',
+      body: action === 'kind' ? JSON.stringify({ kind }) : undefined
+    });
+    toast(action === 'skip' ? 'Трек пропущен' : action === 'approve' ? 'Заказ одобрен'
+      : action === 'reject' ? 'Заказ отклонён' : action === 'cancel' ? 'Заказ отменён'
+      : action === 'kind' ? 'Режим изменён' : 'Готово');
+    scheduleLoad();
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    actionBusy = false;
+    if (btn && btn.isConnected) btn.disabled = false;
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (b) return act(b.dataset.act, b.dataset.id || '', b.dataset.kind, b);
+  const g = e.target.closest('[data-go]');
+  if (g) showTab(g.dataset.go);
+});
+
+// Переключение вкладок: видна только активная секция.
+function showTab(id) {
+  document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+$('#orderForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const msg = $('#orderMsg');
+  msg.className = 'msg';
+  msg.textContent = '';
+  const url = $('#url').value.trim();
+  if (!url) return;
+  withButton(submitButton(e) || $('#orderBtn'), async () => {
+    try {
+      const res = await api('/api/queue', { method: 'POST', body: JSON.stringify({
+        url, priority: $('#priorityOrder').checked
+      }) });
+      $('#priorityOrder').checked = false;
+      $('#url').value = '';
+      msg.className = 'msg ok';
+      msg.textContent = res.item && res.item.status === 'pending'
+        ? 'Заказ отправлен на одобрение'
+        : 'Добавлено в очередь';
+      scheduleLoad();
+    } catch (err) {
+      msg.className = 'msg';
+      msg.textContent = err.message;
+    }
+  });
+});
+
+$('#rewardForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/rewards/settings', {
+      method: 'POST',
+      body: JSON.stringify({
+        rewardName: $('#rewardName').value.trim(),
+        rewardCost: Number($('#rewardCost').value),
+        sync: true
+      })
+    });
+    toast('Настройки баллов сохранены и отправлены в Twitch');
+    scheduleLoad();
+  });
+});
+
+$('#btnRewardSync').addEventListener('click', () => withButton($('#btnRewardSync'), async () => {
+  await api('/api/rewards/sync', { method: 'POST' });
+  toast('Награда синхронизирована с Twitch');
+  scheduleLoad();
+}));
+
+// --- Автоподключение OBS Studio (локально через сервер или напрямую из браузера по obs-websocket v5) ---
+function obsPlayerUrl() {
+  const p = (lastState && lastState.obsPlayerPath) || '/player?obs=1&transparent=1';
+  return location.origin + p;
+}
+
+async function sha256B64(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  let bin = '';
+  new Uint8Array(buf).forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
+function connectBrowserObs(port, password) {
+  return new Promise((resolve, reject) => {
+    let ws;
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}`); }
+    catch (e) { return reject(e); }
+    let id = 0, settled = false;
+    const pending = new Map();
+    const fail = e => {
+      for (const p of pending.values()) p.reject(e);
+      pending.clear();
+      if (!settled) { settled = true; reject(e); }
+    };
+    const timer = setTimeout(() => { try { ws.close(); } catch {} fail(new Error('Не удалось достучаться до OBS на 127.0.0.1:' + port)); }, 6000);
+    ws.onerror = () => fail(new Error('OBS не отвечает на порту ' + port + ' (проверь, что OBS запущен и WebSocket включён)'));
+    ws.onclose = ev => {
+      clearTimeout(timer);
+      if (!settled) fail(new Error(ev.code === 4009 ? 'Неверный пароль OBS WebSocket' : 'Соединение с OBS закрыто'));
+    };
+    ws.onmessage = async ev => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.op === 0) {
+        const h = m.d || {};
+        let auth;
+        if (h.authentication) {
+          if (!password) {
+            clearTimeout(timer);
+            try { ws.close(); } catch {}
+            return fail(new Error('OBS требует пароль WebSocket — скопируй его в OBS → Инструменты → Настройки веб-сокета'));
+          }
+          auth = await sha256B64((await sha256B64(password + h.authentication.salt)) + h.authentication.challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, ...(auth ? { authentication: auth } : {}) } }));
+      } else if (m.op === 2) {
+        clearTimeout(timer);
+        settled = true;
+        resolve({
+          request(type, data = {}) {
+            return new Promise((res, rej) => {
+              const rid = String(++id);
+              pending.set(rid, { res, rej });
+              ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: rid, requestData: data } }));
+              setTimeout(() => { if (pending.delete(rid)) rej(new Error('Таймаут OBS: ' + type)); }, 6000);
+            });
+          },
+          close: () => ws.close()
+        });
+      } else if (m.op === 7) {
+        const p = pending.get(m.d.requestId);
+        if (!p) return;
+        pending.delete(m.d.requestId);
+        if (m.d.requestStatus && m.d.requestStatus.result) p.res(m.d.responseData || {});
+        else p.rej(new Error((m.d.requestType || 'OBS') + ': ' + ((m.d.requestStatus && m.d.requestStatus.comment) || 'ошибка')));
+      }
+    };
+  });
+}
+
+async function bindObs() {
+  if (obsBusy) return;
+  obsBusy = true;
+  const msg = $('#obsMsg');
+  const pill = $('#obsPill');
+  const btn = $('#btnObsConnect');
+  const port = Math.max(1, Math.min(65535, Number($('#obsPort').value) || 4455));
+  obsPassword = $('#obsPass').value || ''; // только в памяти страницы
+  const password = obsPassword;
+  try {
+    localStorage.setItem('obs_port', String(port));
+    // Пароль OBS намеренно НЕ сохраняется в localStorage.
+  } catch {}
+
+  msg.className = 'msg';
+  msg.textContent = 'Подключаюсь к OBS…';
+  btn.disabled = true;
+  try {
+    // 1. Если сервер запущен локально на том же ПК — пробуем через сервер без ввода пароля
+    const srv = await api('/api/obs/connect', {
+      method: 'POST',
+      body: JSON.stringify({ origin: location.origin })
+    }).catch(() => ({ ok: false, fallbackBrowser: true }));
+
+    if (srv && srv.ok) {
+      pill.className = 'pill on';
+      pill.textContent = 'OBS: ' + srv.scene;
+      msg.className = 'msg ok';
+      msg.textContent = `Готово: источник «${srv.source}» в сцене «${srv.scene}» ${srv.action === 'created' ? 'создан' : 'обновлён'}.`;
+      toast('OBS подключён');
+      return;
+    }
+
+    // 2. Сервер удалённый (туннель/Render) — подключаемся напрямую из браузера к ws://127.0.0.1:<port>
+    const url = obsPlayerUrl();
+    const obs = await connectBrowserObs(port, password);
+    try {
+      const list = await obs.request('GetSceneList');
+      const scenes = Array.isArray(list.scenes) ? list.scenes : [];
+      const scene = (scenes.find(s => s.sceneName === 'Плеер 4555') || {}).sceneName || list.currentProgramSceneName;
+      const items = (await obs.request('GetSceneItemList', { sceneName: scene })).sceneItems || [];
+      const found = items.find(i => /player|widget|4555|плеер/i.test(i.sourceName));
+      let source = found && found.sourceName;
+      let action = 'обновлён';
+      if (!source) {
+        source = '4555 — плеер';
+        action = 'создан';
+        await obs.request('CreateInput', {
+          sceneName: scene, inputName: source, inputKind: 'browser_source',
+          inputSettings: { url, width: 1920, height: 1080, reroute_audio: true },
+          sceneItemEnabled: true
+        });
+      } else {
+        await obs.request('SetInputSettings', {
+          inputName: source, inputSettings: { url, width: 1920, height: 1080, reroute_audio: true }, overlay: true
+        });
+        await obs.request('SetSceneItemEnabled', { sceneName: scene, sceneItemId: found.sceneItemId, sceneItemEnabled: true });
+      }
+      try { await obs.request('RefreshBrowserSource', { inputName: source }); } catch {}
+      pill.className = 'pill on';
+      pill.textContent = 'OBS: ' + scene;
+      msg.className = 'msg ok';
+      msg.textContent = `Готово: источник «${source}» в сцене «${scene}» ${action}.`;
+      toast('OBS подключён');
+    } finally {
+      obs.close();
+    }
+  } catch (err) {
+    pill.className = 'pill off';
+    pill.textContent = 'OBS: ошибка';
+    msg.className = 'msg';
+    msg.textContent = err.message;
+    if (/пароль/i.test(err.message)) $('#obsPass').focus();
+  } finally {
+    btn.disabled = false;
+    obsBusy = false;
+  }
+}
+
+$('#btnObsConnect').addEventListener('click', bindObs);
+$('#btnObsQuick').addEventListener('click', () => {
+  showTab('sec-obs');
+  bindObs();
+});
+$('#btnObsCopy').addEventListener('click', async () => {
+  const url = obsPlayerUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Ссылка для OBS скопирована');
+  } catch {
+    prompt('Скопируй ссылку для OBS:', url);
+  }
+});
+
+$('#queueSettingsForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      cooldownSec: Number($('#setCooldown').value),
+      maxQueue: Number($('#setMaxQueue').value),
+      allowDuplicates: $('#setDuplicates').checked
+    }) });
+    toast('Настройки очереди сохранены');
+    scheduleLoad();
+  });
+});
+
+$('#chatSettingsForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      chatEnabled: $('#setChatEnabled').checked,
+      chatPrefix: $('#setChatPrefix').value || '!',
+      chatMinRole: $('#setChatMinRole').value,
+      voteSkipNeed: Number($('#setVoteSkip').value),
+      maxPerUser: Number($('#setMaxPerUser').value),
+      maxDurationSec: Number($('#setMaxDur').value),
+      announceNowPlaying: $('#setAnnounce').checked
+    }) });
+    toast('Настройки чат-бота сохранены');
+    scheduleLoad();
+  });
+});
+
+$('#extraSettingsForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      publicOrders: $('#setPublicOrders').checked,
+      fallbackUrls: ($('#setFallback').value || '').split('\n'),
+      earnPerTrack: Number($('#setEarn').value),
+      priorityCost: Number($('#setPriorityCost').value),
+      dailyBonus: Number($('#setDaily').value)
+    }) });
+    toast('Сохранено');
+    scheduleLoad();
+  });
+});
+
+$('#banForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const lines = id => ($('#' + id).value || '').split('\n');
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      bannedWords: lines('banWords'), bannedDomains: lines('banDomains'),
+      bannedUsers: lines('banUsers'), bannedArtists: lines('banArtists')
+    }) });
+    toast('Баны сохранены');
+    scheduleLoad();
+  });
+});
+
+$('#btnAddTrack').addEventListener('click', () => {
+  showTab('sec-queue');
+  setTimeout(() => $('#url').focus(), 350);
+});
+$('#btnTwitchUnlink').addEventListener('click', () => withButton($('#btnTwitchUnlink'), async () => {
+  if (!confirm('Отключить Twitch-канал? Выкупы за баллы перестанут работать.')) return;
+  await api('/api/twitch/disconnect', { method: 'POST' });
+  toast('Канал отключён');
+  scheduleLoad();
+}));
+
+$('#btnDaily').addEventListener('click', () => withButton($('#btnDaily'), async () => {
+  const d = await api('/api/currency/daily', { method: 'POST' });
+  toast(`+${d.bonus} 🪙 — баланс ${d.balance}`);
+  loadCoins();
+}));
+
+function renderSub(d, box) {
+  const perk = id => id === 'free' ? [
+    ['Заказы с проверкой модератора', true],
+    ['Монеты за сыгранные треки', true],
+    ['Чат-бот и публичная страница', true],
+    ['Приоритет и ×N монет', false]
+  ] : [
+    ['Заказы без проверки', true],
+    [`×${id === 'elite' ? 3 : 2} монет за треки`, true],
+    ['Приоритет бесплатно', true],
+    ['👑 Значок в чате', id === 'elite']
+  ];
+  const plan = esc(d.plan);
+  const days = esc(d.daysLeft);
+  const balance = esc(d.balance);
+  const costOf = id => esc((d.plans && d.plans[id] && d.plans[id].cost) || 0);
+  const cardSub = (id, nm, price, hot) => `
+    <div class="sub-card${hot ? ' hot' : ''}">
+      ${hot ? '<span class="sub-badge">ВЫГОДНО</span>' : ''}
+      <div class="nm">${esc(nm)}</div>
+      <div class="pr">${esc(price)}</div>
+      <ul>${perk(id).map(([t, ok]) => `<li class="${ok ? '' : 'no'}">${esc(t)}</li>`).join('')}</ul>
+      ${id === 'free'
+        ? `<button class="sm" disabled style="opacity:.6">${plan === 'free' ? 'Текущий план' : 'Бесплатно'}</button>`
+        : plan === id
+          ? `<button class="sm" disabled style="opacity:.6">Активна · ${days} дн.</button>`
+          : `<button class="sm ${hot ? 'primary' : ''}" data-buy="${esc(id)}">Купить за ${costOf(id)} 🪙</button>`}
+    </div>`;
+  box.innerHTML = `
+    <div class="admin-title" style="margin-bottom:8px">Подписка за монеты · баланс ${balance} 🪙</div>
+    <div class="sub-grid">
+      ${cardSub('free', 'Free', '0 🪙', false)}
+      ${cardSub('pro', 'Pro', `${costOf('pro')} 🪙/мес`, true)}
+      ${cardSub('elite', 'Elite', `${costOf('elite')} 🪙/мес`, false)}
+    </div>
+    <div class="hint" style="margin-top:10px">Подписка действует 30 дней, при повторной покупке срок продлевается. Монеты зарабатываются за сыгранные треки и ежедневный бонус.</div>`;
+  box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => withButton(b, async () => {
+    const r = await api('/api/sub/buy', { method: 'POST', body: JSON.stringify({ plan: b.dataset.buy }) });
+    toast(`Подписка ${String(r.plan || '').toUpperCase()} активна! −${r.cost} 🪙`);
+    loadCoins();
+    // Переоткрыть с новыми данными: один клик에는 одна загрузка.
+    subOpen = false;
+    box.hidden = true;
+    $('#btnSub').click();
+  })));
+}
+
+$('#btnSub').addEventListener('click', () => withButton($('#btnSub'), async () => {
+  const box = $('#subBox');
+  if (subOpen) { box.hidden = true; subOpen = false; return; }
+  subOpen = true;
+  box.hidden = false;
+  box.innerHTML = '<div class="hint">Загрузка…</div>';
+  try {
+    renderSub(await api('/api/sub'), box);
+  } catch (e) {
+    subOpen = false;
+    box.innerHTML = `<div class="hint">${esc(e.message)}</div>`;
+  }
+}));
+
+$('#btnRefresh').addEventListener('click', () => { scheduleLoad(); toast('Обновлено'); });
+$('#btnSkip').addEventListener('click', () => act('skip'));
+$('#btnPlayer').addEventListener('click', () => window.open(obsPlayerUrl(), '_blank'));
+
+function toggleModeration(btn) {
+  const on = !(lastState && lastState.settings && lastState.settings.requireModeration);
+  withButton(btn, async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: on }) });
+    toast(on ? 'Ручная проверка включена' : 'Авто-режим: заказы без проверки');
+    scheduleLoad();
+  });
+}
+$('#btnMod').addEventListener('click', () => toggleModeration($('#btnMod')));
+$('#btnBotToggle').addEventListener('click', () => withButton($('#btnBotToggle'), async () => {
+  const cur = await api('/api/bot/status');
+  const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.enabled }) });
+  toast(d.enabled ? 'Бот-модератор включён' : 'Бот-модератор выключен');
+  loadBotStatus();
+  scheduleLoad();
+}));
+$('#btnAdminMod').addEventListener('click', () => toggleModeration($('#btnAdminMod')));
+
+const logout = async () => {
+  try {
+    await api('/api/auth/logout', { method: 'POST', noRedirect: true });
+  } catch (e) {
+    toast(e.message, true);
+    return; // уходим только после успешного выхода
+  }
+  location.href = '/';
+};
+$('#btnOut').addEventListener('click', logout);
+$('#btnOut2').addEventListener('click', logout);
+
+// --- админ-панель и аналитика ---
+async function loadBotStatus() {
+  try {
+    const d = await api('/api/bot/status');
+    $('#botPill').textContent = d.enabled ? 'бот: включён' : 'бот: выключен';
+    $('#botPill').className = 'pill ' + (d.enabled ? 'on' : 'off');
+    $('#botHint').textContent = `логин ${d.username} · права ${d.role} · ${d.enabled ? 'работает' : 'отключён'}`;
+  } catch { $('#botPill').textContent = 'бот: нет доступа'; }
+}
+
+async function loadAdminPending() {
+  try {
+    const d = await api('/api/admin/pending');
+    const items = Array.isArray(d.items) ? d.items : [];
+    $('#adminPendingBox').innerHTML = items.length ? items.map(i => `
+      <div class="card" style="margin-bottom:8px">
+        <div class="info">
+          <div class="t">${esc(i.title || i.youtubeId)}</div>
+          <div class="m"><span>канал: @${esc(i.owner)}</span><span>от: ${esc(i.requester)}</span><span>${esc(i.via)}</span></div>
+        </div>
+        <div class="acts">
+          ${ytButton(i.youtubeId)}
+          <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">✔ Одобрить</button>
+          <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">✖ Отклонить</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Очередь проверок пуста — все заказы обработаны</div>';
+  } catch (e) { /* не владелец или ошибка — блок просто пустой */ }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-amod]');
+  if (!b || actionBusy) return;
+  actionBusy = true;
+  b.disabled = true;
+  try {
+    await api('/api/admin/moderate', { method: 'POST', body: JSON.stringify({ id: b.dataset.id, action: b.dataset.amod }) });
+    toast(b.dataset.amod === 'approve' ? 'Заказ одобрен и встал в очередь' : 'Заказ отклонён');
+    loadAdminPending();
+  } catch (err) { toast(err.message, true); }
+  finally {
+    actionBusy = false;
+    if (b.isConnected) b.disabled = false;
+  }
+});
+async function loadAdmin() {
+  loadAdminPending();
+  loadBotStatus();
+  try {
+    const d = await api('/api/admin/overview');
+    const users = Array.isArray(d.users) ? d.users : [];
+    $('#adminUsers').innerHTML = users.map(u => `<div class="card" style="margin-bottom:8px">
+      <div class="info">
+        <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div>
+        <div class="m"><span>🪙 ${esc(num(u.balance))}</span><span>очередь: ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span><span>${esc(u.provider)}</span></div>
+      </div>
+      <div class="acts">
+        <button class="sm" data-adm="ban" data-user="${esc(u.username)}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'Разбанить' : 'Бан'}</button>
+      </div>
+    </div>`).join('') || '<div class="empty">Пользователей нет</div>';
+  } catch (e) { $('#adminUsers').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+$('#adminUsers').addEventListener('click', async e => {
+  const b = e.target.closest('[data-adm]');
+  if (!b || actionBusy) return;
+  actionBusy = true;
+  b.disabled = true;
+  try {
+    await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ username: b.dataset.user, banned: b.dataset.val === '1' }) });
+    toast('Готово');
+    loadAdmin();
+  } catch (err) { toast(err.message, true); }
+  finally {
+    actionBusy = false;
+    if (b.isConnected) b.disabled = false;
+  }
+});
+$('#adminCoinsForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    const d = await api('/api/admin/coins', { method: 'POST', body: JSON.stringify({
+      username: $('#admUser').value.trim(), amount: Number($('#admAmount').value)
+    }) });
+    toast(`${d.username}: ${d.before} → ${d.after} 🪙`);
+    $('#admAmount').value = '';
+    loadAdmin();
+  });
+});
+
+/* Кабинет авторизуется cookie-сессией: ключ в hello не передаётся. */
+function connectApp() {
+  if (wsStopped) return;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    wsRetries = 0;
+    try { ws.send(JSON.stringify({ type: 'hello', role: 'app' })); }
+    catch { /* соединение могло закрыться между onopen и send */ }
+  };
+  ws.onmessage = () => scheduleLoad();
+  ws.onerror = () => { try { ws.close(); } catch {} };
+  ws.onclose = () => {
+    if (wsStopped) return;
+    const delay = Math.min(1000 * 2 ** wsRetries++, 30000);
+    setTimeout(connectApp, delay);
+  };
+}
+window.addEventListener('beforeunload', () => { wsStopped = true; });
+
+async function init() {
+  // Текст чекбоксов заворачиваем в span — иначе flex не даёт ему перенестись и буквы вылезают
+  document.querySelectorAll('label.check').forEach(l => {
+    if (l.querySelector('.check-txt')) return;
+    const s = document.createElement('span');
+    s.className = 'check-txt';
+    [...l.childNodes].filter(n => n.nodeType !== 1 || !n.matches('input')).forEach(n => s.appendChild(n));
+    l.appendChild(s);
+  });
+  let d;
+  try { d = await api('/api/auth/me'); } catch { return redirectToLogin(); }
+  if (!d.user) return redirectToLogin();
+  me = d.user;
+
+  $('#meName').textContent = me.username;
+  $('#meRole').textContent = 'роль: ' + me.role;
+  $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
+  $('#adminPendingWrap').hidden = me.role !== 'owner';
+  if (me.role === 'owner') {
+    $('#navOwner').hidden = false;
+    $('#sec-owner').hidden = false;
+    loadAdmin();
+  }
+  showTab('sec-queue');
+
+  try {
+    const p = localStorage.getItem('obs_port');
+    if (p) $('#obsPort').value = p;
+    // Пароль OBS намеренно не восстанавливается: только память страницы.
+  } catch {}
+
+  load();
+
+  if (new URLSearchParams(location.search).get('twitch') === 'linked') {
+    toast('Twitch-канал подключён — настрой награду ниже');
+    history.replaceState(null, '', '/app');
+  }
+
+  connectApp();
+  setInterval(scheduleLoad, 5000);
+}
+init();

@@ -59,14 +59,34 @@ async function main() {
   }
   saveDb();
   saveBotCfg();
-  console.log('[bot] ключ 4555_bot:', BOT_KEY);
 
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('hex');
 const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
+// Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
+// OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
 const roleFor = name => (name.toLowerCase() === OWNER ? 'owner' : 'user');
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+function safeEqualStr(a, b) {
+  const x = Buffer.from(String(a || ''));
+  const y = Buffer.from(String(b || ''));
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+// OBS-источник получает ключ плеера в URL — origin нельзя брать от клиента.
+const ALLOWED_ORIGINS = new Set([
+  PUBLIC_URL,
+  `http://localhost:${PORT}`,
+  `http://127.0.0.1:${PORT}`
+].map(v => { try { return new URL(v).origin; } catch { return v; } }));
+function safeOrigin(raw) {
+  const s = String(raw || '').trim().replace(/\/$/, '');
+  try {
+    const u = new URL(s);
+    if (['http:', 'https:'].includes(u.protocol) && ALLOWED_ORIGINS.has(u.origin)) return s;
+  } catch {}
+  return PUBLIC_URL;
+}
 
 async function hashPassword(pw) {
   const salt = crypto.randomBytes(16).toString('hex');
@@ -74,7 +94,10 @@ async function hashPassword(pw) {
   return `scrypt$${salt}$${key.toString('hex')}`;
 }
 async function checkPassword(pw, stored) {
-  const [, salt, hex] = stored.split('$');
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt' || !/^[a-f0-9]{32}$/i.test(parts[1]) || !/^[a-f0-9]{128}$/i.test(parts[2]))
+    return false;
+  const [, salt, hex] = parts;
   const key = await scrypt(pw, salt, 64);
   const ref = Buffer.from(hex, 'hex');
   return ref.length === key.length && crypto.timingSafeEqual(ref, key);
@@ -84,13 +107,16 @@ function readCookies(req) {
   const out = {};
   (req.headers.cookie || '').split(';').forEach(part => {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) return;
+    const k = part.slice(0, i).trim();
+    const raw = part.slice(i + 1).trim();
+    try { out[k] = decodeURIComponent(raw); } catch { out[k] = raw; }
   });
   return out;
 }
 function currentUser(req) {
   // Сервисный ключ бота даёт доступ ко всем правам владельца без сессии.
-  if (String(req.get('x-bot-key') || '') === BOT_KEY)
+  if (safeEqualStr(req.get('x-bot-key') || '', BOT_KEY))
     return botCfg.enabled ? (db.users.find(u => u.lower === BOT_NAME) || null) : null;
   const token = readCookies(req).sid;
   if (!token) return null;
@@ -122,6 +148,13 @@ function failed(key) {
   arr.push(Date.now());
   fails.set(key, arr);
 }
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, arr] of fails) {
+    const keep = arr.filter(t => now - t < 15 * 60e3);
+    if (keep.length) fails.set(k, keep); else fails.delete(k);
+  }
+}, 5 * 60e3).unref();
 
 // ---------- приложение ----------
 const app = express();
@@ -131,7 +164,31 @@ app.use(express.json({ limit: '4kb' }));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
-app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://www.youtube.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: https:",
+  "media-src 'self' blob:",
+  "connect-src 'self' ws: wss:",
+  "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'"
+].join('; ');
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  res.set('Referrer-Policy', 'no-referrer');
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.set('Content-Security-Policy', CSP);
+  res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  // /app.html раздаётся статикой раньше, чем сработает /app — закрываем сразу.
+  if (req.path === '/app.html' && !currentUser(req)) return res.redirect('/');
+  next();
+});
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
 // страницы
@@ -165,7 +222,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 
   const user = {
     id: newId(), username, lower: username.toLowerCase(),
-    role: roleFor(username), provider: 'local',
+      role: 'user', provider: 'local',
     passHash: await hashPassword(password), createdAt: Date.now()
   };
   db.users.push(user);
@@ -215,8 +272,11 @@ app.get('/api/auth/me', (req, res) => {
 // не должен обрывать начатый логин.
 function prunePending(obj) {
   const now = Date.now();
-  const clean = {};
+  const clean = Object.create(null);
   for (const [k, v] of Object.entries(obj || {})) {
+    // state генерируется как 32 hex-символа — всё остальное отбрасываем,
+    // включая __proto__/constructor и прочие прототипные ловушки.
+    if (!/^[a-f0-9]{32}$/i.test(k)) continue;
     const exp = typeof v === 'number' ? v : v && v.exp;
     if (exp && exp > now) clean[k] = v;
   }
@@ -249,15 +309,18 @@ app.get('/auth/twitch', (req, res) => {
 // вход через Twitch: шаг 2
 async function twitchCallback(req, res) {
   const { code, state, error, error_description } = req.query;
+  const rawState = String(state || '');
+  if (!/^[a-f0-9]{32}$/i.test(rawState)) return res.redirect('/?error=state');
   const pending = loadPending();
-  let rec = pending[state];
-  if (typeof rec === 'number') { rec = { exp: rec, used: false }; pending[state] = rec; }
+  let rec = pending[rawState];
+  if (typeof rec === 'number') { rec = { exp: rec, used: false }; pending[rawState] = rec; }
   const exp = rec && rec.exp;
-  if (rec && rec.used) {
+  if (!rec) return res.redirect('/?error=state');
+  if (rec.used) {
     savePending(pending);
-    if (currentUser(req)) return res.redirect('/app');
+    return res.redirect(currentUser(req) ? '/app' : '/?error=state');
   }
-  if (rec) { rec.used = true; savePending(pending); }
+  rec.used = true;
   savePending(pending);
   if (error) {
     console.error('[twitch] ошибка от Twitch:', error, '|', error_description || '');
@@ -269,6 +332,7 @@ async function twitchCallback(req, res) {
   const tok = await fetch('https://id.twitch.tv/oauth2/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    signal: AbortSignal.timeout(10000),
     body: new URLSearchParams({
       client_id: TW_ID,
       client_secret: TW_SECRET,
@@ -284,7 +348,8 @@ async function twitchCallback(req, res) {
   const { access_token, refresh_token, expires_in } = await tok.json();
 
   const pr = await fetch('https://api.twitch.tv/helix/users', {
-    headers: { Authorization: 'Bearer ' + access_token, 'Client-Id': TW_ID }
+    headers: { Authorization: 'Bearer ' + access_token, 'Client-Id': TW_ID },
+    signal: AbortSignal.timeout(10000)
   });
   if (!pr.ok) {
     console.error('[twitch] profile', pr.status, await pr.text());
@@ -382,6 +447,7 @@ function connectLocalObs(port, password) {
 app.post('/api/obs/connect', wrap(async (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(401).json({ error: 'Нужен вход' });
+  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
   const cfgPath = process.env.APPDATA
     ? path.join(process.env.APPDATA, 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json')
     : '';
@@ -391,7 +457,7 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
   const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
   const port = Number(cfg.server_port) || 4455;
   const password = cfg.server_password || '';
-  const origin = String(req.body?.origin || PUBLIC_URL || `http://127.0.0.1:${PORT}`).replace(/\/$/, '');
+  const origin = safeOrigin(req.body?.origin);
   // У каждого пользователя свой ключ плеера — OBS-источник ведёт в ЕГО очередь.
   const playerKey = ensurePlayerKey(u.id);
   const playerPath = `/player?key=${encodeURIComponent(playerKey)}&obs=1&transparent=1`;
@@ -436,6 +502,7 @@ app.get('/api/bot/status', (req, res) => {
 app.post('/api/bot/toggle', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
+  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
   botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
   saveBotCfg();
   setBotEnabled(botCfg.enabled);
@@ -463,9 +530,10 @@ app.use((err, req, res, next) => {
 
 // Заказы за баллы Twitch. Ошибки тут не должны ронять сервер/плеер.
 // Сервисный аккаунт 4555_bot создаётся в данных, код меняется для синхронизации.
-Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
+if (process.env.DISABLE_TWITCH !== '1')
+  Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
 
-server.listen(PORT, () => console.log(`Открой: http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`Открой: ${PUBLIC_URL}/app`));
 
 let shuttingDown = false;
 async function shutdown(sig) {

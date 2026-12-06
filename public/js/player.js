@@ -1,0 +1,411 @@
+/* 4555 — OBS / browser player. Uses $ / esc from common.js.
+   Protocol: {type:'hello', role:'player', key: KEY} where KEY comes from ?key=. */
+'use strict';
+
+const fmt = s => {
+  s = Math.max(0, Math.floor(s || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
+const YT_ID = /^[A-Za-z0-9_-]{11}$/;
+const validYt = id => YT_ID.test(String(id || '')) ? String(id) : '';
+const n = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
+
+/* Media streams are same-origin /media/...; artwork may be HTTPS only.
+   Rejects plain HTTP, script/data URLs, protocol-relative and injected URLs. */
+function safeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (/^\/media\/[A-Za-z0-9._~%-]+(?:\?[^\s"'<>]*)?$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:') return s;
+  } catch { /* relative or malformed */ }
+  return '';
+}
+
+const QS = new URLSearchParams(location.search);
+if (!QS.has('transparent')) document.body.classList.add('bg');
+if (QS.get('fit') === '1') document.body.classList.add('fit-frame');
+const KEY = QS.get('key') || '';
+// OBS: transparent=1 / auto=1 / obs=1. Звук там разрешён без клика.
+const OBS = QS.get('obs') === '1' || QS.has('transparent') || QS.has('auto');
+
+// ?mode=video — все YouTube-треки этого источника идут на весь кадр
+const FORCE_VIDEO = QS.get('mode') === 'video';
+const isVideo = t => FORCE_VIDEO || t.kind === 'video';
+
+{
+  const box = $('#veq');
+  for (let i = 0; i < 32; i++) {
+    const b = document.createElement('i');
+    b.style.setProperty('--vh', (25 + Math.random() * 75).toFixed(0) + '%');
+    b.style.animationDuration = (0.45 + Math.random() * 0.8).toFixed(2) + 's';
+    b.style.animationDelay = (-Math.random() * 1.2).toFixed(2) + 's';
+    box.appendChild(b);
+  }
+}
+
+const audio = new Audio();
+audio.preload = 'auto';
+
+// Основной движок — прямой поток через /media/<id> (yt-dlp), он же даёт
+// нормальный `ended` в OBS. YouTube-эмбед остаётся запасным вариантом.
+const media = document.createElement('video');
+media.id = 'media';
+media.playsInline = true;
+media.preload = 'auto';
+document.body.appendChild(media);
+
+let yt = null, ytReady = false;
+let cur = null, engine = null, loadedId = null, loadedYoutubeId = '';
+let queue = [], skew = 0, noticeTimer = null;
+let lastAppliedAt = -Infinity, lastSig = null;
+const sent = new Set();
+
+// сообщаем серверу о старте/конце — иначе очередь не двигается
+function report(action) {
+  const id = loadedId;
+  if (!id) return;
+  const k = action + ':' + id;
+  if (sent.has(k)) return;
+  sent.add(k);
+  fetch(`/api/player/${action}?key=${encodeURIComponent(KEY)}&id=${encodeURIComponent(id)}`, { method: 'POST' })
+    .then(r => { if (r.status === 403) notice('Ключ плеера не совпал (PLAYER_KEY)'); })
+    .catch(() => sent.delete(k));
+}
+
+function reportMeta(dur) {
+  if (!(dur > 0) || !loadedId) return;
+  fetch(`/api/player/meta?key=${encodeURIComponent(KEY)}&id=${encodeURIComponent(loadedId)}&duration=${Math.round(dur)}`, { method: 'POST' }).catch(() => {});
+}
+
+function notice(text) {
+  const el = $('#notice');
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => el.classList.remove('show'), 4000);
+}
+
+/* ---------- YouTube ---------- */
+// Скрипт iframe_api подключён с defer ПОСЛЕ player.js — колбэк уже объявлен.
+window.onYouTubeIframeAPIReady = () => {
+  yt = new YT.Player('yt', {
+    width: '320', height: '180',
+    playerVars: { autoplay: 1, controls: 0, rel: 0, playsinline: 1, modestbranding: 1, origin: location.origin },
+    events: {
+      onReady: () => { ytReady = true; if (cur) startTrack(cur); },
+      onStateChange: e => {
+        const S = YT.PlayerState;
+        if (e.data === S.PLAYING) {
+          document.body.classList.add('frame-on');
+          report('started');
+          reportMeta(typeof yt.getDuration === 'function' ? yt.getDuration() : 0);
+        } else if (e.data === S.ENDED) {
+          report('next');
+        }
+      },
+      onError: e => {
+        notice(`YouTube не отдал видео (код ${e.data})`);
+        report('failed');
+      }
+    }
+  });
+};
+
+/* Старт трека. Ролик идёт с нуля, догоняем по времени только если страница
+   открылась посреди него. Если серверный startedAt старше реального старта,
+   даём 0, а не позицию за концом ролика. */
+function startOffset(t) {
+  if (!t.startedAt) return 0; // трек только запущен — всегда с нуля
+  const pos = (Date.now() + skew - n(t.startedAt)) / 1000;
+  const dur = n(t.duration);
+  if (pos < 3 || (dur && pos > dur - 5)) return 0;
+  return pos;
+}
+
+/* ---------- Воспроизведение ---------- */
+function startTrack(t) {
+  cur = t;
+  render();
+
+  const video = isVideo(t);
+  const direct = safeUrl(video ? t.videoUrl : (t.audioUrl || t.playUrl));
+  const yid = validYt(t.youtubeId);
+
+  // Тот же трек уже играет: обновляем метаданные, но не перезапускаем его.
+  if (loadedId === t.id) {
+    if (engine === 'media' && direct) return;
+    if (engine === 'yt' && yid && yid === loadedYoutubeId) return;
+  }
+
+  sent.clear();
+  // Пока грузится новый трек, рамки нет — она появится вместе с картинкой.
+  document.body.classList.remove('frame-on');
+
+  if (!direct && yid) {
+    // На Render yt-dlp ловит «not a bot», прямого потока может не быть.
+    // Стартуем YouTube-эмбед сразу, а не ждём 12 секунд впустую.
+    startYoutube(t, video);
+    return;
+  }
+
+  // Прямой поток: HTML5-элемент причинно сообщает ended, в отличие от
+  // YouTube IFrame API, который в OBS часто его не выдаёт.
+  if (direct) {
+    loadedId = t.id;
+    loadedYoutubeId = '';
+    engine = 'media';
+    if (ytReady) yt.stopVideo();
+    audio.pause();
+    audio.removeAttribute('src');
+    media.pause();
+    media.removeAttribute('src');
+    document.body.classList.remove('yt-full', 'vis-mode');
+    document.body.classList.toggle('media-full', video);
+    $('#visual').classList.remove('show', 'playing');
+
+    if (!video) {
+      document.body.classList.add('vis-mode');
+      const v = $('#visual');
+      v.hidden = false;
+      v.classList.add('show');
+      $('#vtitle').textContent = t.title || 'Без названия';
+      $('#vwho').textContent = 'заказал ' + (t.requester || 'гость');
+      const vt = $('#vthumb');
+      const thumb = safeUrl(t.thumb);
+      if (thumb) vt.src = thumb; else vt.removeAttribute('src');
+    }
+
+    const myId = t.id;
+    media.onloadedmetadata = () => {
+      if (loadedId !== myId || engine !== 'media') return;
+      const dur = media.duration || 0;
+      reportMeta(dur);
+      const off = Math.min(startOffset(t), Math.max(0, dur - 1));
+      if (off > 0) { try { media.currentTime = off; } catch {} }
+      media.play().catch(() => { if (!OBS) notice('Нажми на экран, чтобы включить звук'); });
+    };
+    media.onplaying = () => {
+      if (loadedId !== myId) return;
+      document.body.classList.add('frame-on');
+      report('started');
+    };
+    media.onended = () => { if (loadedId === myId) report('next'); };
+    media.onerror = () => {
+      if (loadedId !== myId) return;
+      notice('Не удалось воспроизвести поток');
+      report('failed');
+    };
+    media.src = direct;
+    media.load();
+    return;
+  }
+
+  startYoutube(t, video);
+}
+
+// Запасной путь: YouTube IFrame API. Используется только если yt-dlp не дал
+// прямой поток (или не ответил за 15 секунд).
+function startYoutube(t, video) {
+  const id = validYt(t.youtubeId);
+  if (!id) { notice('У трека нет источника для воспроизведения'); return; }
+  document.body.classList.remove('media-full', 'vis-mode');
+  $('#visual').classList.remove('show', 'playing');
+  document.body.classList.toggle('yt-full', video !== undefined ? video : isVideo(t));
+  if (!ytReady) return;
+  loadedId = t.id;
+  loadedYoutubeId = id;
+  engine = 'yt';
+  audio.pause();
+  audio.removeAttribute('src');
+  try { yt.unMute(); yt.setVolume(100); } catch {}
+  yt.loadVideoById({ videoId: id, startSeconds: startOffset(t) });
+}
+
+function stop() {
+  cur = null;
+  loadedId = null;
+  loadedYoutubeId = '';
+  engine = null;
+  sent.clear();
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  media.pause();
+  media.removeAttribute('src');
+  media.load();
+  if (ytReady) yt.stopVideo();
+  $('#card').classList.add('idle');
+  $('#title').textContent = 'Ожидание трека';
+  $('#who').textContent = 'заказов пока нет';
+  $('#thumb').removeAttribute('src');
+  $('#fill').style.width = '0%';
+  $('#pos').textContent = '0:00';
+  $('#dur').textContent = '--:--';
+  $('#card').classList.remove('playing');
+  document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on');
+  const v = $('#visual');
+  v.classList.remove('show', 'playing');
+  setTimeout(() => { if (!cur) v.hidden = true; }, 500);
+}
+
+function expectedPos() {
+  return cur ? Math.max(0, (Date.now() + skew - n(cur.startedAt)) / 1000) : 0;
+}
+
+function position() {
+  if (engine === 'media') return media.currentTime || 0;
+  if (engine === 'yt' && ytReady) return yt.getCurrentTime() || 0;
+  if (engine === 'audio') return audio.currentTime || 0;
+  return 0;
+}
+
+function isPlaying() {
+  if (engine === 'media') return !media.paused && !media.ended;
+  if (engine === 'yt' && ytReady) return yt.getPlayerState() === 1;
+  if (engine === 'audio') return !audio.paused;
+  return false;
+}
+
+/* Сверка только для аудио-файлов. YouTube и прямой поток ведут своё время:
+   перематывать их по серверному startedAt нельзя, это и обрывало ролики.
+   Сервер сам завершит трек по длительности, если ended не пришёл. */
+function syncDrift() {
+  if (!cur || engine !== 'audio' || !isPlaying()) return;
+  const exp = expectedPos();
+  if (Math.abs(audio.currentTime - exp) > 2.5) audio.currentTime = exp;
+}
+
+/* ---------- Отрисовка ---------- */
+function render() {
+  if (!cur) return;
+  $('#title').textContent = cur.title || 'Без названия';
+  $('#who').innerHTML = `заказал <b>${esc(cur.requester)}</b>`;
+  const thumb = $('#thumb');
+  const src = safeUrl(cur.thumb);
+  if (src) thumb.src = src; else thumb.removeAttribute('src');
+  $('#card').classList.remove('idle');
+  $('#caption').innerHTML = `${esc(cur.title || 'Без названия')} · заказал <b>${esc(cur.requester || 'гость')}</b>`;
+}
+
+function renderQueue() {
+  $('#queue').innerHTML = queue.map((t, i) => {
+    const src = safeUrl(t.thumb);
+    return `
+    <div class="qi">
+      <span>${i + 1}</span>
+      ${src ? `<img src="${esc(src)}" alt="">` : ''}
+      <div style="min-width:0">
+        <div class="qt">${esc(t.title)}</div>
+        <div class="qr">${esc(t.requester)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function paint() {
+  if (!cur) { $('#card').classList.add('idle'); return; }
+  const dur = n(cur.duration);
+  const pos = position();
+  $('#fill').style.width = (dur ? Math.min(100, pos / dur * 100) : 0) + '%';
+  $('#pos').textContent = fmt(pos);
+  $('#dur').textContent = dur ? fmt(dur) : '--:--';
+  const playing = isPlaying();
+  $('#card').classList.toggle('playing', playing);
+  $('#visual').classList.toggle('playing', playing);
+}
+
+/* ---------- Состояние с сервера ---------- */
+/* Отвергаем повторные/старые снимки: иначе очередь перестраивается заново и
+   тот же YouTube-ролик стартует второй раз. */
+function stateSignature(now, next) {
+  const part = t => t ? [t.id, t.youtubeId, t.status, t.startedAt, t.duration, t.kind] : null;
+  return JSON.stringify([part(now), next.map(part)]);
+}
+function applyState(s) {
+  if (!s) return;
+  const at = n(s.serverNow);
+  if (at < lastAppliedAt) return;                    // устаревший снимок
+  if (at > 0) skew = at - Date.now();
+  const now = s.current || s.now || null;
+  const raw = s.next || s.queue || [];
+  const next = Array.isArray(raw) ? raw : [];
+  const sig = stateSignature(now, next);
+  if (sig === lastSig) {                             // ничего не изменилось
+    lastAppliedAt = Math.max(lastAppliedAt, at);
+    return;
+  }
+  lastSig = sig;
+  lastAppliedAt = at;
+  if (now) startTrack(now); else stop();
+  queue = next;
+  renderQueue();
+}
+
+document.addEventListener('click', () => {
+  if (!cur) return;
+  if (engine === 'yt' && ytReady) {
+    try { yt.unMute(); yt.setVolume(100); } catch {}
+    yt.playVideo();
+  }
+  if (engine === 'audio' && audio.paused) audio.play().catch(() => {});
+  if (engine === 'media' && media.paused) media.play().catch(() => {});
+});
+
+/* Экспоненциальный backoff вместо фиксированных двух секунд. */
+let wsDelay = 1000;
+function connect() {
+  let ws;
+  try {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${proto}://${location.host}/ws`);
+  } catch {
+    const d = wsDelay;
+    wsDelay = Math.min(wsDelay * 2, 30000);
+    setTimeout(connect, d);
+    return;
+  }
+  ws.onopen = () => {
+    wsDelay = 1000;
+    try { ws.send(JSON.stringify({ type: 'hello', role: 'player', key: KEY })); }
+    catch { /* соединение закрылось до отправки */ }
+  };
+  ws.onmessage = e => {
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; }
+    if (m.key === '') return; // сервер шлёт пустой снимок до hello — он не наш
+    if (m.type === 'player' || m.type === 'state') applyState(m.state);
+  };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+  ws.onclose = () => {
+    const d = wsDelay;
+    wsDelay = Math.min(wsDelay * 2, 30000);
+    setTimeout(connect, d);
+  };
+}
+
+// Резерв: через Cloudflare Worker WebSocket может не проходить, поэтому
+// дополнительно опрашиваем сервер по HTTP. Заодно отмечаемся как «плеер онлайн».
+async function poll() {
+  try {
+    const r = await fetch(`/api/player/ping?key=${encodeURIComponent(KEY)}`, { method: 'POST', cache: 'no-store' });
+    if (r.ok) { const d = await r.json(); if (d.state) return applyState(d.state); }
+  } catch {}
+  try {
+    const r = await fetch(`/api/player/state?key=${encodeURIComponent(KEY)}`, { cache: 'no-store' });
+    if (r.ok) applyState(await r.json());
+  } catch {}
+}
+
+async function boot() {
+  try {
+    const res = await fetch(`/api/player/state?key=${encodeURIComponent(KEY)}`, { cache: 'no-store' });
+    applyState(await res.json());
+  } catch { /* WS догонит */ }
+  connect();
+  setInterval(paint, 250);
+  setInterval(syncDrift, 3000);
+  setInterval(poll, 4000);
+  setTimeout(() => { if (!OBS && !isPlaying() && cur) notice('Нажми на экран, чтобы включить звук'); }, 2500);
+}
+boot();
