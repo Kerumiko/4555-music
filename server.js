@@ -420,6 +420,7 @@ app.post('/api/bot/toggle', (req, res) => {
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
   botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
   saveBotCfg();
+  if (botCfg.enabled) twitchRewards.maybeChitChat(u.id, 'bot').catch(() => {});
   res.json({ ok: true, enabled: botCfg.enabled });
 });
 
