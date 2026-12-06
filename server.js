@@ -22,7 +22,7 @@ const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 // ---------- хранилище ----------
 async function main() {
   await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
-  const { mountQueue, ensurePlayerKey } = require('./lib/queue');
+  const { mountQueue, ensurePlayerKey, setBotEnabled } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
   let db = store.get('users', { users: [], sessions: [] });
@@ -317,7 +317,8 @@ mountQueue(app, server, {
   rewardStatus: twitchRewards.status,
   onTrackStarted: (ctx, id) => twitchRewards.onTrackStarted(ctx, id),
   onTrackFailed: (ctx, id) => twitchRewards.onTrackFailed(ctx, id),
-  onTrackRejected: (id, reason) => twitchRewards.rejectionNotice(id, reason)
+  onTrackRejected: (id, reason) => twitchRewards.rejectionNotice(id, reason),
+  botEnabled: botCfg.enabled
 });
 
 // автоматическое подключение локального OBS (если сервер запущен на том же ПК, где OBS)
@@ -420,6 +421,7 @@ app.post('/api/bot/toggle', (req, res) => {
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
   botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
   saveBotCfg();
+  setBotEnabled(botCfg.enabled);
   if (botCfg.enabled) twitchRewards.maybeChitChat(u.id, 'bot').catch(() => {});
   res.json({ ok: true, enabled: botCfg.enabled });
 });
