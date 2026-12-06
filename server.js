@@ -426,6 +426,12 @@ app.post('/api/bot/toggle', (req, res) => {
   res.json({ ok: true, enabled: botCfg.enabled });
 });
 
+app.get('/api/store/status', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  res.json(store.diagnostics());
+});
+
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });
 });
