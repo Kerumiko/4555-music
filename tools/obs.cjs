@@ -183,6 +183,39 @@ async function status(obs) {
         changed.push(i.sceneItemId);
       }
       console.log(JSON.stringify({ scene: arg, source: sourceName, disabledIds: changed }, null, 2));
+    } else if (cmd === 'addplayer' && arg) {
+      const scene = arg, url = process.argv[4], name = '🎵 4555 — плеер';
+      const items = (await obs.request('GetSceneItemList', { sceneName: scene })).sceneItems || [];
+      let item = items.find(i => i.sourceName === name);
+      if (!item) {
+        const inputs = (await obs.request('GetInputList')).inputs || [];
+        let r;
+        if (inputs.some(i => i.inputName === name)) {
+          r = await obs.request('CreateSceneItem', { sceneName: scene, sourceName: name, sceneItemEnabled: true });
+        } else {
+          r = await obs.request('CreateInput', {
+            sceneName: scene, inputName: name, inputKind: 'browser_source',
+            inputSettings: { url, width: 1920, height: 1080, reroute_audio: true }, sceneItemEnabled: true
+          });
+        }
+        item = { sceneItemId: r.sceneItemId };
+      } else {
+        await obs.request('SetInputSettings', { inputName: name, inputSettings: { url }, overlay: true });
+      }
+      await obs.request('SetSceneItemEnabled', { sceneName: scene, sceneItemId: item.sceneItemId, sceneItemEnabled: true });
+      await obs.request('SetSceneItemTransform', {
+        sceneName: scene, sceneItemId: item.sceneItemId,
+        sceneItemTransform: { positionX: 0, positionY: 0, alignment: 5, boundsType: 'OBS_BOUNDS_NONE', boundsAlignment: 5, boundsWidth: 1, boundsHeight: 1, scaleX: 1, scaleY: 1 }
+      });
+      console.log(JSON.stringify({ scene, source: name, url }, null, 2));
+    } else if (cmd === 'seturl' && arg) {
+      const sourceName = process.argv[4], url = process.argv[5];
+      await obs.request('SetInputSettings', { inputName: sourceName, inputSettings: { url }, overlay: true });
+      try { await obs.request('RefreshBrowserSource', { inputName: sourceName }); } catch {}
+      console.log(JSON.stringify({ source: sourceName, url }, null, 2));
+    } else if (cmd === 'refresh' && arg) {
+      try { await obs.request('RefreshBrowserSource', { inputName: arg }); console.log('refreshed ' + arg); }
+      catch (e) { console.log('refresh failed: ' + e.message); }
     } else if (cmd === 'fullscreen' && arg) {
       const sourceName = process.argv[4];
       const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
