@@ -316,7 +316,8 @@ mountQueue(app, server, {
   onSettingsChanged: twitchRewards.settingsChanged,
   rewardStatus: twitchRewards.status,
   onTrackStarted: (ctx, id) => twitchRewards.onTrackStarted(ctx, id),
-  onTrackFailed: (ctx, id) => twitchRewards.onTrackFailed(ctx, id)
+  onTrackFailed: (ctx, id) => twitchRewards.onTrackFailed(ctx, id),
+  onTrackRejected: (id, reason) => twitchRewards.rejectionNotice(id, reason)
 });
 
 // автоматическое подключение локального OBS (если сервер запущен на том же ПК, где OBS)
