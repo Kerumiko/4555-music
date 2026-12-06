@@ -28,12 +28,10 @@ services:
       # Секрет: доступ на запись ко всем данным. Не публикуется в репозитории.
       - key: STATE_KEY
         sync: false
-      # Токены для выкупов за баллы (из старого secrets.json)
-      - key: TW_REWARD_CLIENT_ID
+      - key: STATE_NS
+        value: home
+      # Учётка бота для /api/auth/login (x-bot-key / пароль).
+      - key: BOT_PASSWORD
         sync: false
-      - key: TW_REWARD_CLIENT_SECRET
-        sync: false
-      - key: TW_REWARD_ACCESS_TOKEN
-        sync: false
-      - key: TW_REWARD_REFRESH_TOKEN
+      - key: BOT_KEY
         sync: false
