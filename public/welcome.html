@@ -36,7 +36,15 @@
   .twitch{display:block;text-align:center;padding:12px;border-radius:12px;text-decoration:none;
     color:#fff;font-weight:700;background:#9146ff}
   .twitch:hover{background:#a56bff}
+  .pw{position:relative}
+  .pw input{padding-right:44px}
+  .pw .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);padding:6px 10px;
+    background:none;color:#9b95b8;font-size:15px}
+  .pw .eye:hover{background:#ffffff14;color:#fff}
+  .feats{margin-top:16px;font-size:11.5px;color:#9b95b8;text-align:center;line-height:1.6}
+  .feats b{color:#c0b1ff;font-weight:600}
   .msg{min-height:20px;margin-top:14px;font-size:13px;color:#ff7b9c;text-align:center}
+  .msg.ok{color:#8df0bb}
   .foot{margin-top:18px;text-align:center;font-size:11px;opacity:.4;letter-spacing:2px}
 </style>
 </head>
@@ -56,12 +64,16 @@
     <input id="u" name="username" placeholder="например, nick_01" required minlength="3" maxlength="24">
     <div class="hint">3–24 символа: буквы, цифры, _ и -</div>
     <label for="p">Пароль</label>
-    <input id="p" type="password" name="password" required minlength="6" maxlength="128">
+    <div class="pw">
+      <input id="p" type="password" name="password" required minlength="6" maxlength="128">
+      <button type="button" class="eye" id="eye" title="Показать пароль">👁</button>
+    </div>
     <button class="main" id="submit" type="submit">Войти</button>
   </form>
 
   <div class="or">или</div>
   <a class="twitch" id="twitchLogin" href="/auth/twitch">Войти через Twitch</a>
+  <div class="feats">Заказывай музыку и видео для стрима.<br><b>Бесплатно</b> — или за баллы канала в чате Twitch.</div>
 
   <div class="msg" id="msg"></div>
   <div class="foot">EDITION 2027</div>
@@ -79,17 +91,34 @@
   }
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => setMode(b.dataset.m));
 
+  $('#eye').onclick = () => {
+    const p = $('#p');
+    p.type = p.type === 'password' ? 'text' : 'password';
+    $('#eye').textContent = p.type === 'password' ? '👁' : '🚫';
+  };
+
   $('#form').onsubmit = async e => {
     e.preventDefault();
     $('#msg').textContent = '';
-    const r = await fetch('/api/auth/' + mode, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: $('#u').value.trim(), password: $('#p').value })
-    });
-    const d = await r.json().catch(() => ({}));
-    if (r.ok) location.href = '/app';
-    else $('#msg').textContent = d.error || 'Ошибка';
+    const btn = $('#submit');
+    btn.disabled = true;
+    btn.textContent = 'Подожди…';
+    try {
+      const r = await fetch('/api/auth/' + mode, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: $('#u').value.trim(), password: $('#p').value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { location.href = '/app'; return; }
+      $('#msg').textContent = d.error || 'Ошибка';
+      $('#msg').className = 'msg';
+    } catch {
+      $('#msg').textContent = 'Нет связи с сервером, попробуй ещё раз';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+    }
   };
 
   const ERR = {

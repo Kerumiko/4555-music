@@ -23,6 +23,10 @@ services:
         value: demonesa_fox
       - key: PLAYER_KEY
         sync: false
+      - key: STATE_URL
+        value: https://my-site.erikassov00.workers.dev/state
+      - key: STATE_KEY
+        value: REDACTED-STATE-KEY
       # Токены для выкупов за баллы (из старого secrets.json)
       - key: TW_REWARD_CLIENT_ID
         sync: false

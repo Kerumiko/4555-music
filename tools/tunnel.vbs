@@ -1,5 +1,8 @@
 ' Скрытый запуск хранителя туннеля без окна PowerShell/консоли.
 ' True = ждём завершения, иначе Планировщик убьёт дочерние процессы вместе с задачей.
+Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
-sh.CurrentDirectory = "D:\Projects\4555-new"
-sh.Run """D:\programs\nide\node.exe"" ""D:\Projects\4555-new\tools\tunnel-keeper.cjs""", 0, True
+toolsDir = fso.GetParentFolderName(WScript.ScriptFullName)
+rootDir = fso.GetParentFolderName(toolsDir)
+sh.CurrentDirectory = rootDir
+sh.Run "node """ & toolsDir & "\tunnel-keeper.cjs""", 0, True

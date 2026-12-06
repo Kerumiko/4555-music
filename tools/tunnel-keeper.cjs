@@ -23,16 +23,8 @@ if (oldKeeper && oldKeeper !== me && alive(oldKeeper)) {
 }
 fs.writeFileSync(KEEPER_PID, String(me));
 
-function startTunnel() {
-  const child = spawn(process.execPath, [path.join(DIR, 'tunnel.cjs')], {
-    cwd: path.join(DIR, '..'), detached: true, stdio: 'ignore'
-  });
-  child.unref();
-  fs.writeFileSync(TUNNEL_PID, String(child.pid));
-  log(`keeper started tunnel pid ${child.pid}`);
-}
-
 const SERVER_PID = path.join(DIR, 'server.pid');
+const URL_FILE = path.join(DIR, 'tunnel-url.txt');
 function portOpen() {
   return new Promise(resolve => {
     const s = net.connect(3000, '127.0.0.1', () => { s.destroy(); resolve(true); });
@@ -50,6 +42,37 @@ async function ensureServer() {
   fs.writeFileSync(SERVER_PID, String(child.pid));
 }
 
+// localtunnel может «молча» умереть: процесс жив, pid-файл на месте,
+// но loca.lt уже отдаёт 502/408. Проверяем реальный HTTP и перезапускаем.
+let healthFails = 0;
+async function checkTunnelHealth() {
+  let url;
+  try { url = fs.readFileSync(URL_FILE, 'utf8').trim(); } catch { return; }
+  if (!url) return;
+  try {
+    const r = await fetch(url + '/api/queue', { signal: AbortSignal.timeout(20000) });
+    if (r.ok) { healthFails = 0; return; }
+  } catch {}
+  healthFails++;
+  log(`tunnel unhealthy (${healthFails}), url=${url}`);
+  if (healthFails >= 3) {
+    healthFails = 0;
+    const pid = readPid(TUNNEL_PID);
+    log('tunnel dead, killing for restart');
+    try { process.kill(pid); } catch {}
+  }
+}
+
+function startTunnel() {
+  try { fs.rmSync(URL_FILE, { force: true }); } catch {}
+  const child = spawn(process.execPath, [path.join(DIR, 'tunnel.cjs')], {
+    cwd: path.join(DIR, '..'), detached: true, stdio: 'ignore'
+  });
+  child.unref();
+  fs.writeFileSync(TUNNEL_PID, String(child.pid));
+  log(`keeper started tunnel pid ${child.pid}`);
+}
+
 if (!alive(readPid(TUNNEL_PID))) startTunnel();
 ensureServer();
 setInterval(() => {
@@ -59,3 +82,4 @@ setInterval(() => {
   }
   ensureServer();
 }, 10000);
+setInterval(checkTunnelHealth, 30000);

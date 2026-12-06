@@ -3,6 +3,7 @@ const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const WebSocket = require('ws');
 const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const http = require('http');
@@ -15,14 +16,13 @@ const TW_SECRET = process.env.TWITCH_CLIENT_SECRET || '';
 const OWNER = (process.env.OWNER_USERNAME || 'demonesa_fox').toLowerCase();
 // В консоли Twitch уже настроен именно этот адрес (работал изначально).
 const CALLBACK_PATH = '/auth/callback';
-const DB_FILE = path.join(__dirname, 'data', 'users.json');
 const SESSION_DAYS = 30;
 const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 
 // ---------- хранилище ----------
 async function main() {
   await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
-  const { mountQueue } = require('./lib/queue');
+  const { mountQueue, ensurePlayerKey } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
   let db = store.get('users', { users: [], sessions: [] });
@@ -77,7 +77,8 @@ const fails = new Map();
 function tooMany(key) {
   const now = Date.now();
   const arr = (fails.get(key) || []).filter(t => now - t < 15 * 60e3);
-  fails.set(key, arr);
+  if (arr.length) fails.set(key, arr);
+  else fails.delete(key);
   return arr.length >= 10;
 }
 function failed(key) {
@@ -104,15 +105,10 @@ app.get('/app', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
-// плеер для OBS и браузера: ключ подставляется сам, чтобы OBS-источник
-// мог подтверждать старт/конец трека без ручной правки адреса
+// плеер для OBS и браузера: ключ передаётся в URL OBS (?key=...),
+// либо подтверждается по сессии владельца в браузере (см. playerAuth).
 for (const route of ['/player', '/widget', '/widget-framed']) {
   app.get(route, (req, res) => {
-    const q = new URLSearchParams(req.query);
-    if (process.env.PLAYER_KEY && q.get('key') !== process.env.PLAYER_KEY) {
-      q.set('key', process.env.PLAYER_KEY);
-      return res.redirect(route + '?' + q.toString());
-    }
     res.sendFile(path.join(__dirname, 'public', 'player.html'));
   });
 }
@@ -174,15 +170,27 @@ app.get('/api/auth/me', (req, res) => {
   res.json({ user: u ? pub(u) : null });
 });
 
-// вход через Twitch: шаг 1. State хранится на диске — перезапуск сервера
-// не должен обрывать已进入ный логин.
-function loadPending() { return store.get('twitchPending', {}); }
-function savePending(obj) { store.set('twitchPending', obj); }
+// вход через Twitch: шаг 1. State хранится в KV — перезапуск сервера
+// не должен обрывать начатый логин.
+function prunePending(obj) {
+  const now = Date.now();
+  const clean = {};
+  for (const [k, v] of Object.entries(obj || {})) {
+    const exp = typeof v === 'number' ? v : v && v.exp;
+    if (exp && exp > now) clean[k] = v;
+  }
+  return clean;
+}
+function loadPending() { return prunePending(store.get('twitchPending', {})); }
+function savePending(obj) { store.set('twitchPending', prunePending(obj)); }
 app.get('/auth/twitch', (req, res) => {
   if (!TW_ID) return res.status(500).send('Не задан TWITCH_CLIENT_ID в .env');
   const state = crypto.randomBytes(16).toString('hex');
   const pending = loadPending();
-  pending[state] = { exp: Date.now() + 10 * 60e3, used: false };
+  const link = req.query.link === '1';
+  const u = link ? currentUser(req) : null;
+  if (link && !u) return res.redirect('/');
+  pending[state] = { exp: Date.now() + 10 * 60e3, used: false, link, userId: u ? u.id : null };
   savePending(pending);
   res.set('Cache-Control', 'no-store');
   const url = new URL('https://id.twitch.tv/oauth2/authorize');
@@ -190,9 +198,10 @@ app.get('/auth/twitch', (req, res) => {
     client_id: TW_ID,
     redirect_uri: PUBLIC_URL + CALLBACK_PATH,
     response_type: 'code',
-    state
+    state,
+    ...(link ? { scope: twitchRewards.LINK_SCOPES } : {})
   }).toString();
-  console.log('[twitch] redirect_uri =', PUBLIC_URL + CALLBACK_PATH);
+  console.log('[twitch] redirect_uri =', PUBLIC_URL + CALLBACK_PATH, link ? '(link channel)' : '');
   res.redirect(url.toString());
 });
 
@@ -231,7 +240,7 @@ async function twitchCallback(req, res) {
     console.error('[twitch] token', tok.status, await tok.text());
     return res.redirect('/?error=twitch');
   }
-  const { access_token } = await tok.json();
+  const { access_token, refresh_token, expires_in } = await tok.json();
 
   const pr = await fetch('https://api.twitch.tv/helix/users', {
     headers: { Authorization: 'Bearer ' + access_token, 'Client-Id': TW_ID }
@@ -241,6 +250,22 @@ async function twitchCallback(req, res) {
     return res.redirect('/?error=twitch');
   }
   const profile = (await pr.json()).data[0];
+
+  // Подключение своего канала для приёма выкупов (не вход в аккаунт).
+  if (rec && rec.link && rec.userId) {
+    const owner = db.users.find(x => x.id === rec.userId);
+    if (!owner) return res.redirect('/?error=state');
+    twitchRewards.saveChannelTokens(owner.id, {
+      accessToken: access_token,
+      refreshToken: refresh_token || '',
+      expiresIn: expires_in || 0,
+      scopes: tok.scope || ''
+    });
+    // broadcasterId подтянется в ensureBroadcaster при settingsChanged.
+    twitchRewards.settingsChanged(owner.id).catch(() => {});
+    console.log(`[twitch] канал подключён: ${profile.login} -> user ${owner.username}`);
+    return res.redirect('/app?twitch=linked');
+  }
 
   let user = db.users.find(u => u.twitchId === profile.id);
   if (!user) {
@@ -260,22 +285,104 @@ async function twitchCallback(req, res) {
 }
 
 // Оба адреса работают: старый '/auth/callback' и новый '/auth/twitch/callback'.
-for (const route of [CALLBACK_PATH, '/auth/callback']) app.get(route, wrap(twitchCallback));
+for (const route of ['/auth/callback', '/auth/twitch/callback']) app.get(route, wrap(twitchCallback));
 
 mountQueue(app, server, {
   currentUser,
   onSettingsChanged: twitchRewards.settingsChanged,
   rewardStatus: twitchRewards.status,
-  onTrackStarted: twitchRewards.onTrackStarted,
-  onTrackFailed: twitchRewards.onTrackFailed
+  onTrackStarted: (ctx, id) => twitchRewards.onTrackStarted(ctx, id),
+  onTrackFailed: (ctx, id) => twitchRewards.onTrackFailed(ctx, id)
 });
 
-// диагностика подключения баллов (только владелец)
-app.get('/api/twitch/status', (req, res) => {
+// автоматическое подключение локального OBS (если сервер запущен на том же ПК, где OBS)
+function connectLocalObs(port, password) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}`);
+    let id = 0;
+    const pending = new Map();
+    const fail = e => { for (const p of pending.values()) p.reject(e); pending.clear(); reject(e); };
+    const shaB64 = s => crypto.createHash('sha256').update(s).digest('base64');
+    ws.on('error', fail);
+    ws.on('close', () => fail(new Error('OBS WebSocket закрыт')));
+    ws.on('message', buf => {
+      let m; try { m = JSON.parse(buf.toString()); } catch { return; }
+      if (m.op === 0) {
+        const h = m.d || {};
+        const auth = h.authentication
+          ? shaB64(shaB64(password + h.authentication.salt) + h.authentication.challenge)
+          : undefined;
+        ws.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, ...(auth ? { authentication: auth } : {}) } }));
+      } else if (m.op === 2) {
+        resolve({
+          request(type, data = {}) {
+            return new Promise((res, rej) => {
+              const rid = String(++id);
+              pending.set(rid, { res, rej });
+              ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: rid, requestData: data } }));
+              setTimeout(() => { if (pending.delete(rid)) rej(new Error(`timeout ${type}`)); }, 6000);
+            });
+          },
+          close: () => ws.close()
+        });
+      } else if (m.op === 7) {
+        const p = pending.get(m.d.requestId);
+        if (!p) return;
+        pending.delete(m.d.requestId);
+        if (m.d.requestStatus?.result) p.res(m.d.responseData || {});
+        else p.rej(new Error(`${m.d.requestType}: ${m.d.requestStatus?.comment || 'error'}`));
+      }
+    });
+  });
+}
+
+app.post('/api/obs/connect', wrap(async (req, res) => {
   const u = currentUser(req);
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
-  res.json(twitchRewards.status());
-});
+  if (!u) return res.status(401).json({ error: 'Нужен вход' });
+  const cfgPath = process.env.APPDATA
+    ? path.join(process.env.APPDATA, 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json')
+    : '';
+  if (!cfgPath || !fs.existsSync(cfgPath)) {
+    return res.json({ ok: false, fallbackBrowser: true });
+  }
+  const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  const port = Number(cfg.server_port) || 4455;
+  const password = cfg.server_password || '';
+  const origin = String(req.body?.origin || PUBLIC_URL || `http://127.0.0.1:${PORT}`).replace(/\/$/, '');
+  // У каждого пользователя свой ключ плеера — OBS-источник ведёт в ЕГО очередь.
+  const playerKey = ensurePlayerKey(u.id);
+  const playerPath = `/player?key=${encodeURIComponent(playerKey)}&obs=1&transparent=1`;
+  const playerUrl = origin + playerPath;
+
+  const obs = await connectLocalObs(port, password);
+  try {
+    const list = await obs.request('GetSceneList');
+    const scenes = list.scenes || [];
+    const scene = scenes.find(s => s.sceneName === 'Плеер 4555')?.sceneName || list.currentProgramSceneName;
+    const items = (await obs.request('GetSceneItemList', { sceneName: scene })).sceneItems || [];
+    const found = items.find(i => /player|widget|4555|плеер/i.test(i.sourceName));
+    let source = found?.sourceName;
+    let action = 'updated';
+    if (!source) {
+      source = '4555 — плеер';
+      action = 'created';
+      await obs.request('CreateInput', {
+        sceneName: scene, inputName: source, inputKind: 'browser_source',
+        inputSettings: { url: playerUrl, width: 1920, height: 1080, reroute_audio: true },
+        sceneItemEnabled: true
+      });
+    } else {
+      await obs.request('SetInputSettings', {
+        inputName: source, inputSettings: { url: playerUrl, width: 1920, height: 1080, reroute_audio: true }, overlay: true
+      });
+      await obs.request('SetSceneItemEnabled', { sceneName: scene, sceneItemId: found.sceneItemId, sceneItemEnabled: true });
+    }
+    try { await obs.request('RefreshBrowserSource', { inputName: source }); } catch {}
+    res.json({ ok: true, scene, source, action, url: playerUrl });
+  } finally {
+    obs.close();
+  }
+}));
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });
@@ -290,6 +397,18 @@ app.use((err, req, res, next) => {
 Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
 
 server.listen(PORT, () => console.log(`Открой: http://localhost:${PORT}`));
+
+let shuttingDown = false;
+async function shutdown(sig) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[server] ${sig}, сохраняю состояние...`);
+  server.close();
+  await store.flush();
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
 main().catch(e => { console.error('[main]', e); process.exit(1); });

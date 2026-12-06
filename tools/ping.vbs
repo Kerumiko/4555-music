@@ -1,4 +1,7 @@
 ' Скрытый пинг Render без PowerShell и без мелькания консоли.
+Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
-sh.CurrentDirectory = "D:\Projects\4555-new"
-sh.Run """D:\programs\nide\node.exe"" ""D:\Projects\4555-new\tools\ping.cjs""", 0, True
+toolsDir = fso.GetParentFolderName(WScript.ScriptFullName)
+rootDir = fso.GetParentFolderName(toolsDir)
+sh.CurrentDirectory = rootDir
+sh.Run "node """ & toolsDir & "\ping.cjs""", 0, True

@@ -22,6 +22,9 @@
   .brand{font-weight:900;font-size:19px;letter-spacing:-.5px;margin-right:8px;
     background:linear-gradient(90deg,#fff,#a99bff,#5ef0ff);-webkit-background-clip:text;background-clip:text;color:transparent}
   .nav{display:flex;gap:4px;flex-wrap:wrap;margin-right:auto}
+  .nav button.on{background:linear-gradient(135deg,#7b5cff33,#00c2ff22);color:#fff;
+    box-shadow:inset 0 0 0 1px #7b5cff66}
+  .nav button{border-radius:999px;padding:8px 14px}
   button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;
     background:#ffffff12;color:var(--txt);font-weight:600;transition:.15s}
   button:hover{background:#ffffff1f}
@@ -34,29 +37,52 @@
   button.ok{background:#2fd27d22;color:#8df0bb}
   button.ok:hover{background:#2fd27d33}
   button.sm{padding:7px 11px;font-size:12.5px;border-radius:8px}
+  button:disabled{opacity:.5;cursor:default;transform:none}
+  button:focus-visible{outline:2px solid #7b5cff88;outline-offset:1px}
   .pill{font-size:12.5px;padding:7px 11px;border-radius:999px;background:#ffffff0d;border:1px solid var(--line);color:var(--mut);white-space:nowrap}
   .pill.on{color:#8df0bb;border-color:#2fd27d55;background:#2fd27d14}
   .pill.off{color:#ff9ab4;border-color:#ff5c7c55;background:#ff5c7c14}
   .wrap{max-width:860px;margin:0 auto}
-  section{margin-bottom:26px;scroll-margin-top:90px}
+  section{display:none;margin-bottom:26px}
+  section.on{display:block;animation:tabIn .2s ease}
+  @keyframes tabIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
   h2{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:.12em;
     text-transform:uppercase;color:var(--mut);margin:0 0 12px;font-weight:700}
   h2 .dot{width:7px;height:7px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc2))}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+  .panel{background:linear-gradient(180deg,#14121f,#12101f);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:12px;
+    box-shadow:0 20px 50px #00000033}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .row.col{flex-direction:column}
   input{flex:1;min-width:200px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
     background:var(--panel2);color:#fff;font-size:15px;outline:none}
   input:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7b5cff33}
+  select{font:inherit;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel2);color:#fff;font-size:14px;outline:none;flex:1;min-width:0;cursor:pointer}
+  select:focus{border-color:var(--acc);box-shadow:0 0 0 3px #7b5cff33}
+  select option{background:#12101f;color:#fff}
+  /* длинные подписи-чекбоксы переносятся, а не вылезают за край */
+  label.check{white-space:normal;line-height:1.35}
+  #priorityWrap{flex:0 0 auto}
+  #chatSettingsForm .field{flex:1 1 180px}
+  #extraSettingsForm .field{flex:1 1 150px}
   .msg{min-height:20px;margin-top:10px;font-size:13px;color:#ff9ab4}
   .msg.ok{color:#8df0bb}
   .card{display:flex;justify-content:space-between;align-items:center;gap:14px;
-    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:9px}
-  .card:hover{border-color:#ffffff26}
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 15px;margin-bottom:9px;
+    transition:border-color .15s,transform .15s}
+  .card:hover{border-color:#7b5cff44;transform:translateY(-1px)}
+  .card.mine{border-color:#7b5cff66;box-shadow:0 0 0 1px #7b5cff22}
   .card .info{min-width:0}
   .card .t{font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .card .m{font-size:12.5px;color:var(--mut);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap}
   .card .acts{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+  .acts a.yt{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;
+    padding:0 10px;border-radius:8px;background:#ffffff12;color:var(--txt);text-decoration:none;
+    font-size:13px;font-weight:700}
+  .acts a.yt:hover{background:#ff000033;color:#ff8a8a}
+  #nowProgress{height:5px;border-radius:99px;background:#ffffff10;margin-top:10px;overflow:hidden}
+  #nowProgress i{display:block;height:100%;width:0;
+    background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .5s linear}
   .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.04em}
   .tag.playing{background:#2fd27d22;color:#8df0bb}
   .tag.starting{background:#ffc75c22;color:#ffd88a}
@@ -68,6 +94,38 @@
   .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
   .stat .v{font-size:22px;font-weight:800;line-height:1.2}
   .stat .k{font-size:12px;color:var(--mut);margin-top:2px}
+  .an-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:8px;margin:10px 0 4px}
+  .an-chip{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+  .an-chip .v{font-size:19px;font-weight:800}
+  .an-chip .k{font-size:11px;color:var(--mut);margin-top:2px}
+  .an-col{margin-top:12px}
+  .an-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #ffffff0a}
+  .an-row:last-child{border-bottom:0}
+  .an-rank{flex:none;width:24px;height:24px;border-radius:8px;display:grid;place-items:center;
+    font-size:12px;font-weight:800;background:#ffffff10;color:var(--mut)}
+  .an-rank.top{background:linear-gradient(135deg,#7b5cff,#00c2ff);color:#fff}
+  .an-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+  .an-bar{flex:none;width:90px;height:6px;border-radius:99px;background:#ffffff10;overflow:hidden}
+  .an-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+  .an-n{flex:none;font-size:12.5px;color:var(--mut);font-weight:700;min-width:34px;text-align:right}
+  .btngrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:14px}
+  .btngrid button{width:100%;justify-content:center;padding:12px 10px;font-size:13.5px}
+  .sub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .sub-card{position:relative;background:var(--panel2);border:1px solid var(--line);border-radius:14px;
+    padding:14px;display:flex;flex-direction:column;gap:6px}
+  .sub-card.hot{border-color:#7b5cff88;box-shadow:0 0 0 1px #7b5cff33,0 12px 30px #7b5cff22}
+  .sub-card .nm{font-weight:800;font-size:15px}
+  .sub-card .pr{font-size:20px;font-weight:800;background:linear-gradient(90deg,#fff,#a99bff);
+    -webkit-background-clip:text;color:transparent}
+  .sub-card ul{list-style:none;margin:8px 0 4px;display:flex;flex-direction:column;gap:5px}
+  .sub-card li{font-size:12.5px;color:var(--mut);display:flex;gap:7px;align-items:flex-start;line-height:1.35}
+  .sub-card li::before{content:'✓';color:#8df0bb;font-weight:800;flex:none}
+  .sub-card li.no{color:#6d6890}
+  .sub-card li.no::before{content:'—';color:#6d6890}
+  .sub-card button{margin-top:auto}
+  .sub-badge{position:absolute;top:-9px;right:12px;font-size:10.5px;font-weight:800;letter-spacing:.05em;
+    padding:3px 9px;border-radius:999px;background:linear-gradient(135deg,#7b5cff,#00c2ff);color:#fff}
+  @media(max-width:560px){.an-bar{width:56px}.an-name{font-size:12.5px}}
   .who{display:flex;align-items:center;gap:12px}
   .ava{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-weight:800;
     background:linear-gradient(135deg,var(--acc),var(--acc2));color:#fff;font-size:18px}
@@ -83,8 +141,9 @@
   .admin-block{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
   .admin-title{font-weight:700;font-size:13px;letter-spacing:.06em;color:#cfc9e6;margin-bottom:8px}
   label.field{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--mut);min-width:0}
-  label.field input{min-width:0;flex:none;width:100%}
-  label.check{flex-direction:row;align-items:center;gap:8px;white-space:nowrap}
+  label.field input:not([type=checkbox]):not([type=radio]){min-width:0;flex:none;width:100%}
+  label.check{flex-direction:row;align-items:flex-start;gap:8px;white-space:normal}
+  label.check .check-txt{min-width:0;flex:1}
   input[type=checkbox]{flex:none;min-width:0;width:17px;height:17px;accent-color:var(--acc);cursor:pointer}
   textarea{width:100%;min-height:68px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);
     background:var(--panel2);color:#fff;font:inherit;font-size:13px;outline:none;resize:vertical}
@@ -106,9 +165,9 @@
   <div class="brand">4555</div>
   <div class="nav">
     <button data-go="sec-queue">Очередь</button>
-    <button data-go="sec-order">Заказ</button>
+    <button data-go="sec-obs">OBS</button>
     <button data-go="sec-cabinet">Кабинет</button>
-    <button data-go="sec-admin" id="navAdmin" hidden>Админ</button>
+    <button data-go="sec-owner" id="navOwner" hidden>Админ</button>
   </div>
   <span class="pill" id="playerPill">плеер: —</span>
   <button class="sm" id="btnRefresh" title="Обновить">↻</button>
@@ -120,34 +179,45 @@
   <section id="sec-queue">
     <h2><span class="dot"></span>Сейчас в эфире</h2>
     <div id="nowBox"></div>
+    <div id="nowProgress" hidden><i></i></div>
 
     <h2 style="margin-top:22px"><span class="dot"></span>Очередь <span class="muted" id="queueCount"></span></h2>
     <div id="queueBox"></div>
-  </section>
 
-  <section id="sec-pending" hidden>
-    <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
-    <div id="pendingBox"></div>
-  </section>
+    <div id="sec-pending" hidden>
+      <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
+      <div id="pendingBox"></div>
+    </div>
 
-  <section id="sec-order">
-    <h2><span class="dot"></span>Заказать видео с YouTube</h2>
+    <div class="panel" style="margin-top:22px">
+      <div class="admin-block" style="border-top:0;padding-top:0;margin-top:0">
+        <div class="admin-title">Модерация заказов</div>
+        <div class="row" style="align-items:center;justify-content:space-between">
+          <div>
+            <div style="font-weight:700" id="adminModMode">…</div>
+            <div class="muted" id="adminModHint">…</div>
+          </div>
+          <button class="sm" id="btnAdminMod">Переключить</button>
+        </div>
+        <div id="adminPendingWrap" hidden>
+          <div class="admin-title" style="margin-top:12px">На проверке — все каналы</div>
+          <div id="adminPendingBox"></div>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="margin-top:22px"><span class="dot"></span>Новый заказ</h2>
     <div class="panel">
       <form class="row" id="orderForm">
         <input id="url" placeholder="https://youtu.be/…" autocomplete="off" required>
+        <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"> ⭐ приоритет</label>
         <button class="primary" type="submit" id="orderBtn">Заказать</button>
       </form>
       <div class="msg" id="orderMsg"></div>
-      <div class="hint">Вставь ссылку на YouTube — видео или музыку.</div>
+      <div class="hint" id="orderHint">Вставь ссылку на YouTube — видео или музыку.</div>
+      <div id="myPendingBox" style="margin-top:12px"></div>
     </div>
-    <div class="panel" id="rewardPublic" style="margin-top:10px">
-      <div style="font-weight:700">Заказ за баллы Twitch</div>
-      <div class="muted" id="rewardPublicText">…</div>
-    </div>
-  </section>
-
-  <section id="sec-admin" hidden>
-    <h2><span class="dot"></span>Админ</h2>
+    <h2 style="margin-top:22px"><span class="dot"></span>Настройки заказов</h2>
     <div class="panel">
       <div class="row" style="align-items:center;justify-content:space-between">
         <div>
@@ -156,13 +226,26 @@
         </div>
         <button class="sm" id="btnMod">Переключить</button>
       </div>
+
       <div class="admin-block">
-        <div class="admin-title">Награда за баллы</div>
+        <div class="admin-title">Баллы Twitch</div>
+        <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div style="font-weight:700">Заказ за баллы канала</div>
+          <span class="pill" id="rewardStatusPill">статус: —</span>
+        </div>
         <div class="muted" id="rewardHint">…</div>
-        <form class="row" id="rewardForm" style="margin-top:10px;align-items:flex-end">
-          <label class="field" style="flex:2">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
-          <label class="field" style="flex:1">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
+        <div class="hint" id="rewardPublicText">…</div>
+        <div class="row" style="margin-top:10px;align-items:center">
+          <a id="btnTwitchLink" href="/auth/twitch?link=1"
+             style="display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;color:#fff;font-weight:700;background:#9146ff">Подключить Twitch-канал</a>
+          <button class="sm bad" id="btnTwitchUnlink" type="button" hidden>Отключить канал</button>
+          <span class="muted" id="twitchLoginName"></span>
+        </div>
+        <form class="row" id="rewardForm" style="margin-top:12px;align-items:flex-end">
+          <label class="field" style="flex:2;min-width:180px">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
+          <label class="field" style="flex:1;min-width:120px">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
           <button class="primary" type="submit">Сохранить</button>
+          <button type="button" class="sm" id="btnRewardSync" title="Обновить награду в Twitch">↻ Синхр.</button>
         </form>
       </div>
 
@@ -173,6 +256,44 @@
           <label class="field" style="flex:1">Максимум в очереди<input id="setMaxQueue" type="number" min="1" max="500"></label>
           <label class="field check" style="flex:1"><input id="setDuplicates" type="checkbox"> разрешить дубликаты</label>
           <button class="primary" type="submit">Сохранить</button>
+        </form>
+      </div>
+
+      <div class="admin-block">
+        <div class="admin-title">Чат-бот Twitch</div>
+        <div class="hint">Команды в чате: <b>!sr &lt;ссылка&gt;</b> — заказ, <b>!song</b> — что играет, <b>!queue</b> — очередь, <b>!voteskip</b> — голос за скип, <b>!wrongsong</b> — отменить свой заказ. Бот отвечает в чат и пишет «Сейчас играет».</div>
+        <form id="chatSettingsForm" class="row" style="align-items:flex-end;margin-top:10px">
+          <label class="field check" style="flex:1"><input id="setChatEnabled" type="checkbox"> чат-бот включён</label>
+          <label class="field" style="flex:1">Префикс<input id="setChatPrefix" maxlength="4" placeholder="!"></label>
+          <label class="field" style="flex:1">Кто может заказывать
+            <select id="setChatMinRole">
+              <option value="all">все</option>
+              <option value="sub">подписчики+</option>
+              <option value="vip">VIP+</option>
+              <option value="mod">модераторы+</option>
+            </select>
+          </label>
+          <label class="field" style="flex:1">Голосов за скип<input id="setVoteSkip" type="number" min="0" max="100" placeholder="0 = выкл"></label>
+          <label class="field" style="flex:1">Макс. заказов на зрителя<input id="setMaxPerUser" type="number" min="0" max="50"></label>
+          <label class="field" style="flex:1">Макс. длительность, сек<input id="setMaxDur" type="number" min="0" max="7200" placeholder="0 = без лимита"></label>
+          <label class="field check" style="flex:1"><input id="setAnnounce" type="checkbox"> озвучивать «Сейчас играет»</label>
+          <button class="primary" type="submit">Сохранить</button>
+        </form>
+        <div class="hint" id="chatScopeHint" hidden style="color:#f0a">⚠ Чат-команды требуют переподключения Twitch-канала (новые права). Нажми «Подключить Twitch-канал» заново.</div>
+      </div>
+
+      <div class="admin-block">
+        <div class="admin-title">Публичный заказ и фолбэк-музыка</div>
+        <form id="extraSettingsForm" style="margin-top:10px">
+          <label class="field check"><input id="setPublicOrders" type="checkbox"> публичная страница заказа для зрителей</label>
+          <div class="hint" id="publicLinkHint" style="margin:4px 0 10px"></div>
+          <label class="field">Fallback — ссылки на YouTube, по одной в строке (играют по кругу, когда очередь пуста)<textarea id="setFallback" rows="3"></textarea></label>
+          <div class="row" style="margin-top:10px">
+            <label class="field" style="flex:1">Монет за трек<input id="setEarn" type="number" min="0" max="100000"></label>
+            <label class="field" style="flex:1">Цена приоритета, 🪙<input id="setPriorityCost" type="number" min="0" max="100000"></label>
+            <label class="field" style="flex:1">Ежедневный бонус, 🪙<input id="setDaily" type="number" min="0" max="100000"></label>
+          </div>
+          <button class="primary" type="submit" style="margin-top:10px">Сохранить</button>
         </form>
       </div>
 
@@ -192,6 +313,45 @@
     </div>
   </section>
 
+  <section id="sec-obs">
+    <h2><span class="dot"></span>Подключение к OBS</h2>
+    <div class="panel">
+      <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div>
+          <div style="font-weight:700">Автопривязка плеера к OBS Studio</div>
+          <div class="muted">Сам найдёт или создаст источник «4555 — плеер» в текущей сцене OBS и подставит актуальный адрес с ключом.</div>
+        </div>
+        <span class="pill" id="obsPill">OBS: не привязан</span>
+      </div>
+      <div class="row" style="align-items:flex-end;margin-bottom:10px">
+        <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
+        <label class="field" style="flex:1">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="off"></label>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
+        <button class="sm" id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
+      </div>
+      <div class="msg" id="obsMsg"></div>
+      <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455).</div>
+    </div>
+  </section>
+
+  <section id="sec-owner" hidden>
+    <h2><span class="dot"></span>Админ-панель</h2>
+    <div class="panel">
+      <div class="admin-block">
+        <div class="admin-title">Пользователи</div>
+        <div class="hint">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
+        <form id="adminCoinsForm" class="row" style="margin-top:10px;align-items:flex-end">
+          <label class="field" style="flex:1">Логин<input id="admUser" required></label>
+          <label class="field" style="flex:1">Монеты (+/-)<input id="admAmount" type="number" required></label>
+          <button class="primary" type="submit">Выдать</button>
+        </form>
+        <div id="adminUsers" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+
   <section id="sec-cabinet">
     <h2><span class="dot"></span>Кабинет</h2>
     <div class="panel">
@@ -205,14 +365,22 @@
       <div class="grid" style="margin-top:14px">
         <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
         <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
+        <div class="stat"><div class="v" id="stCoins">0</div><div class="k">монет</div></div>
       </div>
-      <div class="row" style="margin-top:14px">
+      <div class="row" style="margin-top:10px">
+        <button id="btnDaily" class="sm">🎁 Ежедневный бонус</button>
+        <button id="btnSub" class="sm">⭐ Подписка</button>
+      </div>
+      <div id="subBox" hidden style="margin-top:12px"></div>
+      <div class="btngrid">
         <button id="btnAddTrack" class="sm ok">➕ Добавить трек</button>
         <button id="btnSkip" class="sm">⏭ Пропустить текущий</button>
         <button id="btnPlayer" class="sm">🎬 Открыть плеер</button>
-        <button id="btnOut2" class="sm bad">Выйти из аккаунта</button>
+        <button id="btnObsQuick" class="sm">🔌 Подключить OBS</button>
+        <button id="btnOut2" class="sm bad">⏻ Выйти из аккаунта</button>
       </div>
       <div class="hint">Плеер открывается в новой вкладке. Для OBS используйте адрес с ключом.</div>
+      <div id="analyticsBox" style="margin-top:14px"></div>
     </div>
   </section>
 
@@ -248,7 +416,9 @@ async function api(url, opts = {}) {
 }
 
 function card(item, statusText, tagClass, acts) {
-  return `<div class="card">
+  const mine = me && item.userId && item.userId === me.id ? ' mine' : '';
+  const yt = `<a class="yt" href="https://youtu.be/${esc(item.youtubeId)}" target="_blank" rel="noopener" title="Открыть на YouTube">▶</a>`;
+  return `<div class="card${mine}">
     <div class="info">
       <div class="t">${esc(item.title || item.youtubeId)}</div>
       <div class="m">
@@ -257,26 +427,39 @@ function card(item, statusText, tagClass, acts) {
         <span>${esc(item.youtubeId)}</span>
       </div>
     </div>
-    <div class="acts">${acts}</div>
+    <div class="acts">${yt}${acts}</div>
   </div>`;
+}
+
+async function loadCoins() {
+  try { const d = await api('/api/currency'); $('#stCoins').textContent = d.balance || 0; } catch {}
 }
 
 function render(s) {
   lastState = s;
-  const owner = me && me.role === 'owner';
+  // У каждого юзера своя очередь — он же и модератор своей очереди.
+  const owner = !!me;
 
   const pill = $('#playerPill');
   if (s.players > 0) { pill.className = 'pill on'; pill.textContent = 'плеер: онлайн'; }
   else { pill.className = 'pill off'; pill.textContent = 'плеер: нет'; }
 
   const ownerRemove = owner ? `<button class="sm bad" data-act="remove" data-id="ID">Убрать</button>` : '';
-  const own = (item, extra) => (ownerRemove + (extra || '')).replaceAll('ID', esc(item.id));
+  // Действия над карточкой: свой заказ можно отменить, владелец может убрать любой.
+  const actsFor = (i, extra) => {
+    let a = '';
+    if (me && i.userId && i.userId === me.id && (i.status === 'queued' || i.status === 'pending'))
+      a += `<button class="sm" data-act="cancel" data-id="${esc(i.id)}">Отменить</button>`;
+    a += extra || '';
+    if (ownerRemove) a += ownerRemove.replaceAll('ID', esc(i.id));
+    return a;
+  };
 
   $('#nowBox').innerHTML = s.now
     ? card(s.now,
         s.now.status === 'starting' ? 'запускается' : 'играет',
         s.now.status === 'starting' ? 'starting' : 'playing',
-        `<button class="sm" data-act="skip">⏭ Пропустить</button>` + own(s.now))
+        `<button class="sm" data-act="skip">⏭ Пропустить</button>` + actsFor(s.now))
     : `<div class="panel empty">Эфир ждёт заказ. <b>Закажи видео</b> — и оно появится здесь.</div>`;
 
   const q = s.queue || [];
@@ -286,38 +469,114 @@ function render(s) {
         const kindBtn = owner
           ? `<button class="sm" data-act="kind" data-id="${esc(i.id)}" data-kind="${i.kind === 'audio' ? 'video' : 'audio'}">${i.kind === 'audio' ? '▶ видео' : '♪ аудио'}</button>`
           : '';
-        return card(i, 'в очереди · ' + (n + 1), 'queued', own(i, kindBtn));
+        return card(i, 'в очереди · ' + (n + 1), 'queued', actsFor(i, kindBtn));
       }).join('')
     : `<div class="empty">Очередь пуста</div>`;
 
   const pending = s.pending || [];
   // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
-  $('#sec-pending').hidden = !owner || !pending.length;
+  $('#sec-pending').hidden = !pending.length;
   $('#pendingCount').textContent = pending.length ? `· ${pending.length}` : '';
   $('#pendingBox').innerHTML = pending.length
     ? pending.map(i => card(i, 'на проверке', 'pending',
         `<button class="sm ok" data-act="approve" data-id="${esc(i.id)}">Одобрить</button>
          <button class="sm bad" data-act="reject" data-id="${esc(i.id)}">Отклонить</button>`)).join('')
     : `<div class="empty">Никого нет — все заказы обработаны</div>`;
+  // Глобальная модерация подгружается отдельно в loadAdmin() —
+  // здесь только статус режима.
 
   if (s.stats) {
     $('#stTotal').textContent = s.stats.total || 0;
     $('#stPlayed').textContent = s.stats.played || 0;
   }
+  // валюта и настройки приоритета
+  const pc = (s.settings && s.settings.priorityCost) || 0;
+  $('#priorityWrap').style.display = pc > 0 ? '' : 'none';
+  $('#priorityWrap').querySelector('input').nextSibling.textContent = ` ⭐ приоритет (${pc} 🪙)`;
+  const earn = (s.settings && s.settings.earnPerTrack) || 0;
+  const bonus = (s.settings && s.settings.dailyBonus) || 0;
+  $('#orderHint').textContent = earn > 0
+    ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} 🪙; ежедневный бонус — ${bonus} 🪙.`
+    : 'Вставь ссылку на YouTube — видео или музыку.';
+  if (bonus <= 0) $('#btnDaily').style.display = 'none';
+  loadCoins();
+
+  // Свои заказы «на проверке» показывает общий блок pending выше —
+  // дублирующий список под формой не нужен.
+  $('#myPendingBox').innerHTML = '';
+
+  // Аналитика своей очереди.
+  const an = s.analytics;
+  const anRow = (name, n, share, rank) => `
+    <div class="an-row">
+      <span class="an-rank${rank <= 3 ? ' top' : ''}">${rank}</span>
+      <span class="an-name" title="${esc(name)}">${esc(name)}</span>
+      <span class="an-bar"><i style="width:${share}%"></i></span>
+      <span class="an-n">×${n}</span>
+    </div>`;
+  $('#analyticsBox').innerHTML = an ? `
+    <div class="admin-title" style="margin-bottom:8px">Аналитика очереди</div>
+    <div class="an-grid">
+      <div class="an-chip"><div class="v">${an.total}</div><div class="k">всего заказов</div></div>
+      <div class="an-chip"><div class="v">${an.played}</div><div class="k">сыграно</div></div>
+      <div class="an-chip"><div class="v">${an.active}</div><div class="k">в работе</div></div>
+      <div class="an-chip"><div class="v">${an.today}</div><div class="k">за сегодня</div></div>
+      <div class="an-chip"><div class="v">${an.week}</div><div class="k">за неделю</div></div>
+      <div class="an-chip"><div class="v">${an.uniqueRequesters}</div><div class="k">заказчиков</div></div>
+    </div>
+    ${an.topTracks.length ? `<div class="an-col"><div class="admin-title">Топ треков</div>${an.topTracks.map((t,i)=>anRow(t.name,t.n,t.share,i+1)).join('')}</div>` : ''}
+    ${an.topRequesters.length ? `<div class="an-col"><div class="admin-title">Топ заказчиков</div>${an.topRequesters.map((t,i)=>anRow('@'+t.name,t.n,t.share,i+1)).join('')}</div>` : ''}` : '';
+
+  // Прогресс-бар текущего трека.
+  const pb = $('#nowProgress');
+  const n = s.now;
+  if (n && n.startedAt && n.duration > 0) {
+    const pct = Math.min(100, Math.max(0, (s.serverNow - n.startedAt) / 1000 / n.duration * 100));
+    pb.hidden = false;
+    pb.firstElementChild.style.width = pct.toFixed(1) + '%';
+  } else {
+    pb.hidden = true;
+  }
 
   if (s.settings) {
     const on = !!s.settings.requireModeration;
     $('#modHint').textContent = on
-      ? 'включена — заказы ждут одобрения в админке'
+      ? 'включена — заказы ждут одобрения'
       : 'выключена — заказы сразу попадают в очередь';
     const b = $('#btnMod');
     b.textContent = on ? 'Выключить' : 'Включить';
     b.className = 'sm ' + (on ? '' : 'ok');
+    const am = $('#adminModMode');
+    if (am) {
+      am.textContent = on ? '🛡 Ручная проверка — ВКЛ' : '⚡ Авто — без проверки';
+      am.style.color = on ? '#ffd88a' : '#8df0bb';
+      $('#adminModHint').textContent = on
+        ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
+        : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.';
+      const ab = $('#btnAdminMod');
+      ab.textContent = on ? 'Выключить проверку' : 'Включить проверку';
+      ab.className = 'sm ' + (on ? '' : 'ok');
+    }
     if (document.activeElement !== $('#rewardName')) $('#rewardName').value = s.settings.rewardName || '';
     if (document.activeElement !== $('#rewardCost')) $('#rewardCost').value = s.settings.rewardCost || 100;
     if (document.activeElement !== $('#setCooldown')) $('#setCooldown').value = s.settings.cooldownSec ?? 10;
     if (document.activeElement !== $('#setMaxQueue')) $('#setMaxQueue').value = s.settings.maxQueue ?? 50;
     $('#setDuplicates').checked = !!s.settings.allowDuplicates;
+    $('#setChatEnabled').checked = s.settings.chatEnabled !== false;
+    if (document.activeElement !== $('#setChatPrefix')) $('#setChatPrefix').value = s.settings.chatPrefix || '!';
+    $('#setChatMinRole').value = s.settings.chatMinRole || 'all';
+    if (document.activeElement !== $('#setVoteSkip')) $('#setVoteSkip').value = s.settings.voteSkipNeed ?? 5;
+    if (document.activeElement !== $('#setMaxPerUser')) $('#setMaxPerUser').value = s.settings.maxPerUser ?? 3;
+    if (document.activeElement !== $('#setMaxDur')) $('#setMaxDur').value = s.settings.maxDurationSec ?? 600;
+    $('#setAnnounce').checked = s.settings.announceNowPlaying !== false;
+    $('#setPublicOrders').checked = !!s.settings.publicOrders;
+    if (document.activeElement !== $('#setFallback')) $('#setFallback').value = (s.settings.fallbackUrls || []).join('\n');
+    if (document.activeElement !== $('#setEarn')) $('#setEarn').value = s.settings.earnPerTrack ?? 5;
+    if (document.activeElement !== $('#setPriorityCost')) $('#setPriorityCost').value = s.settings.priorityCost ?? 50;
+    if (document.activeElement !== $('#setDaily')) $('#setDaily').value = s.settings.dailyBonus ?? 50;
+    $('#publicLinkHint').textContent = s.settings.publicOrders && me
+      ? 'Ссылка для зрителей: ' + location.origin + '/u/' + me.username
+      : '';
     for (const [id, key] of [['banWords','bannedWords'],['banDomains','bannedDomains'],['banUsers','bannedUsers'],['banArtists','bannedArtists']]) {
       const el = $('#' + id);
       if (document.activeElement !== el) el.value = (s.settings[key] || []).join('\n');
@@ -325,21 +584,37 @@ function render(s) {
   }
   const tw = s.twitchReward;
   if (tw) {
+    const rp = $('#rewardStatusPill');
+    if (tw.enabled && tw.connected) { rp.className = 'pill on'; rp.textContent = 'Twitch: подключено'; }
+    else if (tw.enabled) { rp.className = 'pill'; rp.textContent = 'Twitch: переподключение'; }
+    else { rp.className = 'pill off'; rp.textContent = 'Twitch: не подключён'; }
     $('#rewardHint').textContent = tw.enabled
-      ? (tw.connected ? `подключено · ${tw.rewardTitle || 'награда'} · ${tw.settings.cost} баллов`
-        : 'токен есть, EventSub не подключён')
-      : 'нет токена Twitch — заказы за баллы выключены';
+      ? (tw.connected ? `канал ${tw.login || ''} · ${tw.rewardTitle || 'награда'} · ${tw.settings.cost} баллов`
+        : 'канал подключён, EventSub переподключается')
+      : 'подключи свой Twitch-канал — зрители смогут заказывать за баллы';
     const name = (s.settings && s.settings.rewardName) || tw.rewardTitle || 'Заказать музыку';
     const cost = (s.settings && s.settings.rewardCost) || (tw.settings && tw.settings.cost) || 1;
     $('#rewardPublicText').textContent = tw.enabled
-      ? `Выкупи награду «${name}» за ${cost} баллов и вставь ссылку на YouTube в текст выкупа — трек появится в эфире.`
-      : 'Выкупы за баллы пока не подключены — заказывай через форму выше.';
+      ? `Зрители канала ${tw.login || ''} выкупают награду «${name}» за ${cost} баллов со ссылкой на YouTube.`
+      : `После подключения канала зрители смогут выкупать «${name}» за ${cost} баллов в чате Twitch.`;
+    $('#btnTwitchLink').style.display = (tw.enabled && !tw.chatNeedsLink) ? 'none' : '';
+    $('#btnTwitchUnlink').hidden = !tw.enabled;
+    $('#twitchLoginName').textContent = tw.login ? '@' + tw.login : '';
+    $('#chatScopeHint').hidden = !tw.chatNeedsLink;
+    if (tw.chatNeedsLink) $('#btnTwitchLink').textContent = 'Переподключить канал (для чата)';
+    else $('#btnTwitchLink').textContent = 'Подключить Twitch-канал';
   }
 }
 
+let prevNowId = null;
 async function load() {
   try {
     const s = await api('/api/queue');
+    // Уведомление, когда в эфире меняется трек.
+    const nid = s.now ? s.now.id : null;
+    if (nid && nid !== prevNowId && prevNowId !== null)
+      toast('Теперь играет: ' + (s.now.title || s.now.youtubeId));
+    prevNowId = nid;
     render(s);
   } catch (e) {
     if (/401/.test(e.message) || /Нужен вход/.test(e.message)) location.href = '/';
@@ -353,7 +628,8 @@ async function act(action, id, kind) {
       body: action === 'kind' ? JSON.stringify({ kind }) : undefined
     });
     toast(action === 'skip' ? 'Трек пропущен' : action === 'approve' ? 'Заказ одобрен'
-      : action === 'reject' ? 'Заказ отклонён' : action === 'kind' ? 'Режим изменён' : 'Готово');
+      : action === 'reject' ? 'Заказ отклонён' : action === 'cancel' ? 'Заказ отменён'
+      : action === 'kind' ? 'Режим изменён' : 'Готово');
     load();
   } catch (e) {
     toast(e.message, true);
@@ -364,8 +640,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (b) return act(b.dataset.act, b.dataset.id || '', b.dataset.kind);
   const g = e.target.closest('[data-go]');
-  if (g) document.getElementById(g.dataset.go).scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (g) showTab(g.dataset.go);
 });
+
+// Переключение вкладок: видна только активная секция.
+function showTab(id) {
+  document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 $('#orderForm').onsubmit = async e => {
   e.preventDefault();
@@ -376,10 +659,15 @@ $('#orderForm').onsubmit = async e => {
   if (!url) return;
   $('#orderBtn').disabled = true;
   try {
-    await api('/api/queue', { method: 'POST', body: JSON.stringify({ url }) });
+    const res = await api('/api/queue', { method: 'POST', body: JSON.stringify({
+      url, priority: $('#priorityOrder').checked
+    }) });
+    $('#priorityOrder').checked = false;
     $('#url').value = '';
     msg.className = 'msg ok';
-    msg.textContent = me && me.role === 'owner' ? 'Добавлено в очередь' : 'Заказ отправлен на одобрение';
+    msg.textContent = res.item && res.item.status === 'pending'
+      ? 'Заказ отправлен на одобрение'
+      : 'Добавлено в очередь';
     load();
   } catch (err) {
     msg.textContent = err.message;
@@ -391,16 +679,185 @@ $('#orderForm').onsubmit = async e => {
 $('#rewardForm').onsubmit = async e => {
   e.preventDefault();
   try {
-    await api('/api/settings', {
+    await api('/api/rewards/settings', {
       method: 'POST',
       body: JSON.stringify({
         rewardName: $('#rewardName').value.trim(),
-        rewardCost: Number($('#rewardCost').value)
+        rewardCost: Number($('#rewardCost').value),
+        sync: true
       })
     });
-    toast('Награда сохранена');
+    toast('Настройки баллов сохранены и отправлены в Twitch');
     load();
   } catch (err) { toast(err.message, true); }
+};
+
+$('#btnRewardSync').onclick = async () => {
+  try {
+    await api('/api/rewards/sync', { method: 'POST' });
+    toast('Награда синхронизирована с Twitch');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+// --- Автоподключение OBS Studio (локально через сервер или напрямую из браузера по obs-websocket v5) ---
+function obsPlayerUrl() {
+  const p = (lastState && lastState.obsPlayerPath) || '/player?obs=1&transparent=1';
+  return location.origin + p;
+}
+
+async function sha256B64(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  let bin = '';
+  new Uint8Array(buf).forEach(b => { bin += String.fromCharCode(b); });
+  return btoa(bin);
+}
+
+function connectBrowserObs(port, password) {
+  return new Promise((resolve, reject) => {
+    let ws;
+    try { ws = new WebSocket(`ws://127.0.0.1:${port}`); }
+    catch (e) { return reject(e); }
+    let id = 0, settled = false;
+    const pending = new Map();
+    const fail = e => {
+      for (const p of pending.values()) p.reject(e);
+      pending.clear();
+      if (!settled) { settled = true; reject(e); }
+    };
+    const timer = setTimeout(() => { try { ws.close(); } catch {} fail(new Error('Не удалось достучаться до OBS на 127.0.0.1:' + port)); }, 6000);
+    ws.onerror = () => fail(new Error('OBS не отвечает на порту ' + port + ' (проверь, что OBS запущен и WebSocket включён)'));
+    ws.onclose = ev => {
+      clearTimeout(timer);
+      if (!settled) fail(new Error(ev.code === 4009 ? 'Неверный пароль OBS WebSocket' : 'Соединение с OBS закрыто'));
+    };
+    ws.onmessage = async ev => {
+      let m; try { m = JSON.parse(ev.data); } catch { return; }
+      if (m.op === 0) {
+        const h = m.d || {};
+        let auth;
+        if (h.authentication) {
+          if (!password) {
+            clearTimeout(timer);
+            try { ws.close(); } catch {}
+            return fail(new Error('OBS требует пароль WebSocket — скопируй его в OBS → Инструменты → Настройки веб-сокета'));
+          }
+          auth = await sha256B64((await sha256B64(password + h.authentication.salt)) + h.authentication.challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d: { rpcVersion: 1, ...(auth ? { authentication: auth } : {}) } }));
+      } else if (m.op === 2) {
+        clearTimeout(timer);
+        settled = true;
+        resolve({
+          request(type, data = {}) {
+            return new Promise((res, rej) => {
+              const rid = String(++id);
+              pending.set(rid, { res, rej });
+              ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: rid, requestData: data } }));
+              setTimeout(() => { if (pending.delete(rid)) rej(new Error('Таймаут OBS: ' + type)); }, 6000);
+            });
+          },
+          close: () => ws.close()
+        });
+      } else if (m.op === 7) {
+        const p = pending.get(m.d.requestId);
+        if (!p) return;
+        pending.delete(m.d.requestId);
+        if (m.d.requestStatus && m.d.requestStatus.result) p.res(m.d.responseData || {});
+        else p.rej(new Error((m.d.requestType || 'OBS') + ': ' + ((m.d.requestStatus && m.d.requestStatus.comment) || 'ошибка')));
+      }
+    };
+  });
+}
+
+async function bindObs() {
+  const msg = $('#obsMsg');
+  const pill = $('#obsPill');
+  const btn = $('#btnObsConnect');
+  const port = Math.max(1, Math.min(65535, Number($('#obsPort').value) || 4455));
+  const password = $('#obsPass').value || '';
+  try {
+    localStorage.setItem('obs_port', String(port));
+    localStorage.setItem('obs_pass', password);
+  } catch {}
+
+  msg.className = 'msg';
+  msg.textContent = 'Подключаюсь к OBS…';
+  btn.disabled = true;
+  try {
+    // 1. Если сервер запущен локально на том же ПК — пробуем через сервер без ввода пароля
+    const srv = await api('/api/obs/connect', {
+      method: 'POST',
+      body: JSON.stringify({ origin: location.origin })
+    }).catch(() => ({ ok: false, fallbackBrowser: true }));
+
+    if (srv && srv.ok) {
+      pill.className = 'pill on';
+      pill.textContent = 'OBS: ' + srv.scene;
+      msg.className = 'msg ok';
+      msg.textContent = `Готово: источник «${srv.source}» в сцене «${srv.scene}» ${srv.action === 'created' ? 'создан' : 'обновлён'}.`;
+      toast('OBS подключён');
+      return;
+    }
+
+    // 2. Сервер удалённый (туннель/Render) — подключаемся напрямую из браузера к ws://127.0.0.1:<port>
+    const url = obsPlayerUrl();
+    const obs = await connectBrowserObs(port, password);
+    try {
+      const list = await obs.request('GetSceneList');
+      const scenes = list.scenes || [];
+      const scene = (scenes.find(s => s.sceneName === 'Плеер 4555') || {}).sceneName || list.currentProgramSceneName;
+      const items = (await obs.request('GetSceneItemList', { sceneName: scene })).sceneItems || [];
+      const found = items.find(i => /player|widget|4555|плеер/i.test(i.sourceName));
+      let source = found && found.sourceName;
+      let action = 'обновлён';
+      if (!source) {
+        source = '4555 — плеер';
+        action = 'создан';
+        await obs.request('CreateInput', {
+          sceneName: scene, inputName: source, inputKind: 'browser_source',
+          inputSettings: { url, width: 1920, height: 1080, reroute_audio: true },
+          sceneItemEnabled: true
+        });
+      } else {
+        await obs.request('SetInputSettings', {
+          inputName: source, inputSettings: { url, width: 1920, height: 1080, reroute_audio: true }, overlay: true
+        });
+        await obs.request('SetSceneItemEnabled', { sceneName: scene, sceneItemId: found.sceneItemId, sceneItemEnabled: true });
+      }
+      try { await obs.request('RefreshBrowserSource', { inputName: source }); } catch {}
+      pill.className = 'pill on';
+      pill.textContent = 'OBS: ' + scene;
+      msg.className = 'msg ok';
+      msg.textContent = `Готово: источник «${source}» в сцене «${scene}» ${action}.`;
+      toast('OBS подключён');
+    } finally {
+      obs.close();
+    }
+  } catch (err) {
+    pill.className = 'pill off';
+    pill.textContent = 'OBS: ошибка';
+    msg.className = 'msg';
+    msg.textContent = err.message;
+    if (/пароль/i.test(err.message)) $('#obsPass').focus();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('#btnObsConnect').onclick = bindObs;
+$('#btnObsQuick').onclick = () => {
+  showTab('sec-obs');
+  bindObs();
+};
+$('#btnObsCopy').onclick = async () => {
+  const url = obsPlayerUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Ссылка для OBS скопирована');
+  } catch {
+    prompt('Скопируй ссылку для OBS:', url);
+  }
 };
 
 $('#queueSettingsForm').onsubmit = async e => {
@@ -412,6 +869,38 @@ $('#queueSettingsForm').onsubmit = async e => {
       allowDuplicates: $('#setDuplicates').checked
     }) });
     toast('Настройки очереди сохранены');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+$('#chatSettingsForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      chatEnabled: $('#setChatEnabled').checked,
+      chatPrefix: $('#setChatPrefix').value || '!',
+      chatMinRole: $('#setChatMinRole').value,
+      voteSkipNeed: Number($('#setVoteSkip').value),
+      maxPerUser: Number($('#setMaxPerUser').value),
+      maxDurationSec: Number($('#setMaxDur').value),
+      announceNowPlaying: $('#setAnnounce').checked
+    }) });
+    toast('Настройки чат-бота сохранены');
+    load();
+  } catch (err) { toast(err.message, true); }
+};
+
+$('#extraSettingsForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      publicOrders: $('#setPublicOrders').checked,
+      fallbackUrls: ($('#setFallback').value || '').split('\n'),
+      earnPerTrack: Number($('#setEarn').value),
+      priorityCost: Number($('#setPriorityCost').value),
+      dailyBonus: Number($('#setDaily').value)
+    }) });
+    toast('Сохранено');
     load();
   } catch (err) { toast(err.message, true); }
 };
@@ -430,26 +919,161 @@ $('#banForm').onsubmit = async e => {
 };
 
 $('#btnAddTrack').onclick = () => {
-  document.getElementById('sec-order').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  showTab('sec-queue');
   setTimeout(() => $('#url').focus(), 350);
 };
-$('#btnRefresh').onclick = () => { load(); toast('Обновлено'); };
-$('#btnSkip').onclick = () => act('skip');
-$('#btnPlayer').onclick = () => window.open('/player', '_blank');
-$('#btnMod').onclick = async () => {
-  const on = !(lastState && lastState.settings && lastState.settings.requireModeration);
+$('#btnTwitchUnlink').onclick = async () => {
+  if (!confirm('Отключить Twitch-канал? Выкупы за баллы перестанут работать.')) return;
   try {
-    await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: on }) });
-    toast(on ? 'Ручная проверка включена' : 'Заказы идут сразу в очередь');
+    await api('/api/twitch/disconnect', { method: 'POST' });
+    toast('Канал отключён');
     load();
   } catch (e) { toast(e.message, true); }
 };
+
+$('#btnDaily').onclick = async () => {
+  try {
+    const d = await api('/api/currency/daily', { method: 'POST' });
+    toast(`+${d.bonus} 🪙 — баланс ${d.balance}`);
+    loadCoins();
+  } catch (e) { toast(e.message, true); }
+};
+$('#btnSub').onclick = async () => {
+  const box = $('#subBox');
+  if (!box.hidden) { box.hidden = true; return; }
+  box.hidden = false;
+  box.innerHTML = '<div class="hint">Загрузка…</div>';
+  let d;
+  try { d = await api('/api/sub'); } catch (e) { box.innerHTML = `<div class="hint">${esc(e.message)}</div>`; return; }
+  const perk = id => id === 'free' ? [
+    ['Заказы с проверкой модератора', true],
+    ['Монеты за сыгранные треки', true],
+    ['Чат-бот и публичная страница', true],
+    ['Приоритет и ×N монет', false]
+  ] : [
+    ['Заказы без проверки', true],
+    [`×${id === 'elite' ? 3 : 2} монет за треки`, true],
+    ['Приоритет бесплатно', true],
+    ['👑 Значок в чате', id === 'elite']
+  ];
+  const card = (id, nm, price, hot, p) => `
+    <div class="sub-card${hot ? ' hot' : ''}">
+      ${hot ? '<span class="sub-badge">ВЫГОДНО</span>' : ''}
+      <div class="nm">${nm}</div>
+      <div class="pr">${price}</div>
+      <ul>${perk(id).map(([t, ok]) => `<li class="${ok ? '' : 'no'}">${t}</li>`).join('')}</ul>
+      ${id === 'free'
+        ? `<button class="sm" disabled style="opacity:.6">${d.plan === 'free' ? 'Текущий план' : 'Бесплатно'}</button>`
+        : d.plan === id
+          ? `<button class="sm" disabled style="opacity:.6">Активна · ${d.daysLeft} дн.</button>`
+          : `<button class="sm ${hot ? 'primary' : ''}" data-buy="${id}">Купить за ${d.plans[id].cost} 🪙</button>`}
+    </div>`;
+  box.innerHTML = `
+    <div class="admin-title" style="margin-bottom:8px">Подписка за монеты · баланс ${d.balance} 🪙</div>
+    <div class="sub-grid">
+      ${card('free', 'Free', '0 🪙', false, 'free')}
+      ${card('pro', 'Pro', `${d.plans.pro.cost} 🪙/мес`, true, 'pro')}
+      ${card('elite', 'Elite', `${d.plans.elite.cost} 🪙/мес`, false, 'elite')}
+    </div>
+    <div class="hint" style="margin-top:10px">Подписка действует 30 дней, при повторной покупке срок продлевается. Монеты зарабатываются за сыгранные треки и ежедневный бонус.</div>`;
+  box.querySelectorAll('[data-buy]').forEach(b => b.onclick = async () => {
+    try {
+      const r = await api('/api/sub/buy', { method: 'POST', body: JSON.stringify({ plan: b.dataset.buy }) });
+      toast(`Подписка ${r.plan.toUpperCase()} активна! −${r.cost} 🪙`);
+      loadCoins();
+      $('#btnSub').click(); $('#btnSub').click(); // переоткрыть с новыми данными
+    } catch (e) { toast(e.message, true); }
+  });
+};
+$('#btnRefresh').onclick = () => { load(); toast('Обновлено'); };
+$('#btnSkip').onclick = () => act('skip');
+$('#btnPlayer').onclick = () => window.open(obsPlayerUrl(), '_blank');
+const toggleModeration = async () => {
+  const on = !(lastState && lastState.settings && lastState.settings.requireModeration);
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: on }) });
+    toast(on ? 'Ручная проверка включена' : 'Авто-режим: заказы без проверки');
+    load();
+  } catch (e) { toast(e.message, true); }
+};
+$('#btnMod').onclick = toggleModeration;
+$('#btnAdminMod').onclick = toggleModeration;
 $('#btnOut').onclick = $('#btnOut2').onclick = async () => {
   await fetch('/api/auth/logout', { method: 'POST' });
   location.href = '/';
 };
 
+// --- админ-панель и аналитика ---
+async function loadAdminPending() {
+  try {
+    const d = await api('/api/admin/pending');
+    $('#adminPendingBox').innerHTML = d.items.length ? d.items.map(i => `
+      <div class="card" style="margin-bottom:8px">
+        <div class="info">
+          <div class="t">${esc(i.title || i.youtubeId)}</div>
+          <div class="m"><span>канал: @${esc(i.owner)}</span><span>от: ${esc(i.requester)}</span><span>${esc(i.via)}</span></div>
+        </div>
+        <div class="acts">
+          <a class="yt" href="https://youtu.be/${esc(i.youtubeId)}" target="_blank" rel="noopener">▶</a>
+          <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">✔ Одобрить</button>
+          <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">✖ Отклонить</button>
+        </div>
+      </div>`).join('') : '<div class="empty">Очередь проверок пуста — все заказы обработаны</div>';
+  } catch (e) { /* не владелец или ошибка — блок просто пустой */ }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-amod]');
+  if (!b) return;
+  try {
+    await api('/api/admin/moderate', { method: 'POST', body: JSON.stringify({ id: b.dataset.id, action: b.dataset.amod }) });
+    toast(b.dataset.amod === 'approve' ? 'Заказ одобрен и встал в очередь' : 'Заказ отклонён');
+    loadAdminPending();
+  } catch (err) { toast(err.message, true); }
+});
+async function loadAdmin() {
+  loadAdminPending();
+  try {
+    const d = await api('/api/admin/overview');
+    $('#adminUsers').innerHTML = d.users.map(u => `<div class="card" style="margin-bottom:8px">
+      <div class="info">
+        <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div>
+        <div class="m"><span>🪙 ${u.balance}</span><span>очередь: ${u.queueActive}/${u.queueTotal}</span><span>${esc(u.provider)}</span></div>
+      </div>
+      <div class="acts">
+        <button class="sm" data-adm="ban" data-user="${esc(u.username)}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'Разбанить' : 'Бан'}</button>
+      </div>
+    </div>`).join('') || '<div class="empty">Пользователей нет</div>';
+  } catch (e) { $('#adminUsers').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
+}
+$('#adminUsers').addEventListener('click', async e => {
+  const b = e.target.closest('[data-adm]');
+  if (!b) return;
+  try {
+    await api('/api/admin/user', { method: 'POST', body: JSON.stringify({ username: b.dataset.user, banned: b.dataset.val === '1' }) });
+    toast('Готово'); loadAdmin();
+  } catch (err) { toast(err.message, true); }
+});
+$('#adminCoinsForm').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    const d = await api('/api/admin/coins', { method: 'POST', body: JSON.stringify({
+      username: $('#admUser').value.trim(), amount: Number($('#admAmount').value)
+    }) });
+    toast(`${d.username}: ${d.before} → ${d.after} 🪙`);
+    $('#admAmount').value = '';
+    loadAdmin();
+  } catch (err) { toast(err.message, true); }
+};
+
 async function init() {
+  // Текст чекбоксов заворачиваем в span — иначе flex не даёт ему перенестись и буквы вылезают
+  document.querySelectorAll('label.check').forEach(l => {
+    if (l.querySelector('.check-txt')) return;
+    const s = document.createElement('span');
+    s.className = 'check-txt';
+    [...l.childNodes].filter(n => n.nodeType !== 1 || !n.matches('input')).forEach(n => s.appendChild(n));
+    l.appendChild(s);
+  });
   let d;
   try { d = await api('/api/auth/me'); } catch { return (location.href = '/'); }
   if (!d.user) return (location.href = '/');
@@ -458,13 +1082,34 @@ async function init() {
   $('#meName').textContent = me.username;
   $('#meRole').textContent = 'роль: ' + me.role;
   $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
-  if (me.role === 'owner') { $('#navAdmin').hidden = false; $('#sec-admin').hidden = false; }
+  // Все настройки — внутри вкладки «Заказ», отдельной секции нет.
+  // Глобальный список «на проверке — все каналы» виден только владельцу сайта;
+  // обычным стримерам — только их собственная очередь выше.
+  $('#adminPendingWrap').hidden = me.role !== 'owner';
+  if (me.role === 'owner') {
+    $('#navOwner').hidden = false;
+    $('#sec-owner').hidden = false;
+    loadAdmin();
+  }
+  showTab('sec-queue');
+
+  try {
+    const p = localStorage.getItem('obs_port');
+    const pw = localStorage.getItem('obs_pass');
+    if (p) $('#obsPort').value = p;
+    if (pw) $('#obsPass').value = pw;
+  } catch {}
 
   load();
 
+  if (new URLSearchParams(location.search).get('twitch') === 'linked') {
+    toast('Twitch-канал подключён — настрой награду ниже');
+    history.replaceState(null, '', '/app');
+  }
+
   try {
     const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'app' }));
+    ws.onopen = () => ws.send(JSON.stringify({ type: 'hello', role: 'app', key: me.id }));
     ws.onmessage = () => load();
   } catch {}
 

@@ -137,7 +137,7 @@ img:not([src]),img[src=""]{display:none}
 
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
-// Адрес /widget/ /player обрабатывает сервер: он сам подставляет PLAYER_KEY.
+// Для OBS передавайте ?key=<PLAYER_KEY>; владелец в браузере авторизуется по сессии.
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = s => { s = Math.max(0, Math.floor(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -444,7 +444,7 @@ document.addEventListener('click', () => {
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.onopen = () => { try { ws.send(JSON.stringify({ type: 'hello', role: 'player' })); } catch {} };
+  ws.onopen = () => { try { ws.send(JSON.stringify({ type: 'hello', role: 'player', key: KEY })); } catch {} };
   ws.onmessage = e => {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
@@ -462,14 +462,14 @@ async function poll() {
     if (r.ok) { const d = await r.json(); if (d.state) return applyState(d.state); }
   } catch {}
   try {
-    const r = await fetch('/api/player/state', { cache: 'no-store' });
+    const r = await fetch(`/api/player/state?key=${encodeURIComponent(KEY)}`, { cache: 'no-store' });
     if (r.ok) applyState(await r.json());
   } catch {}
 }
 
 async function boot() {
   try {
-    const res = await fetch('/api/player/state', { cache: 'no-store' });
+    const res = await fetch(`/api/player/state?key=${encodeURIComponent(KEY)}`, { cache: 'no-store' });
     applyState(await res.json());
   } catch { /* WS догонит */ }
   connect();

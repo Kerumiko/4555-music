@@ -102,7 +102,7 @@ async function status(obs) {
       console.log(JSON.stringify(await status(obs), null, 2));
     } else if (cmd === 'raccoon' && arg) {
       // Отдельный источник с енотом поверх плеера. Плеер не трогаем вообще.
-      const file = process.argv[4] || 'D:\\Projects\\4555-new\\public\\frames\\raccoon_player_frame_1920x1080.png';
+      const file = process.argv[4] || path.join(__dirname, '..', 'public', 'frames', 'raccoon_player_frame_1920x1080.png');
       const name = '🦝 Рамка енот';
       const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
       let item = items.find(i => i.sourceName === name);
@@ -183,6 +183,48 @@ async function status(obs) {
         changed.push(i.sceneItemId);
       }
       console.log(JSON.stringify({ scene: arg, source: sourceName, disabledIds: changed }, null, 2));
+    } else if (cmd === 'fullscreen' && arg) {
+      const sourceName = process.argv[4];
+      const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
+      const ids = [];
+      for (const i of items.filter(i => i.sourceName === sourceName)) {
+        await obs.request('SetSceneItemTransform', {
+          sceneName: arg, sceneItemId: i.sceneItemId,
+          sceneItemTransform: {
+            positionX: 0, positionY: 0, alignment: 5,
+            boundsType: 'OBS_BOUNDS_NONE', boundsAlignment: 5,
+            boundsWidth: 1, boundsHeight: 1, scaleX: 1, scaleY: 1
+          }
+        });
+        ids.push(i.sceneItemId);
+      }
+      console.log(JSON.stringify({ scene: arg, source: sourceName, fullscreenIds: ids }, null, 2));
+    } else if (cmd === 'lock' && arg) {
+      const sourceName = process.argv[4];
+      const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
+      const ids = [];
+      for (const i of items.filter(i => i.sourceName === sourceName)) {
+        await obs.request('SetSceneItemLocked', { sceneName: arg, sceneItemId: i.sceneItemId, sceneItemLocked: true });
+        ids.push(i.sceneItemId);
+      }
+      console.log(JSON.stringify({ scene: arg, source: sourceName, lockedIds: ids }, null, 2));
+    } else if (cmd === 'unlock' && arg) {
+      const sourceName = process.argv[4];
+      const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
+      const ids = [];
+      for (const i of items.filter(i => i.sourceName === sourceName)) {
+        await obs.request('SetSceneItemLocked', { sceneName: arg, sceneItemId: i.sceneItemId, sceneItemLocked: false });
+        ids.push(i.sceneItemId);
+      }
+      console.log(JSON.stringify({ scene: arg, source: sourceName, unlockedIds: ids }, null, 2));
+    } else if (cmd === 'transform' && arg) {
+      const sourceName = process.argv[4];
+      const items = (await obs.request('GetSceneItemList', { sceneName: arg })).sceneItems || [];
+      const out = [];
+      for (const i of items.filter(i => i.sourceName === sourceName)) {
+        out.push(await obs.request('GetSceneItemTransform', { sceneName: arg, sceneItemId: i.sceneItemId }));
+      }
+      console.log(JSON.stringify(out, null, 2));
     } else if (cmd === 'settings' && arg) {
       console.log(JSON.stringify(await obs.request('GetInputSettings', { inputName: arg }), null, 2));
     } else if (cmd === 'preview' && arg) {
