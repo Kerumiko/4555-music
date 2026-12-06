@@ -25,8 +25,9 @@ services:
         sync: false
       - key: STATE_URL
         value: https://my-site.erikassov00.workers.dev/state
+      # Секрет: доступ на запись ко всем данным. Не публикуется в репозитории.
       - key: STATE_KEY
-        value: REDACTED-STATE-KEY
+        sync: false
       # Токены для выкупов за баллы (из старого secrets.json)
       - key: TW_REWARD_CLIENT_ID
         sync: false

@@ -29,23 +29,37 @@ async function main() {
   function saveDb() { store.set('users', db); }
 
   // Сервисный аккаунт модератора: создаётся при каждом старте, если его нет.
+  // Пароль и служебный ключ НЕ лежат в коде: генерируются один раз и хранятся
+  // в KV рядом с флагом enabled (в коде была захардкожена пара — репозиторий
+  // публичный, и любой мог войти владельцем сайта).
   const BOT_NAME = '4555_bot';
-  const BOT_PASSWORD = 'Bot4555!Mod';
-  const BOT_KEY = '4555-bot-moderator-key-2026';
-  const BOT_SALT = '4555botmoderator';
+  let botCfg = store.get('bot', { enabled: true });
+  if (typeof botCfg.enabled !== 'boolean') botCfg = { enabled: true };
+  if (!botCfg.password) botCfg.password = crypto.randomBytes(18).toString('base64url');
+  if (!botCfg.key) botCfg.key = crypto.randomBytes(24).toString('base64url');
+  function saveBotCfg() { store.set('bot', botCfg); }
+  const BOT_PASSWORD = String(process.env.BOT_PASSWORD || botCfg.password);
+  const BOT_KEY = String(process.env.BOT_KEY || botCfg.key);
+  if (BOT_PASSWORD !== botCfg.password || BOT_KEY !== botCfg.key) {
+    botCfg.password = BOT_PASSWORD;
+    botCfg.key = BOT_KEY;
+  }
+  const BOT_SALT = crypto.randomBytes(16).toString('hex');
   const BOT_HASH = 'scrypt$' + BOT_SALT + '$' + crypto.scryptSync(BOT_PASSWORD, BOT_SALT, 64).toString('hex');
-  if (!db.users.some(u => u.lower === BOT_NAME)) {
+  const botUser = db.users.find(u => u.lower === BOT_NAME);
+  if (!botUser) {
     db.users.push({
       id: crypto.randomBytes(16).toString('hex'),
       username: BOT_NAME, lower: BOT_NAME, role: 'owner', provider: 'local',
       passHash: BOT_HASH, createdAt: Date.now()
     });
-    saveDb();
+  } else {
+    // Пароль мог смениться (env или первая генерация) — синхронизируем хеш.
+    botUser.passHash = BOT_HASH;
   }
-
-  let botCfg = store.get('bot', { enabled: true });
-  if (typeof botCfg.enabled !== 'boolean') botCfg = { enabled: true };
-  function saveBotCfg() { store.set('bot', botCfg); }
+  saveDb();
+  saveBotCfg();
+  console.log('[bot] ключ 4555_bot:', BOT_KEY);
 
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
@@ -114,6 +128,9 @@ const app = express();
 const server = http.createServer(app);
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '4kb' }));
+// В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
+// и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
+app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
 app.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
@@ -438,7 +455,10 @@ app.use('/api', (req, res) => {
 
 app.use((err, req, res, next) => {
   console.error(err);
-  res.status(500).json({ error: 'Внутренняя ошибка сервера' });
+  // Ошибки парсинга тела (express.json) приходят со статусом 400/413 —
+  // отдаваем их как есть, остальное — 500.
+  const status = Number(err.status || err.statusCode) || 500;
+  res.status(status >= 500 ? 500 : status).json({ error: status >= 500 ? 'Внутренняя ошибка сервера' : 'Некорректный запрос' });
 });
 
 // Заказы за баллы Twitch. Ошибки тут не должны ронять сервер/плеер.

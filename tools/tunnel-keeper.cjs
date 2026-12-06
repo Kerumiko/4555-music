@@ -50,7 +50,9 @@ async function checkTunnelHealth() {
   try { url = fs.readFileSync(URL_FILE, 'utf8').trim(); } catch { return; }
   if (!url) return;
   try {
-    const r = await fetch(url + '/api/queue', { signal: AbortSignal.timeout(20000) });
+    // Публичный эндпоинт без авторизации: /api/queue всегда отдавал 401,
+    // и каждый живой туннель через 3 проверки убивался и перезапускался.
+    const r = await fetch(url + '/api/player/state', { signal: AbortSignal.timeout(20000) });
     if (r.ok) { healthFails = 0; return; }
   } catch {}
   healthFails++;
