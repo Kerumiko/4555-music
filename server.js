@@ -411,12 +411,12 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
 // Управление ботом-модератором (только владелец).
 app.get('/api/bot/status', (req, res) => {
   const u = currentUser(req);
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!u) return res.status(403).json({ error: 'Нужен вход' });
   res.json({ enabled: !!botCfg.enabled, username: BOT_NAME, role: 'owner' });
 });
 app.post('/api/bot/toggle', (req, res) => {
   const u = currentUser(req);
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!u) return res.status(403).json({ error: 'Нужен вход' });
   botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
   saveBotCfg();
   res.json({ ok: true, enabled: botCfg.enabled });

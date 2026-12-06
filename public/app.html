@@ -166,6 +166,7 @@
   <div class="nav">
     <button data-go="sec-queue">Очередь</button>
     <button data-go="sec-obs">OBS</button>
+    <button data-go="sec-bot">Бот</button>
     <button data-go="sec-cabinet">Кабинет</button>
     <button data-go="sec-owner" id="navOwner" hidden>Админ</button>
   </div>
@@ -350,21 +351,25 @@
         <div id="adminUsers" style="margin-top:12px"></div>
       </div>
 
-      <div class="admin-block">
-        <div class="row" style="align-items:center;justify-content:space-between">
-          <div>
-            <div class="admin-title" style="margin-bottom:4px">Бот-модератор 4555_bot</div>
-            <div class="muted" id="botHint">проверяет заказы и чат, одобряет/отклоняет, банит нарушителей</div>
-          </div>
-          <span class="pill" id="botPill">—</span>
+    </div>
+  </section>
+
+  <section id="sec-bot">
+    <h2><span class="dot"></span>Бот-модератор</h2>
+    <div class="panel">
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-weight:700">4555_bot · автопроверка заказов</div>
+          <div class="muted" id="botHint">проверяет заказы, пропускает чистые, отклоняет нарушения</div>
         </div>
-        <div class="hint" style="margin-top:8px">
-          Бот с правами владельца следит за очередями и настройками: проверяет баны/цензуру,
-          одобряет или отклоняет заказы, банит нарушителей и правит настройки. Выключение
-          мгновенно запрещает ему вход и отключает его служебный ключ.
-        </div>
-        <button class="sm" id="btnBotToggle" style="margin-top:10px">Включить / выключить</button>
+        <span class="pill" id="botPill">—</span>
       </div>
+      <div class="hint" style="margin-top:8px">
+        Когда бот включён, он сам проверяет каждый заказ по банам и цензуре: чистые заказы
+        сразу идут в эфир без ручного одобрения, нарушающие — отклоняются. Никакой ручной
+        проверки и ожидания. Выключение мгновенно запрещает боту вход и отключает его ключ.
+      </div>
+      <button class="sm" id="btnBotToggle" style="margin-top:10px">Включить / выключить</button>
     </div>
   </section>
 
