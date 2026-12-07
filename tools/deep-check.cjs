@@ -91,6 +91,7 @@ async function prepare(id, duration, progress = () => {}) {
     ffmpegLocation: FFDIR,
     noPlaylist: true,
     noWarnings: true,
+    concurrentFragments: 4,
   }, { timeout: 180000, maxBuffer: 32 * 1024 * 1024 });
   if (!fs.existsSync(src)) {
     const alt = fs.readdirSync(dir).find(f => /^src\./.test(f));
@@ -219,10 +220,12 @@ async function check(id, onProgress = () => {}) {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
   const pre = await prepare(id, meta.duration, onProgress);
-  onProgress('ears');
-  const heard = await transcribe(pre.audio);
-  onProgress('eyes', 0, pre.frames.length);
-  const seen = await look(path.join(pre.dir, 'frames'), pre.frames, (i, total) => onProgress('eyes', i, total), pre.interval);
+  // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
+  onProgress('verify');
+  const [heard, seen] = await Promise.all([
+    transcribe(pre.audio),
+    look(path.join(pre.dir, 'frames'), pre.frames, (i, total) => onProgress('eyes', i, total), pre.interval)
+  ]);
   onProgress('internet');
   const net = await internet(meta);
 

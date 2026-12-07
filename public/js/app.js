@@ -68,8 +68,10 @@ const DEEP_STAGE = {
   download: 'скачиваю ролик',
   split: 'режу кадры и звук',
   ears: 'слушаю звук и речь',
+  verify: 'слушаю звук и смотрю кадры',
   eyes: 'смотрю кадры',
-  internet: 'проверяю интернет'
+  internet: 'проверяю интернет',
+  cached: 'беру готовую проверку'
 };
 
 function deepLabel(item) {
