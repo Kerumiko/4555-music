@@ -223,17 +223,22 @@ async function check(id, onProgress = () => {}) {
       return { ...prev, cached: true, tookSec: 0 };
     }
   } catch {}
+  const timings = {};
+  const timed = async (name, fn) => {
+    const s = Date.now();
+    try { return await fn(); } finally { timings[name] = Math.round((Date.now() - s) / 1000); }
+  };
   const meta = await ytdlp('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
-  const pre = await prepare(id, meta.duration, onProgress);
+  const pre = await timed('download', () => prepare(id, meta.duration, onProgress));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
   const [heard, seen] = await Promise.all([
-    transcribe(pre.audio),
+    timed('ears', () => transcribe(pre.audio)),
     // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
     // облако недоступно — локальный CLIP как запасной вариант.
-    (async () => {
+    timed('eyes', async () => {
       try {
         if (!nv.enabled()) throw new Error('нет ключа');
         return await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
@@ -242,10 +247,10 @@ async function check(id, onProgress = () => {}) {
         return await look(path.join(pre.dir, 'frames'), pre.frames,
           (i, total) => onProgress('eyes', i, total), pre.interval);
       }
-    })()
+    })
   ]);
   onProgress('internet');
-  const net = await internet(meta);
+  const net = await timed('internet', () => internet(meta));
 
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);
@@ -275,6 +280,7 @@ async function check(id, onProgress = () => {}) {
     textFlags, audioFlags, frameFlags: seen.hits,
     internet: net,
     reasons, verdict,
+    timings,
     tookSec: Math.round((Date.now() - started) / 1000),
   };
   try { fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(out, null, 2)); } catch {}

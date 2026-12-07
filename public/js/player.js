@@ -329,7 +329,10 @@ function applyState(s) {
   if (at > 0) skew = at - Date.now();
   const now = s.current || s.now || null;
   const raw = s.next || s.queue || [];
-  const next = Array.isArray(raw) ? raw : [];
+  // Дублируем фильтр сервера: пока трек проверяется, он не должен светиться
+  // в OBS даже названием. Старые записи без полей считаем готовыми.
+  const next = (Array.isArray(raw) ? raw : []).filter(t =>
+    (!t.deep || t.deep.state === 'clean') && (!t.sight || t.sight.state === 'clean'));
   const sig = stateSignature(now, next);
   if (sig === lastSig) {                             // ничего не изменилось
     lastAppliedAt = Math.max(lastAppliedAt, at);
