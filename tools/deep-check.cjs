@@ -114,10 +114,15 @@ async function prepare(id, duration, progress = () => {}) {
 }
 
 // ---------- уши ----------
+// Модели грузим один раз на процесс: иначе каждый трек платит 20–40 секунд
+// за инициализацию, и проверка выглядит «зависшей».
+let _asr = null, _clip = null;
+
 async function transcribe(audioPath) {
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
-  const asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { quantized: true });
+  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { quantized: true });
+  const asr = _asr;
   const buf = fs.readFileSync(audioPath);
   const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
   const out = await asr(f32, {
@@ -160,7 +165,8 @@ const RISK = {
 async function look(framesDir, files, onFrame = () => {}, interval = 3) {
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
-  const clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { quantized: true });
+  if (!_clip) _clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { quantized: true });
+  const clip = _clip;
   const hits = {};
   const perFrame = [];
   for (let i = 0; i < files.length; i++) {
