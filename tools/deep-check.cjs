@@ -342,7 +342,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
   for (const [cat, list] of Object.entries(flags)) {
     if (!list.length) continue;
     const times = list.filter(x => x && typeof x === 'object' && 't' in x).map(x => `${x.t}s`).slice(0, 5);
-    reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}`);
+    const why = list.filter(x => x && x.why).map(x => x.why).filter(Boolean).slice(0, 2);
+    reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}${why.length ? ' — ' + why.join(', ') : ''}`);
   }
   if (net && net.risky) reasons.push('интернет: скандал/иск');
   const verdict = reasons.length ? 'REVIEW' : 'CLEAN';

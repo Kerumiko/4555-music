@@ -141,16 +141,21 @@ async function checkText(text, snippet = '') {
 
 const PROMPT =
   'Ты модератор стрима. Посмотри кадры и для каждого определи опасные категории:\n' +
-  'adult — порно, нагота, откровенное бельё, секс;\n' +
-  'violence — кровь, раны, трупы, драки, оружие, убийство, аниме-боёвка с ранению и кровью;\n' +
+  'adult — ТОЛЬКО явный секс, порно, обнажённые гениталии, крупный план ягодиц/груди. ' +
+  'НЕ adult: обычные аниме-персонажи, костюмы, превращения, танцы;\n' +
+  'violence — ТОЛЬКО кровь, раны, трупы, драка с ударами и видимым вредом, убийство. ' +
+  'НЕ violence: превращения героинь, магические эффекты, сияние, позы, ' +
+  'оружие без боя, сражение без крови и ран;\n' +
   'smoking — сигареты, вейп, кальян, табак;\n' +
   'alcohol — пиво, вино, водка, бутылки с алкоголем;\n' +
   'drugs — наркотики, шприцы, употребление;\n' +
   'gambling — казино, покер, слоты, ставки;\n' +
   'politics — политики, митинги, выборы, агитация;\n' +
   'extremism — нацизм, терроризм, экстремистская символика.\n' +
-  'Обычная музыка, танцы, природа, еда, животные, мультфильмы — это НЕ опасность.\n' +
-  'Не рассуждай. Ответь СРАЗУ и только JSON без пояснений: {"frames":[{"n":1,"flags":[]},{"n":2,"flags":["violence"]}]}';
+  'Обычная музыка, танцы, природа, еда, животные, мультфильмы, аниме-превращения ' +
+  'и магические эффекты — это НЕ опасность.\n' +
+  'Не придумывай нарушения: если сомневаешься — flags пустой. ' +
+  'Ответь СРАЗУ и только JSON: {"frames":[{"n":1,"flags":[],"why":""},{"n":2,"flags":["violence"],"why":"кровь и раны"}]}';
 
 async function chat(body, timeoutMs = 90000) {
   const m = await chatFull(body, timeoutMs);
@@ -199,7 +204,7 @@ async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg') {
       const flags = (Array.isArray(row.flags) ? row.flags : [])
         .map(f => String(f).toLowerCase().trim())
         .filter(f => CATS.includes(f));
-      if (flags.length) out.push({ t: Math.round(idx * interval), flags });
+      if (flags.length) out.push({ t: Math.round(idx * interval), flags, why: String(row.why || '').slice(0, 120) });
     }
   }
   return out;
@@ -235,7 +240,7 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
         hits.__error = hits.__error || e.message;
       }
       for (const row of rows)
-        for (const f of row.flags) (hits[f] = hits[f] || []).push({ t: row.t });
+        for (const f of row.flags) (hits[f] = hits[f] || []).push({ t: row.t, why: row.why });
       done += b.files.length;
       onFrame(done, total);
     }
