@@ -10,6 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const ytdlp = require('yt-dlp-exec');
+const nv = require('./nvidia.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const WORK = path.join(ROOT, 'data', 'deep');
@@ -121,7 +122,7 @@ let _asr = null, _clip = null;
 async function transcribe(audioPath) {
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
-  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { quantized: true });
+  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
   const asr = _asr;
   const buf = fs.readFileSync(audioPath);
   const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
@@ -230,7 +231,18 @@ async function check(id, onProgress = () => {}) {
   onProgress('verify');
   const [heard, seen] = await Promise.all([
     transcribe(pre.audio),
-    look(path.join(pre.dir, 'frames'), pre.frames, (i, total) => onProgress('eyes', i, total), pre.interval)
+    // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
+    // облако недоступно — локальный CLIP как запасной вариант.
+    (async () => {
+      try {
+        if (!nv.enabled()) throw new Error('нет ключа');
+        return await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
+          (i, total) => onProgress('eyes', i, total));
+      } catch (e) {
+        return await look(path.join(pre.dir, 'frames'), pre.frames,
+          (i, total) => onProgress('eyes', i, total), pre.interval);
+      }
+    })()
   ]);
   onProgress('internet');
   const net = await internet(meta);
@@ -259,6 +271,7 @@ async function check(id, onProgress = () => {}) {
     heard: heard.text.slice(0, 600),
     transcriptChunks: heard.chunks.length,
     frames: seen.frames,
+    eyes: seen.model || 'clip',
     textFlags, audioFlags, frameFlags: seen.hits,
     internet: net,
     reasons, verdict,
@@ -274,7 +287,14 @@ async function check(id, onProgress = () => {}) {
   return out;
 }
 
-module.exports = { check };
+// Прогрев: заранее поднять модель речи, чтобы первый трек не ждал загрузки.
+async function warm() {
+  const { pipeline, env } = require('@xenova/transformers');
+  env.cacheDir = MODELS;
+  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
+}
+
+module.exports = { check, warm };
 
 if (require.main === module) {
   const id = process.argv[2];

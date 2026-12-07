@@ -4,7 +4,7 @@
 //   node tools/deep-agent.cjs
 const fs = require('fs');
 const path = require('path');
-const { check } = require('./deep-check.cjs');
+const { check, warm } = require('./deep-check.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const LOG = path.join(ROOT, 'data', 'deep-agent.log');
@@ -59,6 +59,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
     if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
   } catch (e) { log('reset не удался: ' + e.message); }
+  // Модель речи поднимаем сразу, а не на первом заказе.
+  warm().then(() => log('модель речи прогрета')).catch(e => log('прогрев не удался: ' + e.message));
   for (;;) {
     let job = null;
     try {

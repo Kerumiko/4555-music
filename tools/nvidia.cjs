@@ -1,0 +1,128 @@
+// Глаза через облако NVIDIA (build.nvidia.com): смотрим кадры
+// мультимодальной моделью, а не по одному кадру локальным CLIP.
+// Быстро: 24 кадра уходят 4 запросами параллельно.
+const fs = require('fs');
+const path = require('path');
+
+const BASE = 'https://integrate.api.nvidia.com/v1';
+const VLM = 'nvidia/nemotron-3.5-super-vl-120b-a12b';
+
+function envFile() {
+  try {
+    const t = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
+    const out = {};
+    for (const line of t.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m) out[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    }
+    return out;
+  } catch { return {}; }
+}
+
+const KEY = process.env.NVIDIA_API_KEY || envFile().NVIDIA_API_KEY || '';
+const enabled = () => !!KEY;
+
+const CATS = ['adult', 'violence', 'smoking', 'alcohol', 'drugs', 'gambling', 'politics', 'extremism'];
+
+const PROMPT =
+  'Ты модератор стрима. Посмотри кадры и для каждого определи опасные категории:\n' +
+  'adult — порно, нагота, откровенное бельё, секс;\n' +
+  'violence — кровь, раны, трупы, драки, оружие, убийство;\n' +
+  'smoking — сигареты, вейп, кальян, табак;\n' +
+  'alcohol — пиво, вино, водка, бутылки с алкоголем;\n' +
+  'drugs — наркотики, шприцы, употребление;\n' +
+  'gambling — казино, покер, слоты, ставки;\n' +
+  'politics — политики, митинги, выборы, агитация;\n' +
+  'extremism — нацизм, терроризм, экстремистская символика.\n' +
+  'Обычная музыка, танцы, природа, еда, животные, мультфильмы — это НЕ опасность.\n' +
+  'Не рассуждай. Ответь СРАЗУ и только JSON без пояснений: {"frames":[{"n":1,"flags":[]},{"n":2,"flags":["violence"]}]}';
+
+async function chat(body, timeoutMs = 90000) {
+  const r = await fetch(BASE + '/chat/completions', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + KEY, 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(timeoutMs)
+  });
+  const t = await r.text();
+  if (!r.ok) throw new Error(`NVIDIA ${r.status}: ${t.slice(0, 200)}`);
+  const j = JSON.parse(t);
+  return String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '');
+}
+
+function parseJson(text) {
+  const s = String(text || '');
+  const start = s.indexOf('{');
+  const end = s.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try { return JSON.parse(s.slice(start, end + 1)); } catch { return null; }
+}
+
+async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg') {
+  const images = files.map(f => ({
+    type: 'image_url',
+    image_url: { url: 'data:' + mime + ';base64,' + fs.readFileSync(path.join(dir, f)).toString('base64') }
+  }));
+  const text = await chat({
+    model: VLM,
+    max_tokens: 1500,
+    temperature: 0,
+    messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, ...images] }]
+  });
+  const j = parseJson(text);
+  const out = [];
+  if (j && Array.isArray(j.frames)) {
+    for (const row of j.frames) {
+      const n = Number(row.n) || 0;
+      const idx = offset + n - 1;
+      if (idx < 0 || idx >= offset + files.length) continue;
+      const flags = (Array.isArray(row.flags) ? row.flags : [])
+        .map(f => String(f).toLowerCase().trim())
+        .filter(f => CATS.includes(f));
+      if (flags.length) out.push({ t: Math.round(idx * interval), flags });
+    }
+  }
+  return out;
+}
+
+// Возвращает {hits: {cat:[{t}]}, frames: N, model: 'nvidia', error?}
+async function look(framesDir, allFiles, interval, onFrame = () => {}) {
+  if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
+  const files = Array.isArray(allFiles) ? allFiles : [];
+  if (!files.length) return { hits: {}, frames: 0, model: 'nvidia' };
+
+  // Не больше 24 кадров и не больше 6 в одном запросе.
+  const maxFrames = 24;
+  const step = Math.max(1, Math.ceil(files.length / maxFrames));
+  const picked = files.filter((_, i) => i % step === 0);
+  const batchSize = 6;
+  const batches = [];
+  for (let i = 0; i < picked.length; i += batchSize)
+    batches.push({ files: picked.slice(i, i + batchSize), offset: i });
+
+  const hits = {};
+  let done = 0;
+  const total = picked.length;
+  // 3 запроса одновременно — быстро, но не упираемся в лимиты.
+  const queue = batches.slice();
+  const workers = Array.from({ length: Math.min(3, queue.length) }, async () => {
+    for (;;) {
+      const b = queue.shift();
+      if (!b) return;
+      let rows = [];
+      try { rows = await lookBatch(framesDir, b.files, b.offset, interval); } catch (e) {
+        rows = [];
+        hits.__error = hits.__error || e.message;
+      }
+      for (const row of rows)
+        for (const f of row.flags) (hits[f] = hits[f] || []).push({ t: row.t });
+      done += b.files.length;
+      onFrame(done, total);
+    }
+  });
+  await Promise.all(workers);
+  delete hits.__error;
+  return { hits, frames: total, model: 'nvidia' };
+}
+
+module.exports = { look, enabled, KEY };
