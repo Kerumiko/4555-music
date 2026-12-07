@@ -330,6 +330,20 @@ function render(s) {
     setField('#rewardName', s.settings.rewardName || '');
     setField('#rewardCost', s.settings.rewardCost || 100);
     setField('#setCooldown', s.settings.cooldownSec ?? 10);
+    setField('#qCooldown', s.settings.cooldownSec ?? 10);
+    setField('#qMaxQueue', s.settings.maxQueue ?? 50);
+    setField('#qMaxPerUser', s.settings.maxPerUser ?? 3);
+    setField('#qMaxDur', s.settings.maxDurationSec ?? 600);
+    const qBot = $('#qBot');
+    qBot.textContent = botOn ? 'Выключить' : 'Включить';
+    qBot.className = 'sm ' + (botOn ? '' : 'ok');
+    $('#qBotHint').textContent = botOn ? 'проверяет заказы сам' : 'сейчас не активен';
+    const qMod = $('#qMod');
+    qMod.textContent = on ? 'Выключить' : 'Включить';
+    qMod.className = 'sm ' + (on ? '' : 'ok');
+    qMod.disabled = botOn;
+    $('#qModHint').textContent = botOn ? 'бот активен — ручная не нужна'
+      : (on ? 'заказы ждут твоего решения' : 'заказы идут сразу в эфир');
     setField('#setMaxQueue', s.settings.maxQueue ?? 50);
     setCheck('#setDuplicates', s.settings.allowDuplicates);
     setCheck('#setChatEnabled', s.settings.chatEnabled !== false);
@@ -458,6 +472,38 @@ function showTab(id) {
 }
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
+
+// Быстрые настройки — выдвижная панель поверх очереди.
+function quickOpen(on) {
+  document.body.classList.toggle('quick-open', on);
+  document.body.classList.remove('menu-open');
+}
+$('#btnQuick').addEventListener('click', () => quickOpen(!document.body.classList.contains('quick-open')));
+$('#btnQuickClose').addEventListener('click', () => quickOpen(false));
+$('#quickScrim').addEventListener('click', () => quickOpen(false));
+$('#qAllSettings').addEventListener('click', () => quickOpen(false));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') quickOpen(false); });
+
+$('#quickForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      cooldownSec: Number($('#qCooldown').value),
+      maxQueue: Number($('#qMaxQueue').value),
+      maxPerUser: Number($('#qMaxPerUser').value),
+      maxDurationSec: Number($('#qMaxDur').value)
+    }) });
+    toast('Настройки сохранены');
+    scheduleLoad();
+  });
+});
+$('#qBot').addEventListener('click', () => withButton($('#qBot'), async () => {
+  const cur = await api('/api/bot/status');
+  const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.enabled }) });
+  toast(d.enabled ? 'Бот-модератор включён' : 'Бот-модератор выключен');
+  scheduleLoad();
+}));
+$('#qMod').addEventListener('click', () => toggleModeration($('#qMod')));
 function currentLight() {
   const saved = document.documentElement.dataset.theme;
   return saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;

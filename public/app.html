@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — панель</title>
-<link rel="stylesheet" href="/css/theme.css?v=20261208a">
-<script src="/js/common.js?v=20261208a" defer></script>
-<script src="/js/app.js?v=20261208a" defer></script>
+<link rel="stylesheet" href="/css/theme.css?v=20261208b">
+<script src="/js/common.js?v=20261208b" defer></script>
+<script src="/js/app.js?v=20261208b" defer></script>
 </head>
 <body class="page-app">
 
@@ -82,10 +82,48 @@
         <div class="tb-sub"><span class="pill" id="playerPill">плеер: —</span></div>
       </div>
       <div class="tb-acts">
+        <button class="icon-btn" id="btnQuick" title="Быстрые настройки" aria-label="Быстрые настройки"><svg class="ic"><use href="#i-settings"/></svg></button>
         <button class="icon-btn" id="btnTheme" title="Переключить тему" aria-label="Переключить тему"><svg class="ic"><use href="#i-sun"/></svg></button>
         <button class="icon-btn" id="btnRefresh" title="Обновить" aria-label="Обновить"><svg class="ic"><use href="#i-refresh"/></svg></button>
       </div>
     </header>
+
+    <div class="quick-scrim" id="quickScrim"></div>
+    <aside class="quick" id="quickPanel" aria-label="Быстрые настройки">
+      <div class="quick-head">
+        <h3>Быстрые настройки</h3>
+        <button class="icon-btn" id="btnQuickClose" aria-label="Закрыть"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="quick-body">
+        <p class="hint">Самое нужное прямо во время стрима. Остальное — в разделе «Настройки».</p>
+
+        <div class="quick-group">
+          <div class="quick-row">
+            <div class="grow">
+              <div class="strong">Бот-модератор</div>
+              <div class="muted" id="qBotHint">…</div>
+            </div>
+            <button class="sm" id="qBot">—</button>
+          </div>
+          <div class="quick-row">
+            <div class="grow">
+              <div class="strong">Ручная проверка</div>
+              <div class="muted" id="qModHint">…</div>
+            </div>
+            <button class="sm" id="qMod">—</button>
+          </div>
+        </div>
+
+        <form id="quickForm">
+          <label class="field">Кулдаун, секунд<input id="qCooldown" type="number" min="0" max="3600"></label>
+          <label class="field">Максимум треков в очереди<input id="qMaxQueue" type="number" min="1" max="500"></label>
+          <label class="field">Максимум на зрителя<input id="qMaxPerUser" type="number" min="0" max="100"></label>
+          <label class="field">Максимальная длительность, секунд<input id="qMaxDur" type="number" min="0" max="7200"></label>
+          <button class="primary" type="submit">Сохранить</button>
+        </form>
+        <button class="sm wide" data-go="sec-settings" id="qAllSettings">Все настройки <svg class="ic"><use href="#i-next"/></svg></button>
+      </div>
+    </aside>
 
     <div class="wrap">
 
