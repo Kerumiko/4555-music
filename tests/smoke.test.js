@@ -78,6 +78,10 @@ test('no global player key and no legacy shared state', () => {
   assert.ok(!q.includes("store.get('settings'"), 'global ban lists still applied to all tenants');
   assert.match(q, /process\.env\.OWNER_USERNAME/, 'owner must be resolved by OWNER_USERNAME');
   assert.match(q, /saveUsettings\(\); \/\/ дефолты/, 'default settings must be persisted');
+  assert.match(q, /for \(const section of \['queue', 'settings', 'twitchSecrets'\]\) store\.drop\(section\)/,
+    'legacy sections must be dropped at startup');
+  const s = fs.readFileSync(path.join(ROOT, 'lib/store-cloud.js'), 'utf8');
+  assert.match(s, /function drop\(section\)/, 'store.drop must exist');
 });
 
 test('local state file cannot overwrite KV in production', () => {
