@@ -77,8 +77,8 @@ const DEEP_STAGE = {
 function deepRisk(d) {
   const all = (d.reasons || []).join(' ').toLowerCase();
   let r = d.state === 'clean' ? 2 : d.state === 'error' ? 15 : 45;
-  if (/adult|порно|нагот|extrem|наци|террор|drugs|нарко/.test(all)) r += 25;
-  if (/gambling|казино|ставк|violence|насили|кровь|politics|политик/.test(all)) r += 10;
+  if (/adult|порно|нагот|extrem|наци|террор|drugs|нарко|hate|ненавист/.test(all)) r += 25;
+  if (/gambling|казино|ставк|violence|насили|кровь|politics|политик|profanity|мат|брань/.test(all)) r += 10;
   return Math.min(95, r);
 }
 

@@ -22,14 +22,26 @@ function envFile() {
 const KEY = process.env.NVIDIA_API_KEY || envFile().NVIDIA_API_KEY || '';
 const enabled = () => !!KEY;
 
-const CATS = ['adult', 'violence', 'smoking', 'alcohol', 'drugs', 'gambling', 'politics', 'extremism'];
+const CATS = ['adult', 'violence', 'smoking', 'alcohol', 'drugs', 'gambling', 'politics', 'extremism', 'profanity', 'hate'];
+
+// Краткая выжимка официальных правил Twitch (Community Guidelines и
+// Content Classification Labels) — чтобы модель судила по тем же критериям.
+const TWITCH_POLICY =
+  'ПРАВИЛА TWITCH: запрещено порно/сексуальные акты, нагота, сексуальное насилие, ' +
+  'экстремизм и терроризм, жестокое насилие/кровь, наркотики, азартные игры со ставками, ' +
+  'ненавистнические высказывания и оскорбления по признаку расы, пола, религии, ориентации, ' +
+  'инвалидности. Требуют метки: политика, алкоголь/табак, насилие, азартные игры, ' +
+  'значительная нецензурная брань. Важно: редкая брань и мат в_peснях допустимы — ' +
+  'флаг только при частой/навязчивой брани или оскорблениях. Сленг в музыке не ' +
+  'являются нарушением, если песня не ненавистническая.';
 
 const TEXT_PROMPT =
   'Ты модератор стрима. Проверь текст на опасные темы и верни только JSON:\n' +
   '{"flags":[{"cat":"gambling","why":"казино и ставки"}]}\n' +
   'Категории: adult (секс/порно), violence (насилие/кровь/убийства), smoking, ' +
   'alcohol, drugs, gambling (казино/ставки), politics (агитация/политики), ' +
-  'extremism (нацизм/терроризм).\n' +
+  'extremism (нацизм/терроризм), profanity (грубая брань/мат), hate (ненависть/оскорбления).\n' +
+  TWITCH_POLICY + '\n' +
   'Обычная музыка, танцы, еда, природа, мультфильмы, кино/сериалы и упоминание ' +
   'в названии без призыва — НЕ опасность. Максимум 4 флага. Без пояснений вне JSON.';
 
@@ -93,7 +105,7 @@ async function checkText(text, snippet = '') {
   if (!input.trim()) return {};
   const content = await chat({
     model: VLM,
-    max_tokens: 500,
+    max_tokens: 1200,
     temperature: 0,
     messages: [{
       role: 'user',
