@@ -111,9 +111,9 @@ async function prepare(id, duration, progress = () => {}) {
   const wavs = [];
   if (nv.enabled()) {
     const secs = Math.min(120, Math.ceil(dur));
-    for (let at = 0; at < secs; at += 60) {
+    for (let at = 0; at < secs; at += 45) {
       const wav = path.join(dir, `audio_${at}.wav`);
-      await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '60', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+      await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
       wavs.push(wav);
     }
   }
