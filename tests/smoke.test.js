@@ -77,7 +77,11 @@ test('no global player key and no legacy shared state', () => {
   assert.ok(!/store\.(get|set)\('twitchSecrets'/.test(q), 'legacy twitchSecrets still read');
   assert.ok(!q.includes("store.get('settings'"), 'global ban lists still applied to all tenants');
   assert.match(q, /process\.env\.OWNER_USERNAME/, 'owner must be resolved by OWNER_USERNAME');
-  assert.match(q, /saveUsettings\(\); \/\/ дефолты/, 'default settings must be persisted');
+  // Дефолты должны не только создаваться, но и доливаться в уже существующий
+  // объект настроек: иначе у старых арендаторов модерация читается как
+  // undefined, то есть выключена (именно так фильтры «не работали»).
+  assert.match(q, /if \(s\[k\] === undefined\) \{[\s\S]{0,120}defaults\[k\]/,
+    'existing tenants must receive missing defaults');
   assert.match(q, /for \(const section of \['queue', 'settings', 'twitchSecrets'\]\) store\.drop\(section\)/,
     'legacy sections must be dropped at startup');
   const s = fs.readFileSync(path.join(ROOT, 'lib/store-cloud.js'), 'utf8');

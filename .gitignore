@@ -13,3 +13,8 @@ tools/ngrok/
 tools/ngrok.zip
 tools/tunnel-url.txt
 dist/
+
+# Разовые дампы/скрипты отладки: в них попадают токены Twitch и ключи из KV
+*.tmp.json
+*.tmp.cjs
+*.tmp.js
