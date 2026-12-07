@@ -93,7 +93,7 @@ function deepLabel(item) {
   }
   if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
   if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
-  if (d.state === 'clean') return '✓ проверен кадры+звук · риск ~' + deepRisk(d) + '%' + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
+  if (d.state === 'clean') return '✓ проверен · риск ~' + deepRisk(d) + '%' + (item.status === 'pending' ? ' · ждёт решения' : '') + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
 }
 
