@@ -21,8 +21,7 @@ services:
         sync: false
       - key: OWNER_USERNAME
         value: demonesa_fox
-      - key: PLAYER_KEY
-        sync: false
+      # Ключ плеера теперь только персональный (генерируется в KV на пользователя).
       - key: STATE_URL
         value: https://my-site.erikassov00.workers.dev/state
       # Секрет: доступ на запись ко всем данным. Не публикуется в репозитории.
