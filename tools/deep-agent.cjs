@@ -1,5 +1,5 @@
-// Локальный агент глубокого досмотра. Опрашивает сервер, забирает заказ,
-// качает ролик, смотрит кадры и слушает звук, возвращает вердикт.
+// Локальный агент глубокого досмотра. Несколько воркеров проверяют
+// разные заказы одновременно (сервер сам помечает заказ «в работе»).
 //
 //   node tools/deep-agent.cjs
 const fs = require('fs');
@@ -8,6 +8,7 @@ const { check, warm } = require('./deep-check.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const LOG = path.join(ROOT, 'data', 'deep-agent.log');
+const PARALLEL = Math.max(1, Math.min(4, Number(process.env.DEEP_PARALLEL) || 3));
 
 function env() {
   try {
@@ -22,8 +23,7 @@ function env() {
 }
 const E = env();
 const BASE = (E.PUBLIC_URL || 'https://my-site.erikassov00.workers.dev').replace(/\/+$/, '');
-// Если Cloudflare с этого ПК не виден (бывало и так), работаем напрямую
-// с.origin Render — он отвечает и хранит то же состояние через KV.
+// Если Cloudflare с этого ПК не виден, работаем напрямую с Render.
 const FALLBACK = 'https://four555-music.onrender.com';
 const BASES = [...new Set([BASE, FALLBACK])];
 const KEY = E.BOT_KEY || '';
@@ -62,29 +62,21 @@ async function api(p, opts = {}) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-(async () => {
-  if (!KEY) { log('BOT_KEY не найден в .env'); process.exit(1); }
-  log('агент запущен');
-  // Подобрать то, что осталось «в работе» от прошлого запуска.
-  try {
-    const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
-    if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
-  } catch (e) { log('reset не удался: ' + e.message); }
-  // Модель речи поднимаем сразу, а не на первом заказе.
-  warm().then(() => log('модель речи прогрета')).catch(e => log('прогрев не удался: ' + e.message));
+async function worker(n) {
+  const tag = `#${n}`;
   for (;;) {
     let job = null;
     try {
       const r = await api('/api/deep/next');
       job = r.item;
     } catch (e) {
-      log('очередь недоступна: ' + e.message);
+      log(`${tag} очередь недоступна: ${e.message}`);
       await sleep(10000);
       continue;
     }
-    if (!job) { await sleep(5000); continue; }
-    log(`взял ${job.youtubeId} «${job.title}»`);
-    // Этапы пишем на сервер, чтобы в панели было видно «слушаю/смотрю» и время.
+    if (!job) { await sleep(3000 + n * 700); continue; }
+
+    log(`${tag} взял ${job.youtubeId} «${job.title}»`);
     let lastPost = 0;
     const onProgress = (stage, done = 0, total = 0) => {
       const now = Date.now();
@@ -95,16 +87,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         body: JSON.stringify({ id: job.id, stage, done, total })
       }).catch(() => {});
     };
-    // Пока идёт проверка, раз в 10 секунд говорим серверу «я жив».
     const beat = setInterval(() => {
       api('/api/deep/heartbeat', {
-        method: 'POST',
-        body: JSON.stringify({ id: job.id })
+        method: 'POST', body: JSON.stringify({ id: job.id })
       }).catch(() => {});
     }, 10000);
     try {
-      // Жёсткий потолок: лучше отправить на ручную проверку, чем держать
-      // очередь 10 минут, как было с LUCoHNK16ww.
       let timer;
       const res = await Promise.race([
         check(job.youtubeId, onProgress, !!job.force),
@@ -114,16 +102,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       ]).finally(() => clearTimeout(timer));
       clearInterval(beat);
       if (res.error) throw new Error(res.error);
-      log(`итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
+      log(`${tag} итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
       await api('/api/deep/result', {
         method: 'POST',
         body: JSON.stringify({
-          id: job.id,
-          verdict: res.verdict,
-          reasons: res.reasons || [],
-          frames: res.frames || 0,
-          heard: res.heard || '',
-          tookSec: res.tookSec || 0
+          id: job.id, verdict: res.verdict, reasons: res.reasons || [],
+          frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
         })
       });
     } catch (e) {
@@ -132,10 +116,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       const msg = /yt-dlp|Command failed|ffmpeg|ENOTFOUND|timeout/i.test(raw)
         ? 'не удалось получить ролик — проверка не удалась, пробую ещё раз'
         : raw.slice(0, 180);
-      log(`ошибка ${job.youtubeId}: ${msg}`);
+      log(`${tag} ошибка ${job.youtubeId}: ${msg}`);
       try {
         await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: msg }) });
       } catch {}
     }
   }
+}
+
+(async () => {
+  if (!KEY) { log('BOT_KEY не найден в .env'); process.exit(1); }
+  log(`агент запущен, воркеров: ${PARALLEL}`);
+  try {
+    const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
+    if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
+  } catch (e) { log('reset не удался: ' + e.message); }
+  warm().then(() => log('модель речи прогрета')).catch(e => log('прогрев не удался: ' + e.message));
+  await Promise.all(Array.from({ length: PARALLEL }, (_, i) => worker(i + 1)));
 })();
