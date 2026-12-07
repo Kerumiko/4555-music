@@ -6,7 +6,7 @@ services:
     region: frankfurt
     buildCommand: npm install --include=dev
     startCommand: node server.js
-    healthCheckPath: /api/player/state
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: "22"

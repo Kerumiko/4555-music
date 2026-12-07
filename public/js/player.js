@@ -69,7 +69,7 @@ function report(action) {
   if (sent.has(k)) return;
   sent.add(k);
   fetch(`/api/player/${action}?key=${encodeURIComponent(KEY)}&id=${encodeURIComponent(id)}`, { method: 'POST' })
-    .then(r => { if (r.status === 403) notice('Ключ плеера не совпал (PLAYER_KEY)'); })
+    .then(r => { if (r.status === 403) notice('Ключ плеера недействителен — обнови URL в OBS'); })
     .catch(() => sent.delete(k));
 }
 
@@ -354,7 +354,12 @@ document.addEventListener('click', () => {
 
 /* Экспоненциальный backoff вместо фиксированных двух секунд. */
 let wsDelay = 1000;
+// Первое состояние после hello привязывает сокет к одному арендатору.
+// Сообщения с другим key игнорируются: один сокет не должен переключать
+// плеер между очередями.
+let boundTenant = null;
 function connect() {
+  boundTenant = null;
   let ws;
   try {
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -374,7 +379,12 @@ function connect() {
     let m;
     try { m = JSON.parse(e.data); } catch { return; }
     if (m.key === '') return; // сервер шлёт пустой снимок до hello — он не наш
-    if (m.type === 'player' || m.type === 'state') applyState(m.state);
+    if (m.type !== 'player' && m.type !== 'state') return;
+    if (m.key) {
+      if (boundTenant === null) boundTenant = m.key;
+      else if (m.key !== boundTenant) return;
+    }
+    applyState(m.state);
   };
   ws.onerror = () => { try { ws.close(); } catch {} };
   ws.onclose = () => {
@@ -398,9 +408,11 @@ async function poll() {
 }
 
 async function boot() {
+  if (!KEY) notice('В ссылке плеера нет ключа — открой ссылку из кабинета');
   try {
     const res = await fetch(`/api/player/state?key=${encodeURIComponent(KEY)}`, { cache: 'no-store' });
-    applyState(await res.json());
+    if (res.ok) applyState(await res.json());
+    else if (res.status === 403) notice('Ключ плеера недействителен — обнови URL в OBS');
   } catch { /* WS догонит */ }
   connect();
   setInterval(paint, 250);

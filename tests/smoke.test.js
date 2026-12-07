@@ -49,3 +49,40 @@ test('external styles and scripts are linked on every page', () => {
     assert.match(html, /\/js\/common\.js/, `${page}: common.js`);
   }
 });
+
+test('one WebSocket socket stays bound to one tenant', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
+  assert.match(q, /if \(bound\) \{[\s\S]{0,180}ws\.close\(1008/, 'second hello must close socket');
+  assert.match(q, /if \(u && !u\.banned\) ukey = u\.id/, 'banned user must not subscribe via WS');
+  const p = fs.readFileSync(path.join(ROOT, 'public/js/player.js'), 'utf8');
+  assert.match(p, /if \(m\.key !== boundTenant\) return/, 'client must ignore other tenant state');
+});
+
+test('bad player key is rejected instead of showing an empty player', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
+  assert.match(q, /app\.get\('\/api\/player\/state'[\s\S]{0,400}res\.status\(403\)/, 'state must 403');
+  assert.match(q, /if \(raw\) \{[\s\S]{0,220}res\.status\(403\)/, 'playerAuth must not fall back to session');
+  const p = fs.readFileSync(path.join(ROOT, 'public/js/player.js'), 'utf8');
+  assert.match(p, /Ключ плеера недействителен/, 'player must show a visible error');
+  assert.ok(!p.includes('PLAYER_KEY'), 'stale global key name in player UI');
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /app\.get\('\/api\/health'/, 'health endpoint required');
+  const yaml = fs.readFileSync(path.join(ROOT, 'render.yaml'), 'utf8');
+  assert.match(yaml, /healthCheckPath: \/api\/health/, 'Render healthcheck must not require a key');
+});
+
+test('no global player key and no legacy shared state', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
+  assert.ok(!q.includes('ENV_PLAYER_KEY'), 'global ENV_PLAYER_KEY still present');
+  assert.ok(!/store\.(get|set)\('twitchSecrets'/.test(q), 'legacy twitchSecrets still read');
+  assert.ok(!q.includes("store.get('settings'"), 'global ban lists still applied to all tenants');
+  assert.match(q, /process\.env\.OWNER_USERNAME/, 'owner must be resolved by OWNER_USERNAME');
+  assert.match(q, /saveUsettings\(\); \/\/ дефолты/, 'default settings must be persisted');
+});
+
+test('local state file cannot overwrite KV in production', () => {
+  const s = fs.readFileSync(path.join(ROOT, 'lib/store-cloud.js'), 'utf8');
+  assert.match(s, /const LOCAL_STATE = /, 'local state gate missing');
+  assert.match(s, /if \(!LOCAL_STATE\) return null/, 'readLocal must be gated');
+  assert.match(s, /отказываюсь стартовать с пустым состоянием/, 'must fail instead of wiping KV');
+});
