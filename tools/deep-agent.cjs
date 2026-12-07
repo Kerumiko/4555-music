@@ -4,7 +4,7 @@
 //   node tools/deep-agent.cjs
 const fs = require('fs');
 const path = require('path');
-const { check } = require('./deep-check');
+const { check } = require('./deep-check.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const LOG = path.join(ROOT, 'data', 'deep-agent.log');
