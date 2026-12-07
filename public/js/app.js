@@ -171,7 +171,7 @@ function reviewBanner(html, kind) {
 }
 
 function alertsFromState(s) {
-  const pending = (Array.isArray(s.pending) ? s.pending : []).filter(i =>
+  const pending = (s.bot && s.bot.enabled) ? [] : (Array.isArray(s.pending) ? s.pending : []).filter(i =>
     i.deep && ['clean', 'flagged', 'error'].includes(i.deep.state));
   const v = s.verdict;
   const key = pending.map(i => i.id).join(',') + '|' + (v && v.at ? v.at : '') + '|' + (v && v.state);
