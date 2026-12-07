@@ -53,7 +53,7 @@ function run(args, { timeout = 300000 } = {}) {
 
 // ---------- правила текста ----------
 const CATS = {
-  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида'],
+  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'ахрен', 'жоп', 'ляжк', 'лоляшк', 'сас', 'залуп', 'пипец', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида'],
   adult: ['порно', 'порн', 'xxx', 'nsfw', '18+', 'hentai', 'хентай', 'эротик', 'nude', 'naked', 'onlyfans', 'fansly', 'секс', 'sex', 'орал', 'anal', 'лоли', 'loli', 'ахегао', 'ahegao', 'шотa', 'shota'],
   gambling: ['казино', 'casino', 'покер', 'poker', 'ставк', 'betting', 'букмекер', 'jackpot', 'рулетк', 'слот', 'лотере'],
   drugs: ['нарко', 'кокаин', 'героин', 'марихуан', 'каннабис', 'meth', 'экстази', 'lsd', 'мефедрон', 'спайс', 'drug'],
@@ -227,13 +227,14 @@ async function internet(meta, name) {
   } catch { return null; }
 }
 
-async function check(id, onProgress = () => {}) {
+async function check(id, onProgress = () => {}, force = false) {
   const started = Date.now();
   // Уже проверяли этот ролик недавно — отдаём готовый вердикт мгновенно.
+  // При явной перепроверке кэш игнорируем.
   try {
     const prev = JSON.parse(fs.readFileSync(path.join(WORK, id, 'result.json'), 'utf8'));
     const age = Date.now() - fs.statSync(path.join(WORK, id, 'result.json')).mtimeMs;
-    if (prev && prev.verdict && age < 12 * 3600e3) {
+    if (!force && prev && prev.verdict && age < 12 * 3600e3) {
       onProgress('cached');
       return { ...prev, cached: true, tookSec: 0 };
     }

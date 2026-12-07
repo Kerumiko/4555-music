@@ -107,7 +107,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       // очередь 10 минут, как было с LUCoHNK16ww.
       let timer;
       const res = await Promise.race([
-        check(job.youtubeId, onProgress),
+        check(job.youtubeId, onProgress, !!job.force),
         new Promise((_, rej) => {
           timer = setTimeout(() => rej(new Error('досмотр занял больше 3 минут')), 200000);
         })
