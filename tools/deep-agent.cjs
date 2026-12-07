@@ -66,8 +66,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     if (!job) { await sleep(5000); continue; }
     log(`взял ${job.youtubeId} «${job.title}»`);
+    // Этапы пишем на сервер, чтобы в панели было видно «слушаю/смотрю» и время.
+    let lastPost = 0;
+    const onProgress = (stage, done = 0, total = 0) => {
+      const now = Date.now();
+      if (stage === 'eyes' && now - lastPost < 3000) return;
+      lastPost = now;
+      api('/api/deep/progress', {
+        method: 'POST',
+        body: JSON.stringify({ id: job.id, stage, done, total })
+      }).catch(() => {});
+    };
     try {
-      const res = await check(job.youtubeId);
+      const res = await check(job.youtubeId, onProgress);
       if (res.error) throw new Error(res.error);
       log(`итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
       await api('/api/deep/result', {
@@ -77,7 +88,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
           verdict: res.verdict,
           reasons: res.reasons || [],
           frames: res.frames || 0,
-          heard: res.heard || ''
+          heard: res.heard || '',
+          tookSec: res.tookSec || 0
         })
       });
     } catch (e) {

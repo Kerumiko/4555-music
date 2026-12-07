@@ -58,13 +58,32 @@ async function loadCoins() {
   catch { /* банан */ }
 }
 
+// «5:07» — человеку понятнее, чем 307.
+function clock(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+const DEEP_STAGE = {
+  download: 'скачиваю ролик',
+  split: 'режу кадры и звук',
+  ears: 'слушаю звук и речь',
+  eyes: 'смотрю кадры',
+  internet: 'проверяю интернет'
+};
+
 function deepLabel(item) {
   const d = item.deep;
   if (!d) return '';
-  if (d.state === 'queued') return '👀 ждёт досмотра';
-  if (d.state === 'running') return '👀 смотрю кадры и слушаю звук';
+  if (d.state === 'queued') return '👀 в очереди на досмотр';
+  if (d.state === 'running') {
+    const stage = DEEP_STAGE[d.stage] || 'проверяю';
+    const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
+    return `👀 ${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
+  }
   if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск');
   if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка');
+  if (d.state === 'clean') return '✓ проверен кадры+звук' + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
 }
 

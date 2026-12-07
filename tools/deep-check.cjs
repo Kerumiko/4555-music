@@ -78,11 +78,12 @@ function scan(text) {
 }
 
 // ---------- кадры и звук ----------
-async function prepare(id) {
+async function prepare(id, duration, progress = () => {}) {
   const dir = path.join(WORK, id);
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
   const src = path.join(dir, 'src.mp4');
+  progress('download');
   await ytdlp('https://youtu.be/' + id, {
     format: 'bv*[height<=480]+ba/b[height<=480]/b',
     mergeOutputFormat: 'mp4',
@@ -96,10 +97,19 @@ async function prepare(id) {
     if (!alt) throw new Error('не удалось скачать ролик');
     fs.renameSync(path.join(dir, alt), src);
   }
+  progress('split');
   const audio = path.join(dir, 'audio.f32');
-  await run(['-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio]);
-  await run(['-y', '-i', src, '-vf', 'fps=1/3,scale=384:-2', '-q:v', '3', path.join(dir, 'frames', 'f_%05d.jpg')]);
-  return { dir, src, audio, frames: fs.readdirSync(path.join(dir, 'frames')).sort() };
+  // Длинные ролики: слушаем не больше 20 минут, иначе Whisper будет час.
+  await run(['-y', '-t', '1200', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio]);
+  // Кадров не больше ~120 на ролик: интервал растягивается под длительность.
+  const dur = Math.max(0, Number(duration) || 0);
+  const interval = Math.min(30, Math.max(3, dur > 0 ? dur / 120 : 3));
+  await run(['-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '3', path.join(dir, 'frames', 'f_%05d.jpg')]);
+  return {
+    dir, src, audio, interval,
+    audioTruncated: dur > 1200,
+    frames: fs.readdirSync(path.join(dir, 'frames')).sort()
+  };
 }
 
 // ---------- уши ----------
@@ -146,7 +156,7 @@ const RISK = {
   'politics, politician, protest, election': ['politics', 0.5],
 };
 
-async function look(framesDir, files) {
+async function look(framesDir, files, onFrame = () => {}, interval = 3) {
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
   const clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { quantized: true });
@@ -157,15 +167,16 @@ async function look(framesDir, files) {
     let scores;
     try { scores = await clip(file, LABELS); } catch { continue; }
     const top = scores.slice().sort((a, b) => b.score - a.score)[0];
-    const row = { t: i * 3, top: top.label, score: Number(top.score.toFixed(3)) };
+    const row = { t: Math.round(i * interval), top: top.label, score: Number(top.score.toFixed(3)) };
     perFrame.push(row);
+    onFrame(i + 1, files.length);
     for (const s of scores) {
       const r = RISK[s.label];
       if (!r) continue;
       const [cat, min] = r;
       if (s.score >= min) {
         hits[cat] = hits[cat] || [];
-        hits[cat].push({ t: i * 3, score: Number(s.score.toFixed(3)) });
+        hits[cat].push({ t: Math.round(i * interval), score: Number(s.score.toFixed(3)) });
       }
     }
   }
@@ -193,13 +204,17 @@ async function internet(meta) {
   } catch { return null; }
 }
 
-async function check(id) {
+async function check(id, onProgress = () => {}) {
   const started = Date.now();
   const meta = await ytdlp('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
-  const pre = await prepare(id);
-  const [heard, seen] = await Promise.all([transcribe(pre.audio), look(path.join(pre.dir, 'frames'), pre.frames)]);
+  const pre = await prepare(id, meta.duration, onProgress);
+  onProgress('ears');
+  const heard = await transcribe(pre.audio);
+  onProgress('eyes', 0, pre.frames.length);
+  const seen = await look(path.join(pre.dir, 'frames'), pre.frames, (i, total) => onProgress('eyes', i, total), pre.interval);
+  onProgress('internet');
   const net = await internet(meta);
 
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
