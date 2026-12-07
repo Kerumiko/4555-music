@@ -113,8 +113,75 @@ function card(item, statusText, tagClass, acts) {
   </div>`;
 }
 
+// Звук и заметный баннер: стример занят игрой и не смотрит в OBS.
+let audioCtx = null, soundOn = true, lastAlertKey = '';
+document.addEventListener('click', () => {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
+}, { once: true });
+
+function beep(kind) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    const notes = kind === 'reject' ? [220, 165] : [660, 880, 660];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = kind === 'reject' ? 'sawtooth' : 'sine';
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, now + i * 0.18);
+      g.gain.exponentialRampToValueAtTime(0.12, now + i * 0.18 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.18 + 0.16);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(now + i * 0.18); o.stop(now + i * 0.18 + 0.18);
+    });
+  } catch {}
+}
+
+function reviewBanner(html, kind) {
+  let box = document.getElementById('reviewBanner');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'reviewBanner';
+    box.style.cssText = 'position:fixed;z-index:80;left:18px;top:96px;max-width:420px;' +
+      'padding:14px 16px;border-radius:14px;font:600 15px/1.4 system-ui,sans-serif;' +
+      'box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff';
+    document.body.appendChild(box);
+  }
+  box.innerHTML = `<div style="display:flex;gap:10px;align-items:flex-start">
+    <div style="flex:1">${html}</div>
+    <button id="muteAlert" title="Выключить звук" style="background:none;border:0;color:#fff;font-size:18px;cursor:pointer">${soundOn ? '🔊' : '🔇'}</button>
+  </div>`;
+  box.style.background = kind === 'ok' ? 'rgba(12,70,54,.95)' : 'rgba(120,25,25,.95)';
+  box.style.border = '2px solid ' + (kind === 'ok' ? '#35d6a4' : '#ff6b6b');
+  box.hidden = false;
+  const btn = box.querySelector('#muteAlert');
+  if (btn) btn.onclick = () => { soundOn = !soundOn; if (soundOn) beep('ok'); reviewBanner(html, kind); };
+}
+
+function alertsFromState(s) {
+  const pending = Array.isArray(s.pending) ? s.pending : [];
+  const v = s.verdict;
+  const key = pending.map(i => i.id).join(',') + '|' + (v && v.at ? v.at : '') + '|' + (v && v.state);
+  if (key === lastAlertKey) return;
+  lastAlertKey = key;
+  if (pending.length) {
+    const i = pending[0];
+    const why = (i.deep && i.deep.reasons && i.deep.reasons.length) ? i.deep.reasons.join(', ') : 'нужна ручная проверка';
+    reviewBanner(`<b>⚠ Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)} · риск ~${i.deep ? deepRisk(i.deep) : 35}%`, 'review');
+    beep('review');
+  } else if (v && v.state === 'flagged') {
+    reviewBanner(`<b>⚠ Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc((v.reasons || []).join(', '))} · риск ~${v.risk}%`, 'reject');
+    beep('reject');
+  } else {
+    const box = document.getElementById('reviewBanner');
+    if (box) box.hidden = true;
+  }
+}
+
 function render(s) {
   lastState = s;
+  alertsFromState(s);
   // У каждого юзера своя очередь — он же и модератор своей очереди.
   const owner = !!me;
 
