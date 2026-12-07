@@ -9,7 +9,7 @@ const PID_FILE = path.join(DIR, 'tunnel.pid');
 const URL_FILE = path.join(DIR, 'tunnel-url.txt');
 const LOG_FILE = path.join(DIR, 'tunnel.log');
 const PORT = Number(process.env.PORT) || 3000;
-const SUBDOMAIN = process.env.LT_SUBDOMAIN || '4555-music';
+const SUBDOMAIN = process.env.LT_SUBDOMAIN || '4555-music3';
 
 function log(msg) {
   const line = `${new Date().toISOString()} ${msg}\n`;

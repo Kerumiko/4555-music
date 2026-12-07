@@ -407,6 +407,18 @@ async function poll() {
   } catch {}
 }
 
+/* В OBS событие PLAYING от YouTube приходит не всегда — тогда сервер так и не
+   узнаёт, что трек начался, и снимает его через 2 минуты как «не стартовал».
+   Пока движок реально играет, подтверждаем старт ещё раз: report()
+   дедуплицирует по id, поэтому лишних запросов не будет. */
+function confirmPlaying() {
+  if (!cur || !loadedId) return;
+  if (sent.has('started:' + loadedId)) return;
+  if (!isPlaying()) return;
+  report('started');
+  reportMeta(engine === 'yt' && ytReady ? (yt.getDuration ? yt.getDuration() : 0) : 0);
+}
+
 async function boot() {
   if (!KEY) notice('В ссылке плеера нет ключа — открой ссылку из кабинета');
   try {
@@ -417,6 +429,7 @@ async function boot() {
   connect();
   setInterval(paint, 250);
   setInterval(syncDrift, 3000);
+  setInterval(confirmPlaying, 1500);
   setInterval(poll, 4000);
   setTimeout(() => { if (!OBS && !isPlaying() && cur) notice('Нажми на экран, чтобы включить звук'); }, 2500);
 }
