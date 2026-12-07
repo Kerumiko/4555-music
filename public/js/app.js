@@ -369,10 +369,10 @@ async function sha256B64(str) {
   return btoa(bin);
 }
 
-function connectBrowserObs(port, password) {
+function connectBrowserObs(target, password) {
   return new Promise((resolve, reject) => {
     let ws;
-    try { ws = new WebSocket(`ws://127.0.0.1:${port}`); }
+    try { ws = new WebSocket(target); }
     catch (e) { return reject(e); }
     let id = 0, settled = false;
     const pending = new Map();
@@ -381,8 +381,8 @@ function connectBrowserObs(port, password) {
       pending.clear();
       if (!settled) { settled = true; reject(e); }
     };
-    const timer = setTimeout(() => { try { ws.close(); } catch {} fail(new Error('Не удалось достучаться до OBS на 127.0.0.1:' + port)); }, 6000);
-    ws.onerror = () => fail(new Error('OBS не отвечает на порту ' + port + ' (проверь, что OBS запущен и WebSocket включён)'));
+    const timer = setTimeout(() => { try { ws.close(); } catch {} fail(new Error('Не удалось достучаться до OBS: ' + target)); }, 6000);
+    ws.onerror = () => fail(new Error('OBS не отвечает по адресу ' + target + ' (проверь, что OBS запущен и WebSocket включён)'));
     ws.onclose = ev => {
       clearTimeout(timer);
       if (!settled) fail(new Error(ev.code === 4009 ? 'Неверный пароль OBS WebSocket' : 'Соединение с OBS закрыто'));
@@ -433,10 +433,13 @@ async function bindObs() {
   const pill = $('#obsPill');
   const btn = $('#btnObsConnect');
   const port = Math.max(1, Math.min(65535, Number($('#obsPort').value) || 4455));
+  const netUrl = ($('#obsUrl').value || '').trim();
+  const target = netUrl || `ws://127.0.0.1:${port}`;
   obsPassword = $('#obsPass').value || ''; // только в памяти страницы
   const password = obsPassword;
   try {
     localStorage.setItem('obs_port', String(port));
+    localStorage.setItem('obs_url', netUrl);
     // Пароль OBS намеренно НЕ сохраняется в localStorage.
   } catch {}
 
@@ -445,7 +448,7 @@ async function bindObs() {
   btn.disabled = true;
   try {
     // 1. Если сервер запущен локально на том же ПК — пробуем через сервер без ввода пароля
-    const srv = await api('/api/obs/connect', {
+    const srv = netUrl ? { ok: false, fallbackBrowser: true } : await api('/api/obs/connect', {
       method: 'POST',
       body: JSON.stringify({ origin: location.origin })
     }).catch(() => ({ ok: false, fallbackBrowser: true }));
@@ -461,7 +464,7 @@ async function bindObs() {
 
     // 2. Сервер удалённый (туннель/Render) — подключаемся напрямую из браузера к ws://127.0.0.1:<port>
     const url = obsPlayerUrl();
-    const obs = await connectBrowserObs(port, password);
+    const obs = await connectBrowserObs(target, password);
     try {
       const list = await obs.request('GetSceneList');
       const scenes = Array.isArray(list.scenes) ? list.scenes : [];
@@ -825,8 +828,14 @@ async function init() {
   try {
     const p = localStorage.getItem('obs_port');
     if (p) $('#obsPort').value = p;
+    const ou = localStorage.getItem('obs_url');
+    if (ou) $('#obsUrl').value = ou;
     // Пароль OBS намеренно не восстанавливается: только память страницы.
   } catch {}
+  // Адрес сетевого туннеля к OBS обновляет tools/obs-tunnel.cjs.
+  api('/api/obs/tunnel').then(r => {
+    if (r && r.url && !$('#obsUrl').value) $('#obsUrl').value = r.url;
+  }).catch(() => {});
 
   load();
 

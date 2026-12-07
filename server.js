@@ -515,6 +515,23 @@ app.post('/api/bot/toggle', (req, res) => {
   res.json({ ok: true, enabled: botCfg.enabled });
 });
 
+// Сетевой адрес OBS (wss-туннель). Пишет локальный tools/obs-tunnel.cjs,
+// читает панель, чтобы кнопка «Подключить к OBS» работала не только с этого ПК.
+app.get('/api/obs/tunnel', (req, res) => {
+  const u = currentUser(req);
+  if (!u) return res.status(403).json({ error: 'Нужен вход' });
+  res.json({ url: String(store.get('obsTunnel', '') || '') });
+});
+app.put('/api/obs/tunnel', (req, res) => {
+  const u = currentUser(req);
+  if (!u) return res.status(403).json({ error: 'Нужен вход' });
+  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  const url = String(req.body.url || '').trim();
+  if (url && !/^wss?:\/\/\S+$/i.test(url)) return res.status(400).json({ error: 'Нужен адрес wss://…' });
+  store.set('obsTunnel', url);
+  res.json({ ok: true, url });
+});
+
 app.get('/api/store/status', (req, res) => {
   const u = currentUser(req);
   if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });

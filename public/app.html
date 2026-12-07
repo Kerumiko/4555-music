@@ -192,12 +192,15 @@
         <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
         <label class="field" style="flex:1">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="off"></label>
       </div>
+      <div class="row" style="margin-bottom:10px">
+        <label class="field" style="flex:1">Сетевой адрес OBS (wss://…)<input id="obsUrl" placeholder="wss://… — для подключения не с этого ПК; пусто = 127.0.0.1" autocomplete="off"></label>
+      </div>
       <div class="row">
         <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
         <button class="sm" id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
       </div>
       <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
-      <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455).</div>
+      <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Сайт по https не может открыть ws://127.0.0.1 — для этого укажи wss-адрес туннеля к OBS (он подставляется автоматически, если запущен tools/obs-tunnel.cjs).</div>
     </div>
   </section>
 
