@@ -211,8 +211,8 @@ async function look(framesDir, files, onFrame = () => {}, interval = 3) {
 }
 
 // ---------- интернет ----------
-async function internet(meta) {
-  const author = String(meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
+async function internet(meta, name) {
+  const author = String(name || meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
   if (author.length < 3) return null;
   try {
     const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1'
@@ -265,7 +265,18 @@ async function check(id, onProgress = () => {}) {
     })
   ]);
   onProgress('internet');
-  const net = await timed('internet', () => internet(meta));
+  let net = await timed('internet', () => internet(meta));
+  // Если канал не говорит, кто поёт, спрашиваем ИИ по тексту песни и ищем
+  // уже по найденному исполнителю. Это дополнительная проверка, не блокер.
+  if (!net && String(heard.text || '').length > 40) {
+    try {
+      const guess = await nv.identifyArtist(meta.title, meta.channel, heard.text);
+      if (guess) {
+        const byArtist = await internet(meta, guess);
+        if (byArtist) net = { ...byArtist, guessedArtist: guess };
+      }
+    } catch {}
+  }
 
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);

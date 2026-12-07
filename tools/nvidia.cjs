@@ -33,6 +33,22 @@ const TEXT_PROMPT =
   'Обычная музыка, танцы, еда, природа, мультфильмы, кино/сериалы и упоминание ' +
   'в названии без призыва — НЕ опасность. Максимум 4 флага. Без пояснений вне JSON.';
 
+async function identifyArtist(title, channel, transcript) {
+  if (!enabled()) return '';
+  try {
+    const input = `Название: ${title || ''}. Канал: ${channel || ''}. Текст: ${String(transcript || '').slice(0, 900)}`;
+    const content = await chat({
+      model: VLM, max_tokens: 200, temperature: 0,
+      messages: [{ role: 'user', content:
+        'По названию и тексту песни определи исполнителя. Если определить невозможно — пусто. ' +
+        'Ответь только JSON: {"artist":"Имя или пусто"}' }]
+    }, 30000);
+    const j = parseJson(content);
+    const a = String((j && j.artist) || '').trim();
+    return a.length > 2 && a.length < 80 ? a : '';
+  } catch { return ''; }
+}
+
 const AUDIO_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
 // Уши через ключ NVIDIA: omni-модель принимает аудио. У неё ответ приходит
@@ -203,4 +219,4 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
   return { hits, frames: total, model: 'nvidia' };
 }
 
-module.exports = { look, transcribe, checkText, enabled, KEY };
+module.exports = { look, transcribe, checkText, identifyArtist, enabled, KEY };
