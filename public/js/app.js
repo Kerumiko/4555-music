@@ -75,7 +75,7 @@ const DEEP_STAGE = {
 function deepLabel(item) {
   const d = item.deep;
   if (!d) return '';
-  if (d.state === 'queued') return '👀 в очереди на досмотр';
+  if (d.state === 'queued') return '👀 в очереди на досмотр' + (d.elapsedSec ? ' · ждёт ' + clock(d.elapsedSec) : '');
   if (d.state === 'running') {
     const stage = DEEP_STAGE[d.stage] || 'проверяю';
     const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
