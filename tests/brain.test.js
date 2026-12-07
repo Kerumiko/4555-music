@@ -105,7 +105,9 @@ test('«мозг» считает вердикт, пишет его в очер�
     assert.equal(first.status, 200, 'чистый трек должен приниматься: ' + JSON.stringify(first.body));
 
     let playing = null;
-    for (let i = 0; i < 40; i++) {
+    // Трек сначала проходит шлюз проверки интернета (до 9 с таймаута),
+    // поэтому ждём дольше, чем раньше.
+    for (let i = 0; i < 120; i++) {
       const q = await s.api('/api/queue', {}, s.cookie);
       if (q.body.now && q.body.now.youtubeId === 'aqz-KE-bpKQ') { playing = q.body.now; break; }
       await sleep(250);
