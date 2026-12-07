@@ -86,14 +86,15 @@ async function prepare(id, duration, progress = () => {}) {
   const src = path.join(dir, 'src.mp4');
   progress('download');
   await ytdlp('https://youtu.be/' + id, {
-    format: 'bv*[height<=360]+ba/b[height<=360]/worst',
+    // 144p хватает, чтобы разглядеть сцену, зато качается в разы быстрее.
+    format: 'bv*[height<=144]+ba/b[height<=144]/worst',
     mergeOutputFormat: 'mp4',
     output: src,
     ffmpegLocation: FFDIR,
     noPlaylist: true,
     noWarnings: true,
     concurrentFragments: 4,
-  }, { timeout: 180000, maxBuffer: 32 * 1024 * 1024 });
+  }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 });
   if (!fs.existsSync(src)) {
     const alt = fs.readdirSync(dir).find(f => /^src\./.test(f));
     if (!alt) throw new Error('не удалось скачать ролик');
@@ -101,15 +102,16 @@ async function prepare(id, duration, progress = () => {}) {
   }
   progress('split');
   const audio = path.join(dir, 'audio.f32');
-  // Длинные ролики: слушаем не больше 20 минут, иначе Whisper будет час.
-  await run(['-y', '-t', '1200', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio]);
-  // Кадров не больше 60 на ролик: интервал растягивается под длительность.
+  // Слушаем только первые 2,5 минуты: на стрим-бан влияет в основном то,
+  // что звучит в начале, а Whisper на полном треке — главный тормоз.
+  await run(['-nostdin', '-y', '-t', '150', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+  // Кадров не больше 20 на ролик: интервал растягивается под длительность.
   const dur = Math.max(0, Number(duration) || 0);
-  const interval = Math.min(30, Math.max(4, dur > 0 ? dur / 60 : 4));
-  await run(['-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '3', path.join(dir, 'frames', 'f_%05d.jpg')]);
+  const interval = Math.min(30, Math.max(5, dur > 0 ? dur / 20 : 5));
+  await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(dir, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
     dir, src, audio, interval,
-    audioTruncated: dur > 1200,
+    audioTruncated: dur > 150,
     frames: fs.readdirSync(path.join(dir, 'frames')).sort()
   };
 }
@@ -254,8 +256,17 @@ async function check(id, onProgress = () => {}) {
 
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);
+  // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
+  // слова, модель — смысловые нарушения и скандалы в статье об авторе.
+  let aiFlags = {};
+  try {
+    aiFlags = await nv.checkText(
+      `${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}. Речь: ${heard.text}`,
+      net && net.snippet
+    );
+  } catch {}
   const flags = {};
-  for (const src of [textFlags, audioFlags, seen.hits]) {
+  for (const src of [textFlags, audioFlags, aiFlags, seen.hits]) {
     for (const [cat, v] of Object.entries(src)) {
       flags[cat] = flags[cat] || [];
       flags[cat].push(...(Array.isArray(v) ? v : [v]));
@@ -277,7 +288,7 @@ async function check(id, onProgress = () => {}) {
     transcriptChunks: heard.chunks.length,
     frames: seen.frames,
     eyes: seen.model || 'clip',
-    textFlags, audioFlags, frameFlags: seen.hits,
+    textFlags, audioFlags, aiFlags, frameFlags: seen.hits,
     internet: net,
     reasons, verdict,
     timings,

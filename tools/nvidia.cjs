@@ -24,6 +24,41 @@ const enabled = () => !!KEY;
 
 const CATS = ['adult', 'violence', 'smoking', 'alcohol', 'drugs', 'gambling', 'politics', 'extremism'];
 
+const TEXT_PROMPT =
+  'Ты модератор стрима. Проверь текст на опасные темы и верни только JSON:\n' +
+  '{"flags":[{"cat":"gambling","why":"казино и ставки"}]}\n' +
+  'Категории: adult (секс/порно), violence (насилие/кровь/убийства), smoking, ' +
+  'alcohol, drugs, gambling (казино/ставки), politics (агитация/политики), ' +
+  'extremism (нацизм/терроризм).\n' +
+  'Обычная музыка, танцы, еда, природа, мультфильмы, кино/сериалы и упоминание ' +
+  'в названии без призыва — НЕ опасность. Максимум 4 флага. Без пояснений вне JSON.';
+
+async function checkText(text, snippet = '') {
+  if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
+  const input = String(text || '').slice(0, 1800);
+  if (!input.trim()) return {};
+  const content = await chat({
+    model: VLM,
+    max_tokens: 500,
+    temperature: 0,
+    messages: [{
+      role: 'user',
+      content: TEXT_PROMPT + '\n\nТЕКСТ:\n' + input +
+        (snippet ? '\n\nИНФОРМАЦИЯ ИЗ ИНТЕРНЕТА:\n' + String(snippet).slice(0, 600) : '')
+    }]
+  });
+  const j = parseJson(content);
+  const out = {};
+  if (j && Array.isArray(j.flags)) {
+    for (const f of j.flags) {
+      const cat = String(f && f.cat || '').toLowerCase().trim();
+      if (!CATS.includes(cat)) continue;
+      (out[cat] = out[cat] || []).push({ why: String(f.why || 'AI').slice(0, 80), src: 'ai' });
+    }
+  }
+  return out;
+}
+
 const PROMPT =
   'Ты модератор стрима. Посмотри кадры и для каждого определи опасные категории:\n' +
   'adult — порно, нагота, откровенное бельё, секс;\n' +
@@ -125,4 +160,4 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
   return { hits, frames: total, model: 'nvidia' };
 }
 
-module.exports = { look, enabled, KEY };
+module.exports = { look, checkText, enabled, KEY };

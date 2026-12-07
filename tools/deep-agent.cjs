@@ -22,6 +22,10 @@ function env() {
 }
 const E = env();
 const BASE = (E.PUBLIC_URL || 'https://my-site.erikassov00.workers.dev').replace(/\/+$/, '');
+// Если Cloudflare с этого ПК не виден (бывало и так), работаем напрямую
+// с.origin Render — он отвечает и хранит то же состояние через KV.
+const FALLBACK = 'https://four555-music.onrender.com';
+const BASES = [...new Set([BASE, FALLBACK])];
 const KEY = E.BOT_KEY || '';
 
 // Один агент на машину: второй экземпляр только жрёт память.
@@ -39,14 +43,21 @@ function log(msg) {
 }
 
 async function api(p, opts = {}) {
-  const r = await fetch(BASE + p, {
-    ...opts,
-    headers: { 'x-bot-key': KEY, 'content-type': 'application/json', ...(opts.headers || {}) }
-  });
-  const t = await r.text();
-  let j; try { j = JSON.parse(t); } catch { j = { raw: t }; }
-  if (!r.ok) throw new Error(`HTTP ${r.status} ${t.slice(0, 200)}`);
-  return j;
+  let last = null;
+  for (const base of BASES) {
+    try {
+      const r = await fetch(base + p, {
+        ...opts,
+        headers: { 'x-bot-key': KEY, 'content-type': 'application/json', ...(opts.headers || {}) },
+        signal: AbortSignal.timeout(12000)
+      });
+      const t = await r.text();
+      if (!r.ok) throw new Error(`HTTP ${r.status} ${t.slice(0, 120)}`);
+      let j; try { j = JSON.parse(t); } catch { j = { raw: t }; }
+      return j;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('нет доступа к серверу');
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -92,7 +103,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       }).catch(() => {});
     }, 10000);
     try {
-      const res = await check(job.youtubeId, onProgress);
+      // Жёсткий потолок: лучше отправить на ручную проверку, чем держать
+      // очередь 10 минут, как было с LUCoHNK16ww.
+      let timer;
+      const res = await Promise.race([
+        check(job.youtubeId, onProgress),
+        new Promise((_, rej) => {
+          timer = setTimeout(() => rej(new Error('досмотр занял больше 3 минут')), 200000);
+        })
+      ]).finally(() => clearTimeout(timer));
       clearInterval(beat);
       if (res.error) throw new Error(res.error);
       log(`итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
