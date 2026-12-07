@@ -546,6 +546,8 @@ async function shutdown(sig) {
   shuttingDown = true;
   console.log(`[server] ${sig}, сохраняю состояние...`);
   server.close();
+  // Снимок весов «мозга» уходит в KV вместе с остальным состоянием.
+  try { require('./lib/brain').save(); } catch {}
   await store.flush();
   process.exit(0);
 }
