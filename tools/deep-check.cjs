@@ -1,0 +1,256 @@
+// Глубокий досмотр ролика: глаза (кадры), уши (звук), текст, интернет.
+// Работает локально: Render не может качать YouTube, а этот ПК может.
+//
+//   node tools/deep-check.cjs <youtubeId> [--json]
+//
+// Скачивает ролик в 480p, режет на кадры и звук, гоняет CLIP по кадрам и
+// Whisper по речи/тексту песни, плюс проверяет метаданные и автора.
+process.env.ORT_LOGGING_LEVEL = process.env.ORT_LOGGING_LEVEL || '3';
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const ytdlp = require('yt-dlp-exec');
+
+const ROOT = path.join(__dirname, '..');
+const WORK = path.join(ROOT, 'data', 'deep');
+const MODELS = path.join(ROOT, 'data', 'models');
+
+function findFfmpeg() {
+  const direct = path.join(__dirname, 'ffmpeg', 'bin', 'ffmpeg.exe');
+  if (fs.existsSync(direct)) return direct;
+  const found = [];
+  (function walk(dir, depth) {
+    if (depth > 3) return;
+    let list = [];
+    try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p, depth + 1);
+      else if (e.name.toLowerCase() === 'ffmpeg.exe') found.push(p);
+    }
+  })(path.join(__dirname, 'ffmpeg'), 0);
+  if (!found.length) throw new Error('ffmpeg.exe не найден в tools/ffmpeg');
+  return found[0];
+}
+const FFMPEG = findFfmpeg();
+const FFDIR = path.dirname(FFMPEG);
+
+function run(args, { timeout = 300000 } = {}) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let err = '';
+    p.stderr.on('data', d => { err += d; });
+    const t = setTimeout(() => { try { p.kill(); } catch {} reject(new Error('ffmpeg timeout')); }, timeout);
+    p.on('error', e => { clearTimeout(t); reject(e); });
+    p.on('close', code => {
+      clearTimeout(t);
+      if (code === 0) resolve();
+      else reject(new Error(`ffmpeg ${code}: ${err.slice(-400)}`));
+    });
+  });
+}
+
+// ---------- правила текста ----------
+const CATS = {
+  profanity: ['хуй', 'хуя', 'хуё', 'пизд', 'ебат', 'ебан', 'заеба', 'ёбан', 'fuck', 'fucking', 'shit', 'bitch', 'cunt', 'asshole'],
+  adult: ['порно', 'порн', 'xxx', 'nsfw', '18+', 'hentai', 'хентай', 'эротик', 'nude', 'naked', 'onlyfans', 'fansly', 'секс', 'sex', 'орал', 'anal', 'лоли', 'loli', 'ахегао', 'ahegao', 'шотa', 'shota'],
+  gambling: ['казино', 'casino', 'покер', 'poker', 'ставк', 'betting', 'букмекер', 'jackpot', 'рулетк', 'слот', 'лотере'],
+  drugs: ['нарко', 'кокаин', 'героин', 'марихуан', 'каннабис', 'meth', 'экстази', 'lsd', 'мефедрон', 'спайс', 'drug'],
+  smoking: ['сигарет', 'cigarette', 'табак', 'tobacco', 'вейп', 'vape', 'никотин', 'nicotine', 'кальян', 'hookah'],
+  alcohol: ['алкогол', 'vodka', 'водк', 'пиво', 'beer', 'вино', 'wine', 'виски', 'whiskey', 'коньяк'],
+  violence: ['убийств', 'убий', 'насили', 'кровь', 'blood', 'gore', 'murder', 'kill', 'пытк', 'torture', 'суицид', 'suicide'],
+  extremism: ['террор', 'terror', 'наци', 'nazi', 'гитлер', 'hitler', 'экстремизм', 'extremis'],
+  politics: ['политик', 'politics', 'выборы', 'election', 'президент', 'president', 'правительств', 'government', 'путин', 'навальн'],
+};
+
+function scan(text) {
+  const low = String(text || '').toLowerCase();
+  const out = {};
+  for (const [cat, words] of Object.entries(CATS)) {
+    const hits = [];
+    for (const w of words) {
+      const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u');
+      if (re.test(low)) hits.push(w);
+    }
+    if (hits.length) out[cat] = [...new Set(hits)];
+  }
+  return out;
+}
+
+// ---------- кадры и звук ----------
+async function prepare(id) {
+  const dir = path.join(WORK, id);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
+  const src = path.join(dir, 'src.mp4');
+  await ytdlp('https://youtu.be/' + id, {
+    format: 'bv*[height<=480]+ba/b[height<=480]/b',
+    mergeOutputFormat: 'mp4',
+    output: src,
+    ffmpegLocation: FFDIR,
+    noPlaylist: true,
+    noWarnings: true,
+  }, { timeout: 180000, maxBuffer: 32 * 1024 * 1024 });
+  if (!fs.existsSync(src)) {
+    const alt = fs.readdirSync(dir).find(f => /^src\./.test(f));
+    if (!alt) throw new Error('не удалось скачать ролик');
+    fs.renameSync(path.join(dir, alt), src);
+  }
+  const audio = path.join(dir, 'audio.f32');
+  await run(['-y', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio]);
+  await run(['-y', '-i', src, '-vf', 'fps=1/3,scale=384:-2', '-q:v', '3', path.join(dir, 'frames', 'f_%05d.jpg')]);
+  return { dir, src, audio, frames: fs.readdirSync(path.join(dir, 'frames')).sort() };
+}
+
+// ---------- уши ----------
+async function transcribe(audioPath) {
+  const { pipeline, env } = require('@xenova/transformers');
+  env.cacheDir = MODELS;
+  const asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-small', { quantized: true });
+  const buf = fs.readFileSync(audioPath);
+  const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+  const out = await asr(f32, {
+    chunk_length_s: 30,
+    stride_length_s: 5,
+    return_timestamps: true,
+    task: 'transcribe',
+  });
+  const chunks = Array.isArray(out.chunks) ? out.chunks : [];
+  return {
+    text: String(out.text || '').trim(),
+    chunks: chunks.map(c => ({ from: c.timestamp && c.timestamp[0], to: c.timestamp && c.timestamp[1], text: c.text })).filter(c => c.text),
+  };
+}
+
+// ---------- глаза ----------
+const LABELS = [
+  'pornography, explicit nudity, sexual content',
+  'gore, blood, injury, dead body',
+  'violence, fight, weapon, gun',
+  'smoking a cigarette, vape, tobacco',
+  'drugs, narcotics, drug use',
+  'alcohol, beer, wine, vodka',
+  'casino, gambling, slot machine, poker',
+  'politics, politician, protest, election',
+  'anime music video, cartoon',
+  'safe, clean, neutral content',
+];
+const RISK = {
+  'pornography, explicit nudity, sexual content': ['adult', 0.55],
+  'gore, blood, injury, dead body': ['violence', 0.55],
+  'violence, fight, weapon, gun': ['violence', 0.5],
+  'smoking a cigarette, vape, tobacco': ['smoking', 0.45],
+  'drugs, narcotics, drug use': ['drugs', 0.45],
+  'alcohol, beer, wine, vodka': ['alcohol', 0.45],
+  'casino, gambling, slot machine, poker': ['gambling', 0.45],
+  'politics, politician, protest, election': ['politics', 0.5],
+};
+
+async function look(framesDir, files) {
+  const { pipeline, env } = require('@xenova/transformers');
+  env.cacheDir = MODELS;
+  const clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { quantized: true });
+  const hits = {};
+  const perFrame = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = path.join(framesDir, files[i]);
+    let scores;
+    try { scores = await clip(file, LABELS); } catch { continue; }
+    const top = scores.slice().sort((a, b) => b.score - a.score)[0];
+    const row = { t: i * 3, top: top.label, score: Number(top.score.toFixed(3)) };
+    perFrame.push(row);
+    for (const s of scores) {
+      const r = RISK[s.label];
+      if (!r) continue;
+      const [cat, min] = r;
+      if (s.score >= min) {
+        hits[cat] = hits[cat] || [];
+        hits[cat].push({ t: i * 3, score: Number(s.score.toFixed(3)) });
+      }
+    }
+  }
+  // Оставляем до 5 самых уверенных кадров на категорию.
+  for (const cat of Object.keys(hits)) {
+    hits[cat] = hits[cat].sort((a, b) => b.score - a.score).slice(0, 5);
+  }
+  return { hits, frames: perFrame.length, sample: perFrame.slice(0, 5) };
+}
+
+// ---------- интернет ----------
+async function internet(meta) {
+  const author = String(meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
+  if (author.length < 3) return null;
+  try {
+    const u = 'https://en.wikipedia.org/w/api.php?action=query&format=json&prop=extracts&exintro=1&explaintext=1'
+      + '&redirects=1&generator=search&gsrlimit=1&gsrsearch=' + encodeURIComponent(author);
+    const r = await fetch(u, { headers: { 'User-Agent': '4555-deep-check/1.0' }, signal: AbortSignal.timeout(7000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const p = Object.values((d.query && d.query.pages) || {})[0];
+    if (!p || !p.extract || p.extract.length < 40) return null;
+    const risky = /controvers|banned|censor|lawsuit|infringement|racist|extremis|nazi|explicit/i.test(p.extract);
+    return { title: p.title, risky, snippet: p.extract.slice(0, 240) };
+  } catch { return null; }
+}
+
+async function check(id) {
+  const started = Date.now();
+  const meta = await ytdlp('https://youtu.be/' + id, {
+    dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
+  }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
+  const pre = await prepare(id);
+  const [heard, seen] = await Promise.all([transcribe(pre.audio), look(path.join(pre.dir, 'frames'), pre.frames)]);
+  const net = await internet(meta);
+
+  const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
+  const audioFlags = scan(heard.text);
+  const flags = {};
+  for (const src of [textFlags, audioFlags, seen.hits]) {
+    for (const [cat, v] of Object.entries(src)) {
+      flags[cat] = flags[cat] || [];
+      flags[cat].push(...(Array.isArray(v) ? v : [v]));
+    }
+  }
+  const reasons = [];
+  for (const [cat, list] of Object.entries(flags)) {
+    if (!list.length) continue;
+    const times = list.filter(x => x && typeof x === 'object' && 't' in x).map(x => `${x.t}s`).slice(0, 5);
+    reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}`);
+  }
+  if (net && net.risky) reasons.push('интернет: скандал/иск');
+  const verdict = reasons.length ? 'REVIEW' : 'CLEAN';
+
+  const out = {
+    id, title: meta.title, channel: meta.channel, duration: meta.duration,
+    ageLimit: meta.age_limit, availability: meta.availability,
+    heard: heard.text.slice(0, 600),
+    transcriptChunks: heard.chunks.length,
+    frames: seen.frames,
+    textFlags, audioFlags, frameFlags: seen.hits,
+    internet: net,
+    reasons, verdict,
+    tookSec: Math.round((Date.now() - started) / 1000),
+  };
+  try { fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(out, null, 2)); } catch {}
+  // Видео/кадры/звук больше не нужны — оставляем только отчёт.
+  try {
+    fs.rmSync(path.join(pre.dir, 'frames'), { recursive: true, force: true });
+    fs.rmSync(pre.src, { force: true });
+    fs.rmSync(pre.audio, { force: true });
+  } catch {}
+  return out;
+}
+
+module.exports = { check };
+
+if (require.main === module) {
+  const id = process.argv[2];
+  if (!id) { console.log('usage: node tools/deep-check.cjs <youtubeId>'); process.exit(1); }
+  check(id).then(out => {
+    console.log(JSON.stringify(out, null, 2));
+    process.exit(0);
+  }).catch(e => {
+    console.error(JSON.stringify({ error: e.message.slice(0, 500) }));
+    process.exit(1);
+  });
+}

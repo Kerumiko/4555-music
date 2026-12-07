@@ -58,6 +58,16 @@ async function loadCoins() {
   catch { /* банан */ }
 }
 
+function deepLabel(item) {
+  const d = item.deep;
+  if (!d) return '';
+  if (d.state === 'queued') return '👀 ждёт досмотра';
+  if (d.state === 'running') return '👀 смотрю кадры и слушаю звук';
+  if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск');
+  if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка');
+  return '';
+}
+
 function card(item, statusText, tagClass, acts) {
   const mine = me && item.userId && item.userId === me.id ? ' mine' : '';
   return `<div class="card${mine}">
@@ -66,6 +76,7 @@ function card(item, statusText, tagClass, acts) {
       <div class="m">
         <span>заказал: <b>${esc(item.requester)}</b></span>
         <span class="tag ${esc(tagClass)}">${esc(statusText)}</span>
+        ${deepLabel(item) ? `<span class="tag ${item.deep.state === 'flagged' || item.deep.state === 'error' ? 'pending' : ''}">${esc(deepLabel(item))}</span>` : ''}
         <span>${esc(item.youtubeId)}</span>
       </div>
     </div>

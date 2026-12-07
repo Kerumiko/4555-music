@@ -1,0 +1,90 @@
+// Локальный агент глубокого досмотра. Опрашивает сервер, забирает заказ,
+// качает ролик, смотрит кадры и слушает звук, возвращает вердикт.
+//
+//   node tools/deep-agent.cjs
+const fs = require('fs');
+const path = require('path');
+const { check } = require('./deep-check');
+
+const ROOT = path.join(__dirname, '..');
+const LOG = path.join(ROOT, 'data', 'deep-agent.log');
+
+function env() {
+  try {
+    const t = fs.readFileSync(path.join(ROOT, '.env'), 'utf8');
+    const out = {};
+    for (const line of t.split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m) out[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    }
+    return out;
+  } catch { return {}; }
+}
+const E = env();
+const BASE = (E.PUBLIC_URL || 'https://my-site.erikassov00.workers.dev').replace(/\/+$/, '');
+const KEY = E.BOT_KEY || '';
+
+// Один агент на машину: второй экземпляр только жрёт память.
+const PID = path.join(ROOT, 'data', 'deep-agent.pid');
+try {
+  const old = Number(fs.readFileSync(PID, 'utf8'));
+  if (old) { process.kill(old, 0); process.exit(0); }
+} catch {}
+try { fs.writeFileSync(PID, String(process.pid)); } catch {}
+
+function log(msg) {
+  const line = `${new Date().toISOString()} ${msg}\n`;
+  try { fs.appendFileSync(LOG, line); } catch {}
+  process.stdout.write(line);
+}
+
+async function api(p, opts = {}) {
+  const r = await fetch(BASE + p, {
+    ...opts,
+    headers: { 'x-bot-key': KEY, 'content-type': 'application/json', ...(opts.headers || {}) }
+  });
+  const t = await r.text();
+  let j; try { j = JSON.parse(t); } catch { j = { raw: t }; }
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${t.slice(0, 200)}`);
+  return j;
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  if (!KEY) { log('BOT_KEY не найден в .env'); process.exit(1); }
+  log('агент запущен');
+  for (;;) {
+    let job = null;
+    try {
+      const r = await api('/api/deep/next');
+      job = r.item;
+    } catch (e) {
+      log('очередь недоступна: ' + e.message);
+      await sleep(10000);
+      continue;
+    }
+    if (!job) { await sleep(5000); continue; }
+    log(`взял ${job.youtubeId} «${job.title}»`);
+    try {
+      const res = await check(job.youtubeId);
+      if (res.error) throw new Error(res.error);
+      log(`итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
+      await api('/api/deep/result', {
+        method: 'POST',
+        body: JSON.stringify({
+          id: job.id,
+          verdict: res.verdict,
+          reasons: res.reasons || [],
+          frames: res.frames || 0,
+          heard: res.heard || ''
+        })
+      });
+    } catch (e) {
+      log(`ошибка ${job.youtubeId}: ${e.message}`);
+      try {
+        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: e.message }) });
+      } catch {}
+    }
+  }
+})();
