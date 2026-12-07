@@ -61,6 +61,15 @@ let queue = [], skew = 0, noticeTimer = null;
 let lastAppliedAt = -Infinity, lastSig = null, lastVerdictAt = 0;
 const sent = new Set();
 
+const RISK_RU = {
+  adult: 'неприемлемый/сексуальный контент', profanity: 'мат и грубая брань',
+  hate: 'ненависть и оскорбления', gambling: 'казино и ставки', violence: 'насилие и кровь',
+  smoking: 'курение и табак', alcohol: 'алкоголь', drugs: 'наркотики',
+  politics: 'политика', extremism: 'экстремизм'
+};
+const ruReason = s => String(s || '').replace(/\b(adult|profanity|hate|gambling|violence|smoking|alcohol|drugs|politics|extremism)\b/gi,
+  m => RISK_RU[m.toLowerCase()] || m);
+
 // Вердикт проверки прямо в эфире: что нашли и оценка риска.
 function showVerdict(v) {
   let box = document.getElementById('verdictBox');
@@ -74,7 +83,7 @@ function showVerdict(v) {
   }
   const title = v.state === 'clean' ? '✓ ПРОВЕРКА: чисто' :
     v.state === 'flagged' ? '⚠ ОТКЛОНЕНО модератором' : '⚠ ПРОВЕРКА НЕ ЗАВЕРШЕНА';
-  const why = v.reasons && v.reasons.length ? ' · ' + v.reasons.join(' · ') : '';
+  const why = v.reasons && v.reasons.length ? ' · ' + ruReason(v.reasons.join(', ')) : '';
   box.textContent = `${title}${why} · риск ~${v.risk || 0}% (оценка ИИ)`;
   box.style.border = v.state === 'clean' ? '2px solid #35d6a4' : '2px solid #ff6b6b';
   box.hidden = false;

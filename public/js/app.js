@@ -82,6 +82,17 @@ function deepRisk(d) {
   return Math.min(95, r);
 }
 
+const RISK_RU = {
+  adult: 'неприемлемый/сексуальный контент', profanity: 'мат и грубая брань',
+  hate: 'ненависть и оскорбления', gambling: 'казино и ставки', violence: 'насилие и кровь',
+  smoking: 'курение и табак', alcohol: 'алкоголь', drugs: 'наркотики',
+  politics: 'политика', extremism: 'экстремизм'
+};
+function ruReason(s) {
+  return String(s || '').replace(/\b(adult|profanity|hate|gambling|violence|smoking|alcohol|drugs|politics|extremism)\b/gi,
+    m => RISK_RU[m.toLowerCase()] || m);
+}
+
 function deepLabel(item) {
   const d = item.deep;
   if (!d) return '';
@@ -91,7 +102,7 @@ function deepLabel(item) {
     const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
     return `👀 ${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
   }
-  if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
+  if (d.state === 'flagged') return '⚠ ' + ruReason(d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
   if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
   if (d.state === 'clean') return '✓ проверен · риск ~' + deepRisk(d) + '%' + (item.status === 'pending' ? ' · ждёт решения' : '') + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
@@ -167,11 +178,11 @@ function alertsFromState(s) {
   lastAlertKey = key;
   if (pending.length) {
     const i = pending[0];
-    const why = (i.deep && i.deep.reasons && i.deep.reasons.length) ? i.deep.reasons.join(', ') : 'нужна ручная проверка';
+    const why = i.deep ? ruReason((i.deep.reasons || []).join(', ')) : 'нужна ручная проверка';
     reviewBanner(`<b>⚠ Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)} · риск ~${i.deep ? deepRisk(i.deep) : 35}%`, 'review');
     beep('review');
   } else if (v && v.state === 'flagged') {
-    reviewBanner(`<b>⚠ Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc((v.reasons || []).join(', '))} · риск ~${v.risk}%`, 'reject');
+    reviewBanner(`<b>⚠ Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
     beep('reject');
   } else {
     const box = document.getElementById('reviewBanner');
