@@ -82,8 +82,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         body: JSON.stringify({ id: job.id, stage, done, total })
       }).catch(() => {});
     };
+    // Пока идёт проверка, раз в 10 секунд говорим серверу «я жив».
+    const beat = setInterval(() => {
+      api('/api/deep/heartbeat', {
+        method: 'POST',
+        body: JSON.stringify({ id: job.id })
+      }).catch(() => {});
+    }, 10000);
     try {
       const res = await check(job.youtubeId, onProgress);
+      clearInterval(beat);
       if (res.error) throw new Error(res.error);
       log(`итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
       await api('/api/deep/result', {
@@ -98,6 +106,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
         })
       });
     } catch (e) {
+      clearInterval(beat);
       log(`ошибка ${job.youtubeId}: ${e.message}`);
       try {
         await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: e.message }) });
