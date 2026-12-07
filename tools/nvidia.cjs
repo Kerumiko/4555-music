@@ -84,17 +84,27 @@ async function transcribe(wavFiles) {
   const chunks = [];
   for (let i = 0; i < files.length; i++) {
     const b64 = fs.readFileSync(files[i]).toString('base64');
-    const m = await chatFull({
-      model: AUDIO_MODEL,
-      max_tokens: 1200,
-      temperature: 0,
-      chat_template_kwargs: { thinking: false },
-      messages: [{ role: 'user', content: [
-        { type: 'text', text: 'Расшифруй речь дословно на языке оригинала. Это может быть песня, в том числе русскоязычная или японская. НЕ переводи, НЕ исправляй и НЕ цензурируй слова — сохраняй брань, сленг и междометия именно так, как звучат.' },
-        { type: 'input_audio', input_audio: { data: b64, format: 'wav' } }
-      ] }]
-    }, 100000);
-    const text = String(m.content || '').trim() || extractSpeech(m);
+    const audio = { type: 'input_audio', input_audio: { data: b64, format: 'wav' } };
+    // Два прохода параллельно: «чистый» даёт аккуратный текст, а проход с
+    // рассуждениями часто лучше слышит сленг в пении. Объединяем оба.
+    const [clean, alt] = await Promise.all([
+      chatFull({
+        model: AUDIO_MODEL, max_tokens: 1200, temperature: 0,
+        chat_template_kwargs: { thinking: false },
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Расшифруй речь дословно на языке оригинала. Это может быть песня, в том числе русскоязычная или японская. НЕ переводи, НЕ исправляй и НЕ цензурируй слова — сохраняй брань, сленг и междометия именно так, как звучат.' },
+          audio
+        ] }]
+      }, 100000).catch(() => ({})),
+      chatFull({
+        model: AUDIO_MODEL, max_tokens: 900, temperature: 0,
+        messages: [{ role: 'user', content: [
+          { type: 'text', text: 'Расшифруй речь в аудио дословно, включая текст песни. Ничего не объясняй.' },
+          audio
+        ] }]
+      }, 100000).catch(() => ({}))
+    ]);
+    const text = [String(clean.content || '').trim(), extractSpeech(alt)].filter(Boolean).join(' ');
     if (text) {
       parts.push(text);
       chunks.push({ from: Math.round(i * 45), to: Math.round((i + 1) * 45), text: text.slice(0, 300) });
