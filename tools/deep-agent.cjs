@@ -54,6 +54,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   if (!KEY) { log('BOT_KEY не найден в .env'); process.exit(1); }
   log('агент запущен');
+  // Подобрать то, что осталось «в работе» от прошлого запуска.
+  try {
+    const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
+    if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
+  } catch (e) { log('reset не удался: ' + e.message); }
   for (;;) {
     let job = null;
     try {

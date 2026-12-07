@@ -85,7 +85,7 @@ async function prepare(id, duration, progress = () => {}) {
   const src = path.join(dir, 'src.mp4');
   progress('download');
   await ytdlp('https://youtu.be/' + id, {
-    format: 'bv*[height<=480]+ba/b[height<=480]/b',
+    format: 'bv*[height<=360]+ba/b[height<=360]/worst',
     mergeOutputFormat: 'mp4',
     output: src,
     ffmpegLocation: FFDIR,
@@ -101,9 +101,9 @@ async function prepare(id, duration, progress = () => {}) {
   const audio = path.join(dir, 'audio.f32');
   // Длинные ролики: слушаем не больше 20 минут, иначе Whisper будет час.
   await run(['-y', '-t', '1200', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio]);
-  // Кадров не больше ~120 на ролик: интервал растягивается под длительность.
+  // Кадров не больше 60 на ролик: интервал растягивается под длительность.
   const dur = Math.max(0, Number(duration) || 0);
-  const interval = Math.min(30, Math.max(3, dur > 0 ? dur / 120 : 3));
+  const interval = Math.min(30, Math.max(4, dur > 0 ? dur / 60 : 4));
   await run(['-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '3', path.join(dir, 'frames', 'f_%05d.jpg')]);
   return {
     dir, src, audio, interval,
@@ -116,7 +116,7 @@ async function prepare(id, duration, progress = () => {}) {
 async function transcribe(audioPath) {
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
-  const asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-small', { quantized: true });
+  const asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-base', { quantized: true });
   const buf = fs.readFileSync(audioPath);
   const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
   const out = await asr(f32, {
@@ -206,6 +206,15 @@ async function internet(meta) {
 
 async function check(id, onProgress = () => {}) {
   const started = Date.now();
+  // Уже проверяли этот ролик недавно — отдаём готовый вердикт мгновенно.
+  try {
+    const prev = JSON.parse(fs.readFileSync(path.join(WORK, id, 'result.json'), 'utf8'));
+    const age = Date.now() - fs.statSync(path.join(WORK, id, 'result.json')).mtimeMs;
+    if (prev && prev.verdict && age < 12 * 3600e3) {
+      onProgress('cached');
+      return { ...prev, cached: true, tookSec: 0 };
+    }
+  } catch {}
   const meta = await ytdlp('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
