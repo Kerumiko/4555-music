@@ -332,8 +332,11 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
       net && net.snippet
     );
   } catch {}
+  // Вердикт принимает ИИ (кадры + текст). Локальные словари и search остаются
+  // только в отчёте как информация, но не блокируют трек: они давали много
+  // ложных срабатываний на аниме и на эхо поисковика.
   const flags = {};
-  for (const src of [textFlags, audioFlags, webFlags, aiFlags, seen.hits]) {
+  for (const src of [aiFlags, seen.hits]) {
     for (const [cat, v] of Object.entries(src)) {
       flags[cat] = flags[cat] || [];
       flags[cat].push(...(Array.isArray(v) ? v : [v]));
@@ -346,7 +349,6 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     const why = list.filter(x => x && x.why).map(x => x.why).filter(Boolean).slice(0, 2);
     reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}${why.length ? ' — ' + why.join(', ') : ''}`);
   }
-  if (net && net.risky) reasons.push('интернет: скандал/иск');
   const verdict = reasons.length ? 'REVIEW' : 'CLEAN';
 
   const out = {
@@ -356,7 +358,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     transcriptChunks: heard.chunks.length,
     frames: seen.frames,
     eyes: seen.model || 'clip',
-    textFlags, audioFlags, aiFlags, frameFlags: seen.hits,
+    textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
     internet: net, web,
     reasons, verdict,
     timings,
