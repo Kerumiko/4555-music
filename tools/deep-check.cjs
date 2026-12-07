@@ -102,16 +102,25 @@ async function prepare(id, duration, progress = () => {}) {
   }
   progress('split');
   const audio = path.join(dir, 'audio.f32');
-  // Слушаем только первые 2,5 минуты: на стрим-бан влияет в основном то,
-  // что звучит в начале, а Whisper на полном треке — главный тормоз.
-  await run(['-nostdin', '-y', '-t', '150', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+  // Слушаем первые 2 минуты: 3 минуты облачного ASR упираются в лимит времени.
+  await run(['-nostdin', '-y', '-t', '120', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+  // Для облачного слуха режем звук на минутные куски в WAV.
+  const wavs = [];
+  if (nv.enabled()) {
+    const secs = Math.min(120, Math.ceil(dur));
+    for (let at = 0; at < secs; at += 60) {
+      const wav = path.join(dir, `audio_${at}.wav`);
+      await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '60', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+      wavs.push(wav);
+    }
+  }
   // Кадров не больше 20 на ролик: интервал растягивается под длительность.
   const dur = Math.max(0, Number(duration) || 0);
   const interval = Math.min(30, Math.max(5, dur > 0 ? dur / 20 : 5));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(dir, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
-    dir, src, audio, interval,
-    audioTruncated: dur > 150,
+    dir, src, audio, wavs, interval,
+    audioTruncated: dur > 120,
     frames: fs.readdirSync(path.join(dir, 'frames')).sort()
   };
 }
@@ -121,7 +130,11 @@ async function prepare(id, duration, progress = () => {}) {
 // за инициализацию, и проверка выглядит «зависшей».
 let _asr = null, _clip = null;
 
-async function transcribe(audioPath) {
+async function transcribe(audioPath, wavFiles) {
+  // Слух через ключ NVIDIA; локальный whisper остаётся запасным вариантом.
+  if (nv.enabled() && wavFiles && wavFiles.length) {
+    try { return await nv.transcribe(wavFiles); } catch {}
+  }
   const { pipeline, env } = require('@xenova/transformers');
   env.cacheDir = MODELS;
   if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
@@ -237,7 +250,7 @@ async function check(id, onProgress = () => {}) {
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
   const [heard, seen] = await Promise.all([
-    timed('ears', () => transcribe(pre.audio)),
+    timed('ears', () => transcribe(pre.audio, pre.wavs)),
     // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
     // облако недоступно — локальный CLIP как запасной вариант.
     timed('eyes', async () => {
@@ -300,6 +313,7 @@ async function check(id, onProgress = () => {}) {
     fs.rmSync(path.join(pre.dir, 'frames'), { recursive: true, force: true });
     fs.rmSync(pre.src, { force: true });
     fs.rmSync(pre.audio, { force: true });
+    for (const w of pre.wavs || []) fs.rmSync(w, { force: true });
   } catch {}
   return out;
 }

@@ -33,6 +33,44 @@ const TEXT_PROMPT =
   'Обычная музыка, танцы, еда, природа, мультфильмы, кино/сериалы и упоминание ' +
   'в названии без призыва — НЕ опасность. Максимум 4 флага. Без пояснений вне JSON.';
 
+const AUDIO_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
+
+// Уши через ключ NVIDIA: omni-модель принимает аудио. У неё ответ приходит
+// в reasoning_content — достаём из него процитированную расшифровку.
+function extractSpeech(m) {
+  const src = String(m.content || '') || String(m.reasoning_content || '');
+  const quoted = [...src.matchAll(/"([^"]{12,})"/g)].map(x => x[1].trim());
+  if (quoted.length) return [...new Set(quoted)].join(' ');
+  const line = src.lastIndexOf('TRANSCRIPT=');
+  return line >= 0 ? src.slice(line + 11).replace(/^"|"$/g, '').trim() : src.slice(-600).trim();
+}
+
+async function transcribe(wavFiles) {
+  if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
+  const files = Array.isArray(wavFiles) ? wavFiles : [];
+  if (!files.length) return { text: '', chunks: [], engine: 'nvidia' };
+  const parts = [];
+  const chunks = [];
+  for (let i = 0; i < files.length; i++) {
+    const b64 = fs.readFileSync(files[i]).toString('base64');
+    const m = await chatFull({
+      model: AUDIO_MODEL,
+      max_tokens: 900,
+      temperature: 0,
+      messages: [{ role: 'user', content: [
+        { type: 'text', text: 'Расшифруй речь в аудио дословно, включая текст песни. Ничего не объясняй.' },
+        { type: 'input_audio', input_audio: { data: b64, format: 'wav' } }
+      ] }]
+    }, 100000);
+    const text = extractSpeech(m);
+    if (text) {
+      parts.push(text);
+      chunks.push({ from: i * 60, to: (i + 1) * 60, text: text.slice(0, 300) });
+    }
+  }
+  return { text: parts.join(' '), chunks, engine: 'nvidia' };
+}
+
 async function checkText(text, snippet = '') {
   if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
   const input = String(text || '').slice(0, 1800);
@@ -73,6 +111,11 @@ const PROMPT =
   'Не рассуждай. Ответь СРАЗУ и только JSON без пояснений: {"frames":[{"n":1,"flags":[]},{"n":2,"flags":["violence"]}]}';
 
 async function chat(body, timeoutMs = 90000) {
+  const m = await chatFull(body, timeoutMs);
+  return String(m.content || '');
+}
+
+async function chatFull(body, timeoutMs = 90000) {
   const r = await fetch(BASE + '/chat/completions', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + KEY, 'content-type': 'application/json' },
@@ -82,7 +125,7 @@ async function chat(body, timeoutMs = 90000) {
   const t = await r.text();
   if (!r.ok) throw new Error(`NVIDIA ${r.status}: ${t.slice(0, 200)}`);
   const j = JSON.parse(t);
-  return String((j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '');
+  return (j.choices && j.choices[0] && j.choices[0].message) || {};
 }
 
 function parseJson(text) {
@@ -160,4 +203,4 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
   return { hits, frames: total, model: 'nvidia' };
 }
 
-module.exports = { look, checkText, enabled, KEY };
+module.exports = { look, transcribe, checkText, enabled, KEY };
