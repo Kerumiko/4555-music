@@ -1030,6 +1030,7 @@ async function init() {
   $('#meRole2').textContent = role;
   $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
   paintTheme();
+  $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   if (me.role === 'owner') {
     $('#navOwner').hidden = false;

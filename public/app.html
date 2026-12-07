@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — панель</title>
-<link rel="stylesheet" href="/css/theme.css?v=20261208b">
-<script src="/js/common.js?v=20261208b" defer></script>
-<script src="/js/app.js?v=20261208b" defer></script>
+<link rel="stylesheet" href="/css/theme.css?v=20261208c">
+<script src="/js/common.js?v=20261208c" defer></script>
+<script src="/js/app.js?v=20261208c" defer></script>
 </head>
 <body class="page-app">
 
@@ -114,6 +114,22 @@
           </div>
         </div>
 
+        <div class="quick-group" id="qAdminWrap" hidden>
+          <div class="quick-row">
+            <div class="grow">
+              <div class="strong" id="adminModMode">…</div>
+              <div class="muted" id="adminModHint">…</div>
+            </div>
+            <button class="sm" id="btnAdminMod">Переключить</button>
+          </div>
+        </div>
+        <div id="adminPendingWrap" hidden>
+          <div class="admin-block">
+            <div class="admin-title">На проверке — все каналы</div>
+            <div class="list" id="adminPendingBox" aria-live="polite"></div>
+          </div>
+        </div>
+
         <form id="quickForm">
           <label class="field">Кулдаун, секунд<input id="qCooldown" type="number" min="0" max="3600"></label>
           <label class="field">Максимум треков в очереди<input id="qMaxQueue" type="number" min="1" max="500"></label>
@@ -150,21 +166,6 @@
           <div id="myPendingBox"></div>
         </div>
 
-        <div class="panel">
-          <div class="row between">
-            <div class="grow">
-              <div class="strong" id="adminModMode">…</div>
-              <div class="muted" id="adminModHint">…</div>
-            </div>
-            <button class="sm" id="btnAdminMod">Переключить</button>
-          </div>
-          <div id="adminPendingWrap" hidden>
-            <div class="admin-block">
-              <div class="admin-title">На проверке — все каналы</div>
-              <div class="list" id="adminPendingBox" aria-live="polite"></div>
-            </div>
-          </div>
-        </div>
       </section>
 
       <section id="sec-settings">
