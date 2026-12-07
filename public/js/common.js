@@ -2,6 +2,21 @@
    These bindings are declared once here; page scripts reuse them. */
 'use strict';
 
+// Жёсткий обход кэша страницы: браузеры (особенно в OBS) любят держать старый
+// HTML даже после деплоя. Как только версия меняется — один раз перезагружаем
+// страницу с новым адресом, которого ещё нет в кэше.
+const UI_VERSION = '20261208d';
+if (location.pathname === '/app') {
+  try {
+    if (sessionStorage.getItem('uiVersion') !== UI_VERSION) {
+      sessionStorage.setItem('uiVersion', UI_VERSION);
+      const u = new URL(location.href);
+      u.searchParams.set('v', UI_VERSION);
+      location.replace(u.toString());
+    }
+  } catch {}
+}
+
 try {
   const saved = localStorage.getItem('theme');
   if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
