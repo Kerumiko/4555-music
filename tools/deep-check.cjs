@@ -223,9 +223,8 @@ async function webSearch(meta, heard) {
   const risky = /(18\s*\+|лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест)/i;
   const queries = [
     `${meta.title || ''} ${meta.channel || ''}`.trim(),
-    `${meta.title || ''} 18+ лоли хентай`.trim(),
     String(heard || '').split(/[.!?]/).slice(0, 2).join(' ').trim()
-  ].filter(q => q.length > 4).slice(0, 3);
+  ].filter(q => q.length > 4).slice(0, 2);
   const found = [];
   for (const q of queries) {
     try {
@@ -240,6 +239,8 @@ async function webSearch(meta, heard) {
       const qn = q.toLowerCase().replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       text = text.replace(new RegExp(qn, 'gi'), ' ');
       const m = text.match(risky);
+      // Bing повторяет запрос в шапке — это не находка.
+      if (m && text.indexOf(m[0]) < 150) continue;
       if (m) {
         const at = text.toLowerCase().indexOf(m[0].toLowerCase());
         found.push({ query: q.slice(0, 90), match: m[0], snippet: text.slice(Math.max(0, at - 90), at + 130).slice(0, 240) });
