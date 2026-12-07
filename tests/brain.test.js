@@ -83,8 +83,15 @@ test('«мозг» считает вердикт, пишет его в очер�
       method: 'POST', body: JSON.stringify({ url: 'https://youtu.be/dQw4w9WgXcQ' })
     }, s.cookie);
     assert.equal(banned.status, 200, 'заказ должен приниматься: ' + JSON.stringify(banned.body));
-    await sleep(1500);
-    const { all: afterBan } = await state();
+    // Ждём не фиксированные 1.5 с (oEmbed под нагрузкой полного прогона
+    // иногда не успевает), а исчезновения трека из очереди.
+    let afterBan = [];
+    for (let i = 0; i < 40; i++) {
+      await sleep(250);
+      const st = await state();
+      afterBan = st.all;
+      if (!afterBan.find(x => x.youtubeId === 'dQw4w9WgXcQ')) break;
+    }
     assert.equal(afterBan.find(x => x.youtubeId === 'dQw4w9WgXcQ'), undefined,
       'жёсткий бан-лист снимает трек до появления вердикта');
 

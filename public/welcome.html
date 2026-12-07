@@ -4,15 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — вход</title>
-<link rel="stylesheet" href="/css/theme.css">
-<script src="/js/common.js" defer></script>
-<script src="/js/welcome.js" defer></script>
+<link rel="stylesheet" href="/css/theme.css?v=20261208a">
+<script src="/js/common.js?v=20261208a" defer></script>
+<script src="/js/welcome.js?v=20261208a" defer></script>
 </head>
 <body class="page-welcome">
-<div class="aurora"></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M7 7.3C4 9.2 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.4 3.2"/></symbol>
+  <symbol id="i-twitch" viewBox="0 0 24 24"><path d="M4 3h17v11l-5 5h-4l-3 3H6v-3H3V6z"/><path d="M11 7v5M16 7v5"/></symbol>
+</svg>
 <div class="card">
-  <h1>4555</h1>
-  <div class="sub">музыка и видео для стрима</div>
+  <div class="logo">4555</div>
+  <h1>Вход в 4555</h1>
+  <div class="sub">Музыка и видео для твоего стрима</div>
 
   <div class="tabs">
     <button class="tab on" data-m="login">Вход</button>
@@ -21,22 +26,21 @@
 
   <form id="form" autocomplete="on">
     <label for="u">Логин</label>
-    <input id="u" name="username" placeholder="например, nick_01" required minlength="3" maxlength="24">
+    <input id="u" name="username" placeholder="Твой логин" required minlength="3" maxlength="24">
     <div class="hint">3–24 символа: буквы, цифры, _ и -</div>
     <label for="p">Пароль</label>
     <div class="pw">
       <input id="p" type="password" name="password" required minlength="6" maxlength="128">
-      <button type="button" class="eye" id="eye" title="Показать пароль">👁</button>
+      <button type="button" class="eye" id="eye" title="Показать пароль" aria-label="Показать пароль"><svg class="ic"><use href="#i-eye"/></svg></button>
     </div>
     <button class="main" id="submit" type="submit">Войти</button>
   </form>
 
   <div class="or">или</div>
-  <a class="twitch" id="twitchLogin" href="/auth/twitch">Войти через Twitch</a>
-  <div class="feats">Заказывай музыку и видео для стрима.<br><b>Бесплатно</b> — или за баллы канала в чате Twitch.</div>
+  <a class="twitch" id="twitchLogin" href="/auth/twitch"><svg class="ic"><use href="#i-twitch"/></svg>Войти через Twitch</a>
+  <div class="feats">Заказывай музыку и видео для стрима.<br>Бесплатно или за баллы канала в Twitch.</div>
 
   <div class="msg" id="msg" role="alert" aria-live="polite"></div>
-  <div class="foot">EDITION 2029</div>
 </div>
 </body>
 </html>

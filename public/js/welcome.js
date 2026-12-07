@@ -16,7 +16,7 @@ document.querySelectorAll('.tab').forEach(b =>
 $('#eye').addEventListener('click', () => {
   const p = $('#p');
   p.type = p.type === 'password' ? 'text' : 'password';
-  $('#eye').textContent = p.type === 'password' ? '👁' : '🚫';
+  $('#eye').innerHTML = `<svg class="ic"><use href="#${p.type === 'password' ? 'i-eye' : 'i-eye-off'}"/></svg>`;
 });
 
 $('#form').addEventListener('submit', async e => {

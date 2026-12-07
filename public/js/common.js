@@ -2,6 +2,11 @@
    These bindings are declared once here; page scripts reuse them. */
 'use strict';
 
+try {
+  const saved = localStorage.getItem('theme');
+  if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+} catch {}
+
 const $ = s => document.querySelector(s);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({

@@ -4,255 +4,329 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — панель</title>
-<link rel="stylesheet" href="/css/theme.css">
-<script src="/js/common.js?v=20261207h" defer></script>
-<script src="/js/app.js?v=20261207h" defer></script>
+<link rel="stylesheet" href="/css/theme.css?v=20261208a">
+<script src="/js/common.js?v=20261208a" defer></script>
+<script src="/js/app.js?v=20261208a" defer></script>
 </head>
 <body class="page-app">
 
-<div class="topbar">
-  <div class="brand">4555</div>
-  <div class="nav">
-    <button data-go="sec-queue">Очередь</button>
-    <button data-go="sec-obs">OBS</button>
-    <button data-go="sec-cabinet">Кабинет</button>
-    <button data-go="sec-owner" id="navOwner" hidden>Админ</button>
-  </div>
-  <span class="pill" id="playerPill">плеер: —</span>
-  <button class="sm" id="btnRefresh" title="Обновить">↻</button>
-  <button class="sm" id="btnOut">Выйти</button>
-</div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+  <symbol id="i-obs" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.6-3.3 8.1-8 9-4.7-.9-8-4.4-8-9V6z"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M15 8l4 4-4 4M19 12H10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5v14l10-7zM17 5h2.5v14H17z"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9l5 6M21 9l-5 6"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 14h.01M15 14h.01M9 17.5h6"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5v-2a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.5 16a1.5 1.5 0 0 1 2.6-1.5L8 16"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 12h6M9 16h6M12 6v12"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.9 6.2.8-4.6 4.4 1.2 6.3L12 17.4 6.4 20.4l1.2-6.3L3 9.7l6.2-.8z"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="4"/><path d="M5 13v8h14v-8M12 9v12M12 9s-1-5-4-5a2 2 0 0 0 0 5h4zM12 9s1-5 4-5a2 2 0 0 1 0 5h-4z"/></symbol>
+  <symbol id="i-twitch" viewBox="0 0 24 24"><path d="M4 3h17v11l-5 5h-4l-3 3H6v-3H3V6z"/><path d="M11 7v5M16 7v5"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M7 7.3C4 9.2 2 12 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 5.2A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-2.4 3.2"/></symbol>
+</svg>
 
-<div class="wrap">
-
-  <section id="sec-queue">
-    <h2><span class="dot"></span>Сейчас в эфире</h2>
-    <div id="nowBox"></div>
-    <div id="nowProgress" hidden><i></i></div>
-
-    <h2 style="margin-top:22px"><span class="dot"></span>Очередь <span class="muted" id="queueCount"></span></h2>
-    <div id="queueBox"></div>
-
-    <div id="sec-pending" hidden>
-      <h2 style="margin-top:22px"><span class="dot"></span>Ждут одобрения <span class="muted" id="pendingCount"></span></h2>
-      <div id="pendingBox"></div>
+<div class="shell">
+  <aside class="side" id="side">
+    <div class="side-top">
+      <div class="brand">4555</div>
     </div>
-
-    <div class="panel" style="margin-top:22px">
-      <div class="admin-block" style="border-top:0;padding-top:0;margin-top:0">
-        <div class="admin-title">Модерация заказов</div>
-        <div class="row" style="align-items:center;justify-content:space-between">
-          <div>
-            <div style="font-weight:700" id="adminModMode">…</div>
-            <div class="muted" id="adminModHint">…</div>
-          </div>
-          <button class="sm" id="btnAdminMod">Переключить</button>
-        </div>
-        <div id="adminPendingWrap" hidden>
-          <div class="admin-title" style="margin-top:12px">На проверке — все каналы</div>
-          <div id="adminPendingBox" aria-live="polite"></div>
-        </div>
-      </div>
-    </div>
-
-    <h2 style="margin-top:22px"><span class="dot"></span>Новый заказ</h2>
-    <div class="panel">
-      <form class="row" id="orderForm">
-        <input id="url" placeholder="https://youtu.be/…" autocomplete="off" required>
-        <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"> ⭐ приоритет</label>
-        <button class="primary" type="submit" id="orderBtn">Заказать</button>
-      </form>
-      <div class="msg" id="orderMsg" role="alert" aria-live="polite"></div>
-      <div class="hint" id="orderHint">Вставь ссылку на YouTube — видео или музыку.</div>
-      <div id="myPendingBox" style="margin-top:12px"></div>
-    </div>
-    <h2 style="margin-top:22px"><span class="dot"></span>Настройки заказов</h2>
-    <div class="panel">
-      <div class="row" style="align-items:center;justify-content:space-between">
-        <div>
-          <div style="font-weight:700">Ручная проверка заказов</div>
-          <div class="muted" id="modHint">…</div>
-        </div>
-        <button class="sm" id="btnMod">Переключить</button>
-      </div>
-
-      <div class="admin-block">
-        <div class="row" style="align-items:center;justify-content:space-between">
-          <div>
-            <div class="admin-title" style="margin-bottom:4px">Бот-модератор 4555_bot</div>
-            <div class="muted" id="botHint">проверяет заказы, пропускает чистые, отклоняет нарушения</div>
-          </div>
-          <span class="pill" id="botPill">—</span>
-        </div>
-        <div class="hint" style="margin-top:8px">
-          Когда бот включён, он сам проверяет заказ по банам и цензуре: чистые идут в эфир
-          без ручной проверки, нарушающие — отклоняются. Выключение мгновенно запрещает
-          боту вход и отключает его служебный ключ.
-        </div>
-        <button class="sm" id="btnBotToggle" style="margin-top:10px">Включить / выключить</button>
-      </div>
-
-      <div class="admin-block">
-        <div class="admin-title">Баллы Twitch</div>
-        <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:8px">
-          <div style="font-weight:700">Заказ за баллы канала</div>
-          <span class="pill" id="rewardStatusPill">статус: —</span>
-        </div>
-        <div class="muted" id="rewardHint">…</div>
-        <div class="hint" id="rewardPublicText">…</div>
-        <div class="row" style="margin-top:10px;align-items:center">
-          <a id="btnTwitchLink" href="/auth/twitch?link=1"
-             style="display:inline-block;padding:10px 16px;border-radius:10px;text-decoration:none;color:#fff;font-weight:700;background:#9146ff">Подключить Twitch-канал</a>
-          <button class="sm bad" id="btnTwitchUnlink" type="button" hidden>Отключить канал</button>
-          <span class="muted" id="twitchLoginName"></span>
-        </div>
-        <form class="row" id="rewardForm" style="margin-top:12px;align-items:flex-end">
-          <label class="field" style="flex:2;min-width:180px">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
-          <label class="field" style="flex:1;min-width:120px">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
-          <button class="primary" type="submit">Сохранить</button>
-          <button type="button" class="sm" id="btnRewardSync" title="Обновить награду в Twitch">↻ Синхр.</button>
-        </form>
-      </div>
-
-      <div class="admin-block">
-        <div class="admin-title">Очередь</div>
-        <form id="queueSettingsForm" class="row" style="align-items:flex-end">
-          <label class="field" style="flex:1">Кулдаун, сек<input id="setCooldown" type="number" min="0" max="3600"></label>
-          <label class="field" style="flex:1">Максимум в очереди<input id="setMaxQueue" type="number" min="1" max="500"></label>
-          <label class="field check" style="flex:1"><input id="setDuplicates" type="checkbox"> разрешить дубликаты</label>
-          <button class="primary" type="submit">Сохранить</button>
-        </form>
-      </div>
-
-      <div class="admin-block">
-        <div class="admin-title">Чат-бот Twitch</div>
-        <div class="hint">Команды в чате: <b>!sr &lt;ссылка&gt;</b> — заказ, <b>!song</b> — что играет, <b>!queue</b> — очередь, <b>!voteskip</b> — голос за скип, <b>!wrongsong</b> — отменить свой заказ. Бот отвечает в чат и пишет «Сейчас играет».</div>
-        <form id="chatSettingsForm" class="row" style="align-items:flex-end;margin-top:10px">
-          <label class="field check" style="flex:1"><input id="setChatEnabled" type="checkbox"> чат-бот включён</label>
-          <label class="field" style="flex:1">Префикс<input id="setChatPrefix" maxlength="4" placeholder="!"></label>
-          <label class="field" style="flex:1">Кто может заказывать
-            <select id="setChatMinRole">
-              <option value="all">все</option>
-              <option value="sub">подписчики+</option>
-              <option value="vip">VIP+</option>
-              <option value="mod">модераторы+</option>
-            </select>
-          </label>
-          <label class="field" style="flex:1">Голосов за скип<input id="setVoteSkip" type="number" min="0" max="100" placeholder="0 = выкл"></label>
-          <label class="field" style="flex:1">Макс. заказов на зрителя<input id="setMaxPerUser" type="number" min="0" max="50"></label>
-          <label class="field" style="flex:1">Макс. длительность, сек<input id="setMaxDur" type="number" min="0" max="7200" placeholder="0 = без лимита"></label>
-          <label class="field check" style="flex:1"><input id="setAnnounce" type="checkbox"> озвучивать «Сейчас играет»</label>
-          <button class="primary" type="submit">Сохранить</button>
-        </form>
-        <div class="hint" id="chatScopeHint" hidden style="color:#f0a">⚠ Чат-команды требуют переподключения Twitch-канала (новые права). Нажми «Подключить Twitch-канал» заново.</div>
-      </div>
-
-      <div class="admin-block">
-        <div class="admin-title">Публичный заказ и фолбэк-музыка</div>
-        <form id="extraSettingsForm" style="margin-top:10px">
-          <label class="field check"><input id="setPublicOrders" type="checkbox"> публичная страница заказа для зрителей</label>
-          <div class="hint" id="publicLinkHint" style="margin:4px 0 10px"></div>
-          <label class="field">Fallback — ссылки на YouTube, по одной в строке (играют по кругу, когда очередь пуста)<textarea id="setFallback" rows="3"></textarea></label>
-          <div class="row" style="margin-top:10px">
-            <label class="field" style="flex:1">Монет за трек<input id="setEarn" type="number" min="0" max="100000"></label>
-            <label class="field" style="flex:1">Цена приоритета, 🪙<input id="setPriorityCost" type="number" min="0" max="100000"></label>
-            <label class="field" style="flex:1">Ежедневный бонус, 🪙<input id="setDaily" type="number" min="0" max="100000"></label>
-          </div>
-          <button class="primary" type="submit" style="margin-top:10px">Сохранить</button>
-        </form>
-      </div>
-
-      <div class="admin-block">
-        <div class="admin-title">Баны</div>
-        <div class="hint">По одной строке на запись. Слова и артисты режут по названию, домены — по ссылке.</div>
-        <form id="banForm" style="margin-top:10px">
-          <div class="grid">
-            <label class="field">Слова<textarea id="banWords" rows="3"></textarea></label>
-            <label class="field">Домены<textarea id="banDomains" rows="3"></textarea></label>
-            <label class="field">Пользователи<textarea id="banUsers" rows="3"></textarea></label>
-            <label class="field">Артисты<textarea id="banArtists" rows="3"></textarea></label>
-          </div>
-          <button class="primary" type="submit" style="margin-top:10px">Сохранить баны</button>
-        </form>
-      </div>
-    </div>
-  </section>
-
-  <section id="sec-obs">
-    <h2><span class="dot"></span>Подключение к OBS</h2>
-    <div class="panel">
-      <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:10px">
-        <div>
-          <div style="font-weight:700">Автопривязка плеера к OBS Studio</div>
-          <div class="muted">Сам найдёт или создаст источник «4555 — плеер» в текущей сцене OBS и подставит актуальный адрес с ключом.</div>
-        </div>
-        <span class="pill" id="obsPill">OBS: не привязан</span>
-      </div>
-      <div class="row" style="align-items:flex-end;margin-bottom:10px">
-        <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
-        <label class="field" style="flex:1">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="off"></label>
-      </div>
-      <div class="row" style="margin-bottom:10px">
-        <label class="field" style="flex:1">Сетевой адрес OBS (wss://…)<input id="obsUrl" placeholder="wss://… — для подключения не с этого ПК; пусто = 127.0.0.1" autocomplete="off"></label>
-      </div>
-      <div class="row">
-        <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
-        <button class="sm" id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
-      </div>
-      <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
-      <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Сайт по https не может открыть ws://127.0.0.1 — для этого укажи wss-адрес туннеля к OBS (он подставляется автоматически, если запущен tools/obs-tunnel.cjs).</div>
-    </div>
-  </section>
-
-  <section id="sec-owner" hidden>
-    <h2><span class="dot"></span>Админ-панель</h2>
-    <div class="panel">
-      <div class="admin-block">
-        <div class="admin-title">Пользователи</div>
-        <div class="hint">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
-        <form id="adminCoinsForm" class="row" style="margin-top:10px;align-items:flex-end">
-          <label class="field" style="flex:1">Логин<input id="admUser" required></label>
-          <label class="field" style="flex:1">Монеты (+/-)<input id="admAmount" type="number" required></label>
-          <button class="primary" type="submit">Выдать</button>
-        </form>
-        <div id="adminUsers" style="margin-top:12px" role="status" aria-live="polite"></div>
-      </div>
-
-    </div>
-  </section>
-
-  <section id="sec-cabinet">
-    <h2><span class="dot"></span>Кабинет</h2>
-    <div class="panel">
-      <div class="who">
+    <nav class="menu">
+      <button class="mi" data-go="sec-queue"><svg class="ic"><use href="#i-queue"/></svg><span class="mi-t">Очередь</span><span class="badge" id="navPending" hidden></span></button>
+      <button class="mi" data-go="sec-settings"><svg class="ic"><use href="#i-settings"/></svg><span class="mi-t">Настройки</span></button>
+      <button class="mi" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
+      <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
+      <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
+    </nav>
+    <div class="side-bottom">
+      <button class="me" data-go="sec-cabinet" title="Кабинет">
         <div class="ava" id="ava">?</div>
-        <div>
-          <div style="font-weight:700" id="meName">…</div>
-          <div class="muted" id="meRole"></div>
+        <div class="me-t">
+          <div class="me-n" id="meName">…</div>
+          <div class="me-r" id="meRole"></div>
         </div>
-      </div>
-      <div class="grid" style="margin-top:14px">
-        <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
-        <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
-        <div class="stat"><div class="v" id="stCoins">0</div><div class="k">монет</div></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button id="btnDaily" class="sm">🎁 Ежедневный бонус</button>
-        <button id="btnSub" class="sm">⭐ Подписка</button>
-      </div>
-      <div id="subBox" hidden style="margin-top:12px" aria-live="polite"></div>
-      <div class="btngrid">
-        <button id="btnAddTrack" class="sm ok">➕ Добавить трек</button>
-        <button id="btnSkip" class="sm">⏭ Пропустить текущий</button>
-        <button id="btnPlayer" class="sm">🎬 Открыть плеер</button>
-        <button id="btnObsQuick" class="sm">🔌 Подключить OBS</button>
-        <button id="btnOut2" class="sm bad">⏻ Выйти из аккаунта</button>
-      </div>
-      <div class="hint">Плеер открывается в новой вкладке. Для OBS используйте адрес с ключом.</div>
-      <div id="analyticsBox" style="margin-top:14px"></div>
+      </button>
+      <button class="icon-btn" id="btnOut" title="Выйти" aria-label="Выйти"><svg class="ic"><use href="#i-out"/></svg></button>
     </div>
-  </section>
+  </aside>
+  <div class="scrim" id="scrim"></div>
 
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn menu-toggle" id="btnMenu" aria-label="Меню"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <div class="tb-text">
+        <div class="tb-title" id="pageTitle">Очередь</div>
+        <div class="tb-sub"><span class="pill" id="playerPill">плеер: —</span></div>
+      </div>
+      <div class="tb-acts">
+        <button class="icon-btn" id="btnTheme" title="Переключить тему" aria-label="Переключить тему"><svg class="ic"><use href="#i-sun"/></svg></button>
+        <button class="icon-btn" id="btnRefresh" title="Обновить" aria-label="Обновить"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      </div>
+    </header>
+
+    <div class="wrap">
+
+      <section id="sec-queue">
+        <div class="list" id="nowBox"></div>
+
+        <h2 class="sec-title">Очередь <span id="queueCount"></span></h2>
+        <div class="list" id="queueBox"></div>
+
+        <div id="sec-pending" hidden>
+          <h2 class="sec-title">Ждут одобрения <span id="pendingCount"></span></h2>
+          <div class="list" id="pendingBox"></div>
+        </div>
+
+        <h2 class="sec-title">Новый заказ</h2>
+        <div class="panel">
+          <form class="row" id="orderForm">
+            <span class="grow" style="flex-basis:240px"><input id="url" placeholder="Ссылка на YouTube" autocomplete="off" required></span>
+            <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"><span class="check-txt">Приоритет</span></label>
+            <button class="primary" type="submit" id="orderBtn">Заказать</button>
+          </form>
+          <div class="msg" id="orderMsg" role="alert" aria-live="polite"></div>
+          <div class="hint" id="orderHint">Вставь ссылку на YouTube — видео или музыку.</div>
+          <div id="myPendingBox"></div>
+        </div>
+
+        <div class="panel">
+          <div class="row between">
+            <div class="grow">
+              <div class="strong" id="adminModMode">…</div>
+              <div class="muted" id="adminModHint">…</div>
+            </div>
+            <button class="sm" id="btnAdminMod">Переключить</button>
+          </div>
+          <div id="adminPendingWrap" hidden>
+            <div class="admin-block">
+              <div class="admin-title">На проверке — все каналы</div>
+              <div class="list" id="adminPendingBox" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="sec-settings">
+        <div class="list" id="settingsList">
+          <button class="li" data-open="sp-moder"><span class="li-ic"><svg class="ic"><use href="#i-shield"/></svg></span><span class="li-t"><span class="li-n">Модерация</span><span class="li-s" id="sumModer">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+          <button class="li" data-open="sp-twitch"><span class="li-ic blue"><svg class="ic"><use href="#i-twitch"/></svg></span><span class="li-t"><span class="li-n">Баллы Twitch</span><span class="li-s" id="sumTwitch">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+          <button class="li" data-open="sp-queue"><span class="li-ic orange"><svg class="ic"><use href="#i-list"/></svg></span><span class="li-t"><span class="li-n">Очередь</span><span class="li-s" id="sumQueue">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+          <button class="li" data-open="sp-chat"><span class="li-ic green"><svg class="ic"><use href="#i-chat"/></svg></span><span class="li-t"><span class="li-n">Чат-бот</span><span class="li-s" id="sumChat">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+          <button class="li" data-open="sp-public"><span class="li-ic grey"><svg class="ic"><use href="#i-globe"/></svg></span><span class="li-t"><span class="li-n">Публичный заказ и монеты</span><span class="li-s" id="sumPublic">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+          <button class="li" data-open="sp-bans"><span class="li-ic red"><svg class="ic"><use href="#i-ban"/></svg></span><span class="li-t"><span class="li-n">Баны</span><span class="li-s" id="sumBans">…</span></span><svg class="ic"><use href="#i-next"/></svg></button>
+        </div>
+
+        <div class="subpage" id="sp-moder" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Модерация</h3></div>
+          <div class="panel">
+            <div class="row between">
+              <div class="grow">
+                <div class="strong">Ручная проверка заказов</div>
+                <div class="muted" id="modHint">…</div>
+              </div>
+              <button class="sm" id="btnMod">Переключить</button>
+            </div>
+            <div class="admin-block">
+              <div class="row between">
+                <div class="grow">
+                  <div class="strong">Бот-модератор 4555_bot</div>
+                  <div class="muted" id="botHint">проверяет заказы, пропускает чистые, отклоняет нарушения</div>
+                </div>
+                <span class="pill" id="botPill">—</span>
+              </div>
+              <div class="hint">Когда бот включён, он сам проверяет заказ по банам и цензуре: чистые идут в эфир без ручной проверки, нарушающие — отклоняются. Выключение мгновенно запрещает боту вход и отключает его служебный ключ.</div>
+              <div class="mt"><button class="sm" id="btnBotToggle">Включить / выключить</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="subpage" id="sp-twitch" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Баллы Twitch</h3></div>
+          <div class="panel">
+            <div class="row between">
+              <div class="grow strong">Заказ за баллы канала</div>
+              <span class="pill" id="rewardStatusPill">статус: —</span>
+            </div>
+            <div class="muted mt" id="rewardHint">…</div>
+            <div class="hint" id="rewardPublicText">…</div>
+            <div class="row mt">
+              <a id="btnTwitchLink" class="twitch-btn" href="/auth/twitch?link=1"><svg class="ic"><use href="#i-twitch"/></svg>Подключить Twitch-канал</a>
+              <button class="sm bad" id="btnTwitchUnlink" type="button" hidden>Отключить канал</button>
+              <span class="muted" id="twitchLoginName"></span>
+            </div>
+            <form class="row end mt" id="rewardForm">
+              <label class="field" style="flex:2 1 200px">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
+              <label class="field" style="flex:1 1 120px">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
+              <button class="primary" type="submit">Сохранить</button>
+              <button type="button" class="sm" id="btnRewardSync" title="Обновить награду в Twitch"><svg class="ic"><use href="#i-refresh"/></svg>Синхр.</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="subpage" id="sp-queue" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Очередь</h3></div>
+          <div class="panel">
+            <form id="queueSettingsForm" class="form-grid">
+              <label class="field">Кулдаун, сек<input id="setCooldown" type="number" min="0" max="3600"></label>
+              <label class="field">Максимум в очереди<input id="setMaxQueue" type="number" min="1" max="500"></label>
+              <label class="field check"><input id="setDuplicates" type="checkbox"><span class="check-txt">Разрешить дубликаты</span></label>
+              <div style="grid-column:1/-1"><button class="primary" type="submit">Сохранить</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="subpage" id="sp-chat" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Чат-бот</h3></div>
+          <div class="panel">
+            <div class="hint" style="margin-top:0">Команды в чате: <b>!sr ссылка</b> — заказ, <b>!song</b> — что играет, <b>!queue</b> — очередь, <b>!voteskip</b> — голос за скип, <b>!wrongsong</b> — отменить свой заказ. Бот отвечает в чат и пишет «Сейчас играет».</div>
+            <form id="chatSettingsForm" class="form-grid mt">
+              <label class="field check"><input id="setChatEnabled" type="checkbox"><span class="check-txt">Чат-бот включён</span></label>
+              <label class="field">Префикс<input id="setChatPrefix" maxlength="4" placeholder="!"></label>
+              <label class="field">Кто может заказывать
+                <select id="setChatMinRole">
+                  <option value="all">все</option>
+                  <option value="sub">подписчики+</option>
+                  <option value="vip">VIP+</option>
+                  <option value="mod">модераторы+</option>
+                </select>
+              </label>
+              <label class="field">Голосов за скип<input id="setVoteSkip" type="number" min="0" max="100" placeholder="0 = выкл"></label>
+              <label class="field">Макс. заказов на зрителя<input id="setMaxPerUser" type="number" min="0" max="50"></label>
+              <label class="field">Макс. длительность, сек<input id="setMaxDur" type="number" min="0" max="7200" placeholder="0 = без лимита"></label>
+              <label class="field check"><input id="setAnnounce" type="checkbox"><span class="check-txt">Озвучивать «Сейчас играет»</span></label>
+              <div style="grid-column:1/-1"><button class="primary" type="submit">Сохранить</button></div>
+            </form>
+            <div class="hint" id="chatScopeHint" hidden style="color:var(--warn)">Чат-команды требуют переподключения Twitch-канала (новые права). Нажми «Подключить Twitch-канал» заново.</div>
+          </div>
+        </div>
+
+        <div class="subpage" id="sp-public" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Публичный заказ и монеты</h3></div>
+          <div class="panel">
+            <form id="extraSettingsForm">
+              <label class="field check"><input id="setPublicOrders" type="checkbox"><span class="check-txt">Публичная страница заказа для зрителей</span></label>
+              <div class="hint" id="publicLinkHint" style="margin:4px 0 12px"></div>
+              <label class="field">Fallback — ссылки на YouTube, по одной в строке (играют по кругу, когда очередь пуста)<textarea id="setFallback" rows="3"></textarea></label>
+              <div class="form-grid mt">
+                <label class="field">Монет за трек<input id="setEarn" type="number" min="0" max="100000"></label>
+                <label class="field">Цена приоритета, монет<input id="setPriorityCost" type="number" min="0" max="100000"></label>
+                <label class="field">Ежедневный бонус, монет<input id="setDaily" type="number" min="0" max="100000"></label>
+              </div>
+              <div class="mt"><button class="primary" type="submit">Сохранить</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="subpage" id="sp-bans" hidden>
+          <div class="subpage-head"><button class="icon-btn" data-back aria-label="Назад"><svg class="ic"><use href="#i-back"/></svg></button><h3>Баны</h3></div>
+          <div class="panel">
+            <div class="hint" style="margin-top:0">По одной строке на запись. Слова и артисты режут по названию, домены — по ссылке.</div>
+            <form id="banForm" class="mt">
+              <div class="form-grid">
+                <label class="field">Слова<textarea id="banWords" rows="3"></textarea></label>
+                <label class="field">Домены<textarea id="banDomains" rows="3"></textarea></label>
+                <label class="field">Пользователи<textarea id="banUsers" rows="3"></textarea></label>
+                <label class="field">Артисты<textarea id="banArtists" rows="3"></textarea></label>
+              </div>
+              <div class="mt"><button class="primary" type="submit">Сохранить</button></div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section id="sec-obs">
+        <div class="panel">
+          <div class="row between">
+            <div class="grow">
+              <div class="strong">Автопривязка плеера к OBS Studio</div>
+              <div class="muted">Сам найдёт или создаст источник «4555 — плеер» в текущей сцене OBS и подставит актуальный адрес с ключом.</div>
+            </div>
+            <span class="pill" id="obsPill">OBS: не привязан</span>
+          </div>
+          <div class="row end mt">
+            <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
+            <label class="field" style="flex:2 1 200px">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="off"></label>
+          </div>
+          <div class="mt">
+            <label class="field">Сетевой адрес OBS (wss://…)<input id="obsUrl" placeholder="wss://… — для подключения не с этого ПК; пусто = 127.0.0.1" autocomplete="off"></label>
+          </div>
+          <div class="row mt">
+            <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
+            <button id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
+          </div>
+          <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
+          <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Сайт по https не может открыть ws://127.0.0.1 — для этого укажи wss-адрес туннеля к OBS (он подставляется автоматически, если запущен tools/obs-tunnel.cjs).</div>
+        </div>
+      </section>
+
+      <section id="sec-owner" hidden>
+        <div class="panel">
+          <div class="panel-title">Пользователи</div>
+          <div class="hint" style="margin-top:0">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
+          <form id="adminCoinsForm" class="row end mt">
+            <label class="field">Логин<input id="admUser" required></label>
+            <label class="field">Монеты (+/-)<input id="admAmount" type="number" required></label>
+            <button class="primary" type="submit">Выдать</button>
+          </form>
+          <div class="list mt" id="adminUsers" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="sec-cabinet">
+        <div class="panel">
+          <div class="who">
+            <div class="ava" id="avaBig">?</div>
+            <div class="grow">
+              <div style="font-size:18px;font-weight:500" id="meName2">…</div>
+              <div class="muted" id="meRole2"></div>
+            </div>
+          </div>
+          <div class="grid mt">
+            <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
+            <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
+            <div class="stat"><div class="v" id="stCoins">0</div><div class="k">монет</div></div>
+          </div>
+        </div>
+
+        <div class="list">
+          <button class="li" id="btnAddTrack"><span class="li-ic blue"><svg class="ic"><use href="#i-plus"/></svg></span><span class="li-t"><span class="li-n">Добавить трек</span><span class="li-s">Ссылка на YouTube</span></span></button>
+          <button class="li" id="btnSkip"><span class="li-ic grey"><svg class="ic"><use href="#i-skip"/></svg></span><span class="li-t"><span class="li-n">Пропустить текущий</span><span class="li-s">Перейти к следующему в очереди</span></span></button>
+          <button class="li" id="btnPlayer"><span class="li-ic orange"><svg class="ic"><use href="#i-play"/></svg></span><span class="li-t"><span class="li-n">Открыть плеер</span><span class="li-s">В новой вкладке</span></span></button>
+          <button class="li" id="btnObsQuick"><span class="li-ic"><svg class="ic"><use href="#i-obs"/></svg></span><span class="li-t"><span class="li-n">Подключить OBS</span><span class="li-s">Найти или создать источник плеера</span></span></button>
+          <button class="li" id="btnSub"><span class="li-ic green"><svg class="ic"><use href="#i-star"/></svg></span><span class="li-t"><span class="li-n">Подписка</span><span class="li-s">Планы за монеты</span></span></button>
+          <button class="li" id="btnDaily"><span class="li-ic green"><svg class="ic"><use href="#i-gift"/></svg></span><span class="li-t"><span class="li-n">Ежедневный бонус</span><span class="li-s">Забрать монеты</span></span></button>
+          <button class="li" id="btnOut2"><span class="li-ic red"><svg class="ic"><use href="#i-out"/></svg></span><span class="li-t"><span class="li-n">Выйти из аккаунта</span></span></button>
+        </div>
+        <div class="hint">Плеер открывается в новой вкладке. Для OBS используйте адрес с ключом.</div>
+        <div id="subBox" hidden aria-live="polite"></div>
+        <div id="analyticsBox" class="mt"></div>
+      </section>
+
+    </div>
+  </main>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

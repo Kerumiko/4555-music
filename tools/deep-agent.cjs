@@ -95,7 +95,7 @@ async function worker(n) {
     try {
       let timer;
       const res = await Promise.race([
-        check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', job.id)),
+        check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`)),
         new Promise((_, rej) => {
           timer = setTimeout(() => rej(new Error('досмотр занял больше 3 минут')), 200000);
         })
@@ -114,7 +114,7 @@ async function worker(n) {
       clearInterval(beat);
       const raw = String(e.message || '');
       const msg = /yt-dlp|Command failed|ffmpeg|ENOTFOUND|timeout/i.test(raw)
-        ? 'не удалось получить ролик — проверка не удалась, пробую ещё раз'
+        ? `не удалось получить ролик: ${raw.slice(0, 180)}`
         : raw.slice(0, 180);
       log(`${tag} ошибка ${job.youtubeId}: ${msg}`);
       try {

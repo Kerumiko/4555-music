@@ -23,9 +23,12 @@ const ytUrl = id => YT_ID.test(String(id || '')) ? 'https://youtu.be/' + String(
 function ytButton(id) {
   const url = ytUrl(id);
   return url
-    ? `<a class="yt" href="${esc(url)}" target="_blank" rel="noopener" title="Открыть на YouTube">▶</a>`
+    ? `<a class="yt" href="${esc(url)}" target="_blank" rel="noopener" title="Открыть на YouTube" aria-label="Открыть на YouTube"><svg class="ic f"><use href="#i-play"/></svg></a>`
     : '';
 }
+
+const ic = name => `<svg class="ic"><use href="#i-${name}"/></svg>`;
+const thumbUrl = id => YT_ID.test(String(id || '')) ? 'https://i.ytimg.com/vi/' + String(id) + '/mqdefault.jpg' : '';
 
 /* Never let a render overwrite a control the user is currently editing. */
 function setField(sel, value) {
@@ -96,29 +99,32 @@ function ruReason(s) {
 function deepLabel(item) {
   const d = item.deep;
   if (!d) return '';
-  if (d.state === 'queued') return '👀 в очереди на досмотр' + (d.elapsedSec ? ' · ждёт ' + clock(d.elapsedSec) : '');
+  if (d.state === 'queued') return 'в очереди на досмотр' + (d.elapsedSec ? ' · ждёт ' + clock(d.elapsedSec) : '');
   if (d.state === 'running') {
     const stage = DEEP_STAGE[d.stage] || 'проверяю';
     const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
-    return `👀 ${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
+    return `${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
   }
-  if (d.state === 'flagged') return '⚠ ' + ruReason(d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
-  if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
+  if (d.state === 'flagged') return '' + ruReason(d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
+  if (d.state === 'error') return 'досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
   if (d.state === 'clean') return '✓ проверен · риск ~' + deepRisk(d) + '%' + (item.status === 'pending' ? ' · ждёт решения' : '') + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
 }
 
-function card(item, statusText, tagClass, acts) {
-  const mine = me && item.userId && item.userId === me.id ? ' mine' : '';
-  return `<div class="card${mine}">
+function card(item, statusText, tagClass, acts, now = false) {
+  const mine = me && item.userId && item.userId === me.id;
+  const thumb = thumbUrl(item.youtubeId);
+  const deep = deepLabel(item);
+  return `<div class="card${mine ? ' mine' : ''}${now ? ' now' : ''}">
+    <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ic('queue')}</div>
     <div class="info">
       <div class="t">${esc(item.title || item.youtubeId)}</div>
       <div class="m">
-        <span>заказал: <b>${esc(item.requester)}</b></span>
+        <span>${esc(item.requester)}${mine ? ' · вы' : ''}</span>
         <span class="tag ${esc(tagClass)}">${esc(statusText)}</span>
-        ${deepLabel(item) ? `<span class="tag ${item.deep.state === 'flagged' || item.deep.state === 'error' ? 'pending' : ''}">${esc(deepLabel(item))}</span>` : ''}
-        <span>${esc(item.youtubeId)}</span>
+        ${deep ? `<span class="tag ${item.deep.state === 'flagged' || item.deep.state === 'error' ? 'flagged' : item.deep.state === 'clean' ? 'clean' : ''}">${esc(deep)}</span>` : ''}
       </div>
+      ${now ? '<div class="bar" id="nowProgress" hidden><i></i></div><div class="times" id="nowTimes" hidden><span></span><span></span></div>' : ''}
     </div>
     <div class="acts">${ytButton(item.youtubeId)}${acts}</div>
   </div>`;
@@ -154,17 +160,11 @@ function reviewBanner(html, kind) {
   if (!box) {
     box = document.createElement('div');
     box.id = 'reviewBanner';
-    box.style.cssText = 'position:fixed;z-index:80;left:18px;top:96px;max-width:420px;' +
-      'padding:14px 16px;border-radius:14px;font:600 15px/1.4 system-ui,sans-serif;' +
-      'box-shadow:0 10px 30px rgba(0,0,0,.5);color:#fff';
     document.body.appendChild(box);
   }
-  box.innerHTML = `<div style="display:flex;gap:10px;align-items:flex-start">
-    <div style="flex:1">${html}</div>
-    <button id="muteAlert" title="Выключить звук" style="background:none;border:0;color:#fff;font-size:18px;cursor:pointer">${soundOn ? '🔊' : '🔇'}</button>
-  </div>`;
-  box.style.background = kind === 'ok' ? 'rgba(12,70,54,.95)' : 'rgba(120,25,25,.95)';
-  box.style.border = '2px solid ' + (kind === 'ok' ? '#35d6a4' : '#ff6b6b');
+  box.className = 'review ' + (kind === 'ok' ? 'ok' : 'bad');
+  box.innerHTML = `<div class="rv-t">${html}</div>
+    <button class="icon-btn" id="muteAlert" title="Выключить звук" aria-label="Выключить звук">${ic(soundOn ? 'sound' : 'mute')}</button>`;
   box.hidden = false;
   const btn = box.querySelector('#muteAlert');
   if (btn) btn.onclick = () => { soundOn = !soundOn; if (soundOn) beep('ok'); reviewBanner(html, kind); };
@@ -180,10 +180,10 @@ function alertsFromState(s) {
   if (pending.length) {
     const i = pending[0];
     const why = i.deep ? ruReason((i.deep.reasons || []).join(', ')) : 'нужна ручная проверка';
-    reviewBanner(`<b>⚠ Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)} · риск ~${i.deep ? deepRisk(i.deep) : 35}%`, 'review');
+    reviewBanner(`<b>Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)} · риск ~${i.deep ? deepRisk(i.deep) : 35}%`, 'review');
     beep('review');
   } else if (v && v.state === 'flagged') {
-    reviewBanner(`<b>⚠ Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
+    reviewBanner(`<b>Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
     beep('reject');
   } else {
     const box = document.getElementById('reviewBanner');
@@ -216,8 +216,8 @@ function render(s) {
     ? card(s.now,
         s.now.status === 'starting' ? 'запускается' : 'играет',
         s.now.status === 'starting' ? 'starting' : 'playing',
-        `<button class="sm" data-act="skip">⏭ Пропустить</button>` + actsFor(s.now))
-    : `<div class="panel empty">Эфир ждёт заказ. <b>Закажи видео</b> — и оно появится здесь.</div>`;
+        `<button class="sm" data-act="skip">${ic('skip')}Пропустить</button>` + actsFor(s.now), true)
+    : `<div class="empty">Эфир ждёт заказ. Закажи видео — и оно появится здесь.</div>`;
 
   const q = Array.isArray(s.queue) ? s.queue : [];
   $('#queueCount').textContent = q.length ? `· ${q.length}` : '';
@@ -248,11 +248,11 @@ function render(s) {
   const pc = num(s.settings && s.settings.priorityCost);
   $('#priorityWrap').style.display = pc > 0 ? '' : 'none';
   const prioLabel = $('#priorityWrap input').nextSibling;
-  if (prioLabel) prioLabel.textContent = ` ⭐ приоритет (${pc} 🪙)`;
+  if (prioLabel) prioLabel.textContent = ` Приоритет (${pc} монет)`;
   const earn = num(s.settings && s.settings.earnPerTrack);
   const bonus = num(s.settings && s.settings.dailyBonus);
   $('#orderHint').textContent = earn > 0
-    ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} 🪙; ежедневный бонус — ${bonus} 🪙.`
+    ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} монет; ежедневный бонус — ${bonus} монет.`
     : 'Вставь ссылку на YouTube — видео или музыку.';
   $('#btnDaily').style.display = bonus > 0 ? '' : 'none';
   loadCoins();
@@ -294,6 +294,13 @@ function render(s) {
     const p = (num(s.serverNow) - num(n.startedAt)) / 1000 / num(n.duration) * 100;
     pb.hidden = false;
     pb.firstElementChild.style.width = pct(p).toFixed(1) + '%';
+    const times = $('#nowTimes');
+    if (times) {
+      const elapsed = Math.min(num(n.duration), Math.max(0, (num(s.serverNow) - num(n.startedAt)) / 1000));
+      times.hidden = false;
+      times.firstElementChild.textContent = clock(elapsed);
+      times.lastElementChild.textContent = clock(num(n.duration));
+    }
   } else {
     pb.hidden = true;
   }
@@ -310,7 +317,7 @@ function render(s) {
     b.disabled = botOn;
     const am = $('#adminModMode');
     if (am) {
-      am.textContent = botOn ? '🤖 Бот-модератор — ВКЛ' : (on ? '🛡 Ручная проверка — ВКЛ' : '⚡ Авто — без проверки');
+      am.textContent = botOn ? 'Бот-модератор — ВКЛ' : (on ? 'Ручная проверка — ВКЛ' : 'Авто — без проверки');
       am.style.color = (botOn || !on) ? '#8df0bb' : '#ffd88a';
       $('#adminModHint').textContent = botOn
         ? 'Бот сам проверяет баны и цензуру: чистые заказы идут в эфир сразу.'
@@ -344,7 +351,17 @@ function render(s) {
       setField('#' + id, (Array.isArray(s.settings[key]) ? s.settings[key] : []).join('\n'));
     }
   }
+  const setSummary = (id, text) => { const el = $('#' + id); if (el) el.textContent = text; };
+  const botOn = !!(s.bot && s.bot.enabled);
+  setSummary('sumModer', botOn ? 'бот-модератор включён' : (s.settings && s.settings.requireModeration) ? 'ручная проверка' : 'без проверки');
+  if (s.settings) {
+    setSummary('sumQueue', `кулдаун ${num(s.settings.cooldownSec)} с · до ${num(s.settings.maxQueue)} в очереди`);
+    setSummary('sumChat', s.settings.chatEnabled !== false ? 'включён · префикс ' + (s.settings.chatPrefix || '!') : 'выключен');
+    setSummary('sumPublic', s.settings.publicOrders ? 'страница заказа включена' : 'страница заказа выключена');
+    setSummary('sumBans', `${(s.settings.bannedWords || []).length} слов · ${(s.settings.bannedDomains || []).length} доменов`);
+  }
   const tw = s.twitchReward;
+  if (tw) setSummary('sumTwitch', tw.enabled ? (tw.connected ? '@' + (tw.login || '') : 'переподключение') : 'не подключён');
   if (tw) {
     const rp = $('#rewardStatusPill');
     if (tw.enabled && tw.connected) { rp.className = 'pill on'; rp.textContent = 'Twitch: подключено'; }
@@ -418,14 +435,40 @@ document.addEventListener('click', e => {
   if (b) return act(b.dataset.act, b.dataset.id || '', b.dataset.kind, b);
   const g = e.target.closest('[data-go]');
   if (g) showTab(g.dataset.go);
+  const open = e.target.closest('[data-open]');
+  if (open) {
+    $('#settingsList').hidden = true;
+    $('#' + open.dataset.open).hidden = false;
+    window.scrollTo(0, 0);
+  }
+  if (e.target.closest('[data-back]')) showTab('sec-settings');
 });
 
 // Переключение вкладок: видна только активная секция.
 function showTab(id) {
+  const titles = { 'sec-queue': 'Очередь', 'sec-settings': 'Настройки', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет', 'sec-owner': 'Админ' };
+  if (!titles[id]) id = 'sec-queue';
   document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('#pageTitle').textContent = titles[id];
+  document.body.classList.remove('menu-open');
+  $('#settingsList').hidden = false;
+  document.querySelectorAll('.subpage').forEach(p => { p.hidden = true; });
+  window.scrollTo(0, 0);
 }
+$('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
+$('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
+function currentLight() {
+  const saved = document.documentElement.dataset.theme;
+  return saved ? saved === 'light' : window.matchMedia('(prefers-color-scheme: light)').matches;
+}
+function paintTheme() { $('#btnTheme').innerHTML = ic(currentLight() ? 'moon' : 'sun'); }
+$('#btnTheme').addEventListener('click', () => {
+  const next = currentLight() ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
+  paintTheme();
+});
 
 $('#orderForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -713,7 +756,7 @@ $('#btnTwitchUnlink').addEventListener('click', () => withButton($('#btnTwitchUn
 
 $('#btnDaily').addEventListener('click', () => withButton($('#btnDaily'), async () => {
   const d = await api('/api/currency/daily', { method: 'POST' });
-  toast(`+${d.bonus} 🪙 — баланс ${d.balance}`);
+  toast(`+${d.bonus} монет — баланс ${d.balance}`);
   loadCoins();
 }));
 
@@ -727,7 +770,7 @@ function renderSub(d, box) {
     ['Заказы без проверки', true],
     [`×${id === 'elite' ? 3 : 2} монет за треки`, true],
     ['Приоритет бесплатно', true],
-    ['👑 Значок в чате', id === 'elite']
+    ['Значок в чате', id === 'elite']
   ];
   const plan = esc(d.plan);
   const days = esc(d.daysLeft);
@@ -743,19 +786,19 @@ function renderSub(d, box) {
         ? `<button class="sm" disabled style="opacity:.6">${plan === 'free' ? 'Текущий план' : 'Бесплатно'}</button>`
         : plan === id
           ? `<button class="sm" disabled style="opacity:.6">Активна · ${days} дн.</button>`
-          : `<button class="sm ${hot ? 'primary' : ''}" data-buy="${esc(id)}">Купить за ${costOf(id)} 🪙</button>`}
+          : `<button class="sm ${hot ? 'primary' : ''}" data-buy="${esc(id)}">Купить за ${costOf(id)} монет</button>`}
     </div>`;
   box.innerHTML = `
-    <div class="admin-title" style="margin-bottom:8px">Подписка за монеты · баланс ${balance} 🪙</div>
+    <div class="admin-title" style="margin-bottom:8px">Подписка за монеты · баланс ${balance} монет</div>
     <div class="sub-grid">
-      ${cardSub('free', 'Free', '0 🪙', false)}
-      ${cardSub('pro', 'Pro', `${costOf('pro')} 🪙/мес`, true)}
-      ${cardSub('elite', 'Elite', `${costOf('elite')} 🪙/мес`, false)}
+      ${cardSub('free', 'Free', '0 монет', false)}
+      ${cardSub('pro', 'Pro', `${costOf('pro')} монет/мес`, true)}
+      ${cardSub('elite', 'Elite', `${costOf('elite')} монет/мес`, false)}
     </div>
     <div class="hint" style="margin-top:10px">Подписка действует 30 дней, при повторной покупке срок продлевается. Монеты зарабатываются за сыгранные треки и ежедневный бонус.</div>`;
   box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => withButton(b, async () => {
     const r = await api('/api/sub/buy', { method: 'POST', body: JSON.stringify({ plan: b.dataset.buy }) });
-    toast(`Подписка ${String(r.plan || '').toUpperCase()} активна! −${r.cost} 🪙`);
+    toast(`Подписка ${String(r.plan || '').toUpperCase()} активна! −${r.cost} монет`);
     loadCoins();
     // Переоткрыть с новыми данными: один клик에는 одна загрузка.
     subOpen = false;
@@ -834,8 +877,8 @@ async function loadAdminPending() {
         </div>
         <div class="acts">
           ${ytButton(i.youtubeId)}
-          <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">✔ Одобрить</button>
-          <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">✖ Отклонить</button>
+          <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">Одобрить</button>
+          <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">Отклонить</button>
         </div>
       </div>`).join('') : '<div class="empty">Очередь проверок пуста — все заказы обработаны</div>';
   } catch (e) { /* не владелец или ошибка — блок просто пустой */ }
@@ -864,7 +907,7 @@ async function loadAdmin() {
     $('#adminUsers').innerHTML = users.map(u => `<div class="card" style="margin-bottom:8px">
       <div class="info">
         <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div>
-        <div class="m"><span>🪙 ${esc(num(u.balance))}</span><span>очередь: ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span><span>${esc(u.provider)}</span></div>
+        <div class="m"><span>монет ${esc(num(u.balance))}</span><span>очередь: ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span><span>${esc(u.provider)}</span></div>
       </div>
       <div class="acts">
         <button class="sm" data-adm="ban" data-user="${esc(u.username)}" data-val="${u.banned ? 0 : 1}">${u.banned ? 'Разбанить' : 'Бан'}</button>
@@ -893,7 +936,7 @@ $('#adminCoinsForm').addEventListener('submit', e => {
     const d = await api('/api/admin/coins', { method: 'POST', body: JSON.stringify({
       username: $('#admUser').value.trim(), amount: Number($('#admAmount').value)
     }) });
-    toast(`${d.username}: ${d.before} → ${d.after} 🪙`);
+    toast(`${d.username}: ${d.before} → ${d.after} монет`);
     $('#admAmount').value = '';
     loadAdmin();
   });
@@ -933,9 +976,14 @@ async function init() {
   if (!d.user) return redirectToLogin();
   me = d.user;
 
+  const role = me.role === 'owner' ? 'владелец' : me.role === 'user' ? 'пользователь' : me.role;
   $('#meName').textContent = me.username;
-  $('#meRole').textContent = 'роль: ' + me.role;
+  $('#meRole').textContent = role;
   $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
+  $('#meName2').textContent = me.username;
+  $('#meRole2').textContent = role;
+  $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
+  paintTheme();
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   if (me.role === 'owner') {
     $('#navOwner').hidden = false;

@@ -365,8 +365,11 @@ function applyState(s) {
   const raw = s.next || s.queue || [];
   // Дублируем фильтр сервера: пока трек проверяется, он не должен светиться
   // в OBS даже названием. Старые записи без полей считаем готовыми.
+  // Глубокий досмотр ждём, только если агент жив: иначе на Render (агента нет)
+  // очередь в OBS выглядела бы пустой вечно.
   const next = (Array.isArray(raw) ? raw : []).filter(t =>
-    (!t.deep || t.deep.state === 'clean') && (!t.sight || t.sight.state === 'clean'));
+    (!t.sight || t.sight.state === 'clean')
+    && (!t.deep || t.deep.state === 'clean' || t.deep.agent === false));
   const sig = stateSignature(now, next);
   if (sig === lastSig) {                             // ничего не изменилось
     lastAppliedAt = Math.max(lastAppliedAt, at);
