@@ -128,9 +128,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       });
     } catch (e) {
       clearInterval(beat);
-      log(`ошибка ${job.youtubeId}: ${e.message}`);
+      const raw = String(e.message || '');
+      const msg = /yt-dlp|Command failed|ffmpeg|ENOTFOUND|timeout/i.test(raw)
+        ? 'не удалось получить ролик — проверка не удалась, пробую ещё раз'
+        : raw.slice(0, 180);
+      log(`ошибка ${job.youtubeId}: ${msg}`);
       try {
-        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: e.message }) });
+        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: msg }) });
       } catch {}
     }
   }

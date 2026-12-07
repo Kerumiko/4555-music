@@ -88,8 +88,8 @@ async function prepare(id, duration, progress = () => {}) {
   const src = path.join(dir, 'src.mp4');
   progress('download');
   await ytdlp('https://youtu.be/' + id, {
-    // 144p хватает, чтобы разглядеть сцену, зато качается в разы быстрее.
-    format: 'bv*[height<=144]+ba/b[height<=144]/worst',
+    // 144p есть не у всех роликов — тогда yt-dlp падал и трек висел.
+    format: 'bv*[height<=360]+ba/b[height<=360]/b',
     mergeOutputFormat: 'mp4',
     output: src,
     ffmpegLocation: FFDIR,
