@@ -84,18 +84,18 @@ async function worker(n) {
       lastPost = now;
       api('/api/deep/progress', {
         method: 'POST',
-        body: JSON.stringify({ id: job.id, stage, done, total })
+        body: JSON.stringify({ id: job.id, token: job.token, stage, done, total })
       }).catch(() => {});
     };
     const beat = setInterval(() => {
       api('/api/deep/heartbeat', {
-        method: 'POST', body: JSON.stringify({ id: job.id })
+        method: 'POST', body: JSON.stringify({ id: job.id, token: job.token })
       }).catch(() => {});
     }, 10000);
     try {
       let timer;
       const res = await Promise.race([
-        check(job.youtubeId, onProgress, !!job.force),
+        check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', job.id)),
         new Promise((_, rej) => {
           timer = setTimeout(() => rej(new Error('досмотр занял больше 3 минут')), 200000);
         })
@@ -106,7 +106,7 @@ async function worker(n) {
       await api('/api/deep/result', {
         method: 'POST',
         body: JSON.stringify({
-          id: job.id, verdict: res.verdict, reasons: res.reasons || [],
+          id: job.id, token: job.token, verdict: res.verdict, reasons: res.reasons || [],
           frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
         })
       });
@@ -118,7 +118,7 @@ async function worker(n) {
         : raw.slice(0, 180);
       log(`${tag} ошибка ${job.youtubeId}: ${msg}`);
       try {
-        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, error: msg }) });
+        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, token: job.token, error: msg }) });
       } catch {}
     }
   }

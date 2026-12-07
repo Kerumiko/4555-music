@@ -81,11 +81,12 @@ function scan(text) {
 }
 
 // ---------- кадры и звук ----------
-async function prepare(id, duration, progress = () => {}) {
-  const dir = path.join(WORK, id);
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
-  const src = path.join(dir, 'src.mp4');
+async function prepare(id, duration, progress = () => {}, dir = null) {
+  const dst = dir || path.join(WORK, id);
+  const work = dst;
+  fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
+  const src = path.join(work, 'src.mp4');
   progress('download');
   await ytdlp('https://youtu.be/' + id, {
     // 144p есть не у всех роликов — тогда yt-dlp падал и трек висел.
@@ -98,13 +99,13 @@ async function prepare(id, duration, progress = () => {}) {
     concurrentFragments: 4,
   }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 });
   if (!fs.existsSync(src)) {
-    const alt = fs.readdirSync(dir).find(f => /^src\./.test(f));
+    const alt = fs.readdirSync(work).find(f => /^src\./.test(f));
     if (!alt) throw new Error('не удалось скачать ролик');
-    fs.renameSync(path.join(dir, alt), src);
+    fs.renameSync(path.join(work, alt), src);
   }
   progress('split');
   const dur = Math.max(0, Number(duration) || 0);
-  const audio = path.join(dir, 'audio.f32');
+  const audio = path.join(work, 'audio.f32');
   // Слушаем первые 2 минуты: 3 минуты облачного ASR упираются в лимит времени.
   await run(['-nostdin', '-y', '-t', '120', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
   // Для облачного слуха режем звук на минутные куски в WAV.
@@ -112,18 +113,18 @@ async function prepare(id, duration, progress = () => {}) {
   if (nv.enabled()) {
     const secs = Math.min(120, Math.ceil(dur));
     for (let at = 0; at < secs; at += 45) {
-      const wav = path.join(dir, `audio_${at}.wav`);
+      const wav = path.join(work, `audio_${at}.wav`);
       await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
       wavs.push(wav);
     }
   }
   // Кадров до 40: аниме-боёвки короткие, при 20 кадрах кровь легко пропустить.
   const interval = Math.min(15, Math.max(5, dur > 0 ? dur / 40 : 5));
-  await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(dir, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
+  await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
-    dir, src, audio, wavs, interval,
+    dir: work, src, audio, wavs, interval,
     audioTruncated: dur > 120,
-    frames: fs.readdirSync(path.join(dir, 'frames')).sort()
+    frames: fs.readdirSync(path.join(work, 'frames')).sort()
   };
 }
 
@@ -265,7 +266,7 @@ async function internet(meta, name) {
   } catch { return null; }
 }
 
-async function check(id, onProgress = () => {}, force = false) {
+async function check(id, onProgress = () => {}, force = false, workDir = null) {
   const started = Date.now();
   // Уже проверяли этот ролик недавно — отдаём готовый вердикт мгновенно.
   // При явной перепроверке кэш игнорируем.
@@ -285,7 +286,7 @@ async function check(id, onProgress = () => {}, force = false) {
   const meta = await ytdlp('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
-  const pre = await timed('download', () => prepare(id, meta.duration, onProgress));
+  const pre = await timed('download', () => prepare(id, meta.duration, onProgress, workDir));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
   const [heard, seen] = await Promise.all([
@@ -359,7 +360,10 @@ async function check(id, onProgress = () => {}, force = false) {
     timings,
     tookSec: Math.round((Date.now() - started) / 1000),
   };
-  try { fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(out, null, 2)); } catch {}
+  try {
+    fs.mkdirSync(path.join(WORK, id), { recursive: true });
+    fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(out, null, 2));
+  } catch {}
   // Видео/кадры/звук больше не нужны — оставляем только отчёт.
   try {
     fs.rmSync(path.join(pre.dir, 'frames'), { recursive: true, force: true });
