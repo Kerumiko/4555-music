@@ -58,8 +58,29 @@ document.body.appendChild(media);
 let yt = null, ytReady = false;
 let cur = null, engine = null, loadedId = null, loadedYoutubeId = '';
 let queue = [], skew = 0, noticeTimer = null;
-let lastAppliedAt = -Infinity, lastSig = null;
+let lastAppliedAt = -Infinity, lastSig = null, lastVerdictAt = 0;
 const sent = new Set();
+
+// Вердикт проверки прямо в эфире: что нашли и оценка риска.
+function showVerdict(v) {
+  let box = document.getElementById('verdictBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'verdictBox';
+    box.style.cssText = 'position:fixed;left:28px;top:28px;z-index:90;max-width:640px;' +
+      'padding:14px 20px;border-radius:14px;font:600 26px/1.35 system-ui,sans-serif;' +
+      'background:rgba(8,10,18,.9);color:#dff;box-shadow:0 8px 30px rgba(0,0,0,.6)';
+    document.body.appendChild(box);
+  }
+  const title = v.state === 'clean' ? '✓ ПРОВЕРКА: чисто' :
+    v.state === 'flagged' ? '⚠ ОТКЛОНЕНО модератором' : '⚠ ПРОВЕРКА НЕ ЗАВЕРШЕНА';
+  const why = v.reasons && v.reasons.length ? ' · ' + v.reasons.join(' · ') : '';
+  box.textContent = `${title}${why} · риск ~${v.risk || 0}% (оценка ИИ)`;
+  box.style.border = v.state === 'clean' ? '2px solid #35d6a4' : '2px solid #ff6b6b';
+  box.hidden = false;
+  clearTimeout(box._t);
+  box._t = setTimeout(() => { box.hidden = true; }, v.state === 'clean' ? 9000 : 18000);
+}
 
 // сообщаем серверу о старте/конце — иначе очередь не двигается
 function report(action) {
@@ -324,6 +345,10 @@ function stateSignature(now, next) {
 }
 function applyState(s) {
   if (!s) return;
+  if (s.verdict && s.verdict.at && s.verdict.at !== lastVerdictAt) {
+    lastVerdictAt = s.verdict.at;
+    showVerdict(s.verdict);
+  }
   const at = n(s.serverNow);
   if (at < lastAppliedAt) return;                    // устаревший снимок
   if (at > 0) skew = at - Date.now();

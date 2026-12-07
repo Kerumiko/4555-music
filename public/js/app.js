@@ -74,6 +74,14 @@ const DEEP_STAGE = {
   cached: 'беру готовую проверку'
 };
 
+function deepRisk(d) {
+  const all = (d.reasons || []).join(' ').toLowerCase();
+  let r = d.state === 'clean' ? 2 : d.state === 'error' ? 15 : 45;
+  if (/adult|порно|нагот|extrem|наци|террор|drugs|нарко/.test(all)) r += 25;
+  if (/gambling|казино|ставк|violence|насили|кровь|politics|политик/.test(all)) r += 10;
+  return Math.min(95, r);
+}
+
 function deepLabel(item) {
   const d = item.deep;
   if (!d) return '';
@@ -83,9 +91,9 @@ function deepLabel(item) {
     const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
     return `👀 ${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
   }
-  if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск');
-  if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка');
-  if (d.state === 'clean') return '✓ проверен кадры+звук' + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
+  if (d.state === 'flagged') return '⚠ досмотр: ' + (d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
+  if (d.state === 'error') return '⚠ досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
+  if (d.state === 'clean') return '✓ проверен кадры+звук · риск ~' + deepRisk(d) + '%' + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
 }
 
