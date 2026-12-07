@@ -101,6 +101,7 @@ async function prepare(id, duration, progress = () => {}) {
     fs.renameSync(path.join(dir, alt), src);
   }
   progress('split');
+  const dur = Math.max(0, Number(duration) || 0);
   const audio = path.join(dir, 'audio.f32');
   // Слушаем первые 2 минуты: 3 минуты облачного ASR упираются в лимит времени.
   await run(['-nostdin', '-y', '-t', '120', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
@@ -115,7 +116,6 @@ async function prepare(id, duration, progress = () => {}) {
     }
   }
   // Кадров не больше 20 на ролик: интервал растягивается под длительность.
-  const dur = Math.max(0, Number(duration) || 0);
   const interval = Math.min(30, Math.max(5, dur > 0 ? dur / 20 : 5));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(dir, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
