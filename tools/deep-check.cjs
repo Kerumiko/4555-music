@@ -70,7 +70,9 @@ function scan(text) {
   for (const [cat, words] of Object.entries(CATS)) {
     const hits = [];
     for (const w of words) {
-      const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}])', 'u');
+      // Для мата ищем по основе: «жоп» ловит жопа/жопки/жопкой и т.п.
+      const stem = cat === 'profanity' && w.length >= 3;
+      const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (stem ? '' : '(?![\\p{L}])'), 'u');
       if (re.test(low)) hits.push(w);
     }
     if (hits.length) out[cat] = [...new Set(hits)];
@@ -210,6 +212,42 @@ async function look(framesDir, files, onFrame = () => {}, interval = 3) {
   return { hits, frames: perFrame.length, sample: perFrame.slice(0, 5) };
 }
 
+// ---------- интернет: реальный поиск по названию/каналу/словам из песни ----------
+async function webSearch(meta, heard) {
+  const clean = s => String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&[a-z#0-9]+;/gi, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const risky = /(18\s*\+|лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест)/i;
+  const queries = [
+    `${meta.title || ''} ${meta.channel || ''}`.trim(),
+    `${meta.title || ''} 18+ лоли хентай`.trim(),
+    String(heard || '').split(/[.!?]/).slice(0, 2).join(' ').trim()
+  ].filter(q => q.length > 4).slice(0, 3);
+  const found = [];
+  for (const q of queries) {
+    try {
+      const r = await fetch('https://www.bing.com/search?q=' + encodeURIComponent(q), {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36' },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!r.ok) continue;
+      let text = clean(await r.text());
+      // Bing эхо-повторяет сам запрос в строке поиска — убираем его, иначе
+      // слово «18+» из названия ложно сработает как находка.
+      const qn = q.toLowerCase().replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      text = text.replace(new RegExp(qn, 'gi'), ' ');
+      const m = text.match(risky);
+      if (m) {
+        const at = text.toLowerCase().indexOf(m[0].toLowerCase());
+        found.push({ query: q.slice(0, 90), match: m[0], snippet: text.slice(Math.max(0, at - 90), at + 130).slice(0, 240) });
+      }
+    } catch {}
+  }
+  return found;
+}
+
 // ---------- интернет ----------
 async function internet(meta, name) {
   const author = String(name || meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
@@ -279,8 +317,10 @@ async function check(id, onProgress = () => {}, force = false) {
     } catch {}
   }
 
+  const web = await timed('web', () => webSearch(meta, heard.text));
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);
+  const webFlags = web.length ? { adult: web.slice(0, 3).map(w => `интернет: ${w.match} — «${w.snippet}»`) } : {};
   // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
   // слова, модель — смысловые нарушения и скандалы в статье об авторе.
   let aiFlags = {};
@@ -291,7 +331,7 @@ async function check(id, onProgress = () => {}, force = false) {
     );
   } catch {}
   const flags = {};
-  for (const src of [textFlags, audioFlags, aiFlags, seen.hits]) {
+  for (const src of [textFlags, audioFlags, webFlags, aiFlags, seen.hits]) {
     for (const [cat, v] of Object.entries(src)) {
       flags[cat] = flags[cat] || [];
       flags[cat].push(...(Array.isArray(v) ? v : [v]));
@@ -314,7 +354,7 @@ async function check(id, onProgress = () => {}, force = false) {
     frames: seen.frames,
     eyes: seen.model || 'clip',
     textFlags, audioFlags, aiFlags, frameFlags: seen.hits,
-    internet: net,
+    internet: net, web,
     reasons, verdict,
     timings,
     tookSec: Math.round((Date.now() - started) / 1000),
@@ -337,7 +377,7 @@ async function warm() {
   if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
 }
 
-module.exports = { check, warm };
+module.exports = { check, warm, webSearch };
 
 if (require.main === module) {
   const id = process.argv[2];
