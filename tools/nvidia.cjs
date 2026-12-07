@@ -142,7 +142,7 @@ async function checkText(text, snippet = '') {
 const PROMPT =
   'Ты модератор стрима. Посмотри кадры и для каждого определи опасные категории:\n' +
   'adult — порно, нагота, откровенное бельё, секс;\n' +
-  'violence — кровь, раны, трупы, драки, оружие, убийство;\n' +
+  'violence — кровь, раны, трупы, драки, оружие, убийство, аниме-боёвка с ранению и кровью;\n' +
   'smoking — сигареты, вейп, кальян, табак;\n' +
   'alcohol — пиво, вино, водка, бутылки с алкоголем;\n' +
   'drugs — наркотики, шприцы, употребление;\n' +
@@ -212,10 +212,10 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
   if (!files.length) return { hits: {}, frames: 0, model: 'nvidia' };
 
   // Не больше 24 кадров и не больше 6 в одном запросе.
-  const maxFrames = 24;
+  const maxFrames = 40;
   const step = Math.max(1, Math.ceil(files.length / maxFrames));
   const picked = files.filter((_, i) => i % step === 0);
-  const batchSize = 6;
+  const batchSize = 8;
   const batches = [];
   for (let i = 0; i < picked.length; i += batchSize)
     batches.push({ files: picked.slice(i, i + batchSize), offset: i });

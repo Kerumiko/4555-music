@@ -117,8 +117,8 @@ async function prepare(id, duration, progress = () => {}) {
       wavs.push(wav);
     }
   }
-  // Кадров не больше 20 на ролик: интервал растягивается под длительность.
-  const interval = Math.min(30, Math.max(5, dur > 0 ? dur / 20 : 5));
+  // Кадров до 40: аниме-боёвки короткие, при 20 кадрах кровь легко пропустить.
+  const interval = Math.min(15, Math.max(5, dur > 0 ? dur / 40 : 5));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(dir, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
     dir, src, audio, wavs, interval,
