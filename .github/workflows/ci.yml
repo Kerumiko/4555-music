@@ -17,5 +17,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Check undefined variables
+        run: npm run lint
       - name: Run test suite
         run: npm test

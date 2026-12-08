@@ -104,6 +104,24 @@ test('трек не стартует, пока идёт проверка; ста
   } finally { s.stop(); }
 });
 
+test('флаг ручного одобрения не даёт боту пропустить трек самому', async () => {
+  const s = await boot();
+  try {
+    const set = await s.api('/api/settings', {
+      method: 'POST',
+      body: JSON.stringify({ cooldownSec: 0, requireModeration: true, botManualApprove: true })
+    }, s.cookie);
+    assert.equal(set.status, 200);
+    assert.equal(set.body.settings.botManualApprove, true);
+    const state = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(state.body.settings.botManualApprove, true);
+
+    const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+    assert.match(q, /if \(ctx\.s\.botManualApprove\) return/,
+      'бот не должен авто-одобрять, пока включён ручной флаг канала');
+  } finally { s.stop(); }
+});
+
 test('пропуск запоминает, кто и откуда снял трек', async () => {
   const s = await boot();
   try {

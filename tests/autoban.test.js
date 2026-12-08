@@ -8,7 +8,6 @@ const path = require('node:path');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'lib', 'queue.js'), 'utf8');
 const BODY = SRC.match(/const AUTO_BAN = \[([\s\S]*?)\n\];/)[1];
-// eslint-disable-next-line no-eval
 const AUTO_BAN = eval('const AUTO_BAN = [' + BODY + '\n]; AUTO_BAN');
 const HARD = (SRC.match(/const AUTO_HARD = new Set\(\[([\s\S]*?)\]\)/) || [, ''])[1];
 

@@ -106,7 +106,8 @@ async function tick() {
   if (wss === published) return;
   const ok = await check(wss);
   if (!ok) { log(`туннель ${wss} не достучался до OBS`); return; }
-  const r = await fetch(`${PUBLIC_URL}/api/obs/tunnel`, {
+  // Узкий маршрут агента: ключ бота не работает на админском /api/obs/tunnel.
+  const r = await fetch(`${PUBLIC_URL}/api/obs/tunnel/publish`, {
     method: 'PUT',
     headers: { 'x-bot-key': BOT_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ url: wss })

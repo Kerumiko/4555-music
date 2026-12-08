@@ -118,6 +118,7 @@
         <div class="settings-block" id="sp-moder">
           <div class="subpage-head"><h3>Модерация</h3></div>
           <div class="panel" id="qAdminWrap" hidden>
+            <div class="admin-title">Панель владельца · настройки твоего канала</div>
             <div class="row between">
               <div class="grow">
                 <div class="strong" id="adminModMode">…</div>
@@ -156,7 +157,9 @@
               </div>
               <button class="sm" id="btnMod">Переключить</button>
             </div>
-            <div class="admin-block">
+            <label class="field check" id="manualApproveWrap"><input id="setManualApprove" type="checkbox"><span class="check-txt">При включённом боте всё равно ждать моего одобрения</span></label>
+            <div class="hint">Бот проверяет баны и цензуру, но чистые заказы не уходят в эфир без твоего «Одобрить».</div>
+            <div class="admin-block" id="botBlock">
               <div class="row between">
                 <div class="grow">
                   <div class="strong">Бот-модератор 4555_bot</div>
@@ -164,8 +167,8 @@
                 </div>
                 <span class="pill" id="botPill">—</span>
               </div>
-              <div class="hint">Когда бот включён, он сам проверяет заказ по банам и цензуре: чистые идут в эфир без ручной проверки, нарушающие — отклоняются. Выключение мгновенно запрещает боту вход и отключает его служебный ключ.</div>
-              <div class="mt"><button class="sm" id="btnBotToggle">Включить / выключить</button></div>
+              <div class="hint">Глобальный выключатель: действует на все каналы. Когда бот включён, он проверяет заказы по банам и цензуре; выключение мгновенно запрещает ему вход и отключает служебный ключ.</div>
+              <div class="mt"><button class="sm" id="btnBotToggle">Включить бота</button></div>
             </div>
           </div>
         </div>

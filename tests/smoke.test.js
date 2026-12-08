@@ -94,3 +94,11 @@ test('local state file cannot overwrite KV in production', () => {
   assert.match(s, /if \(!LOCAL_STATE\) return null/, 'readLocal must be gated');
   assert.match(s, /отказываюсь стартовать с пустым состоянием/, 'must fail instead of wiping KV');
 });
+
+test('fallback URLs and tracker URLs are canonicalized to YouTube', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.ok(/ytId\(String\(u \|\| ''\)\.trim\(\)\)/.test(q),
+    'only the 11-character YouTube id may survive into a stored URL');
+  assert.ok(/\.map\(id => `https:\/\/www\.youtube\.com\/watch\?v=\$\{id\}`\)/.test(q),
+    'fallback and tracker must receive youtube.com/watch?v=<id>, not a raw string');
+});

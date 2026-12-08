@@ -331,23 +331,29 @@ function render(s) {
   if (s.settings) {
     const on = !!s.settings.requireModeration;
     const botOn = !!(s.bot && s.bot.enabled);
+    const manual = !!s.settings.botManualApprove;
     $('#modHint').textContent = botOn
-      ? 'бот 4555 проверяет автоматически — ручное одобрение не нужно'
+      ? (manual ? 'бот проверяет, но чистые заказы ждут твоего одобрения'
+                : 'бот проверяет автоматически — ручное одобрение не нужно')
       : (on ? 'включена — заказы ждут одобрения' : 'выключена — заказы сразу попадают в очередь');
     const b = $('#btnMod');
-    b.textContent = botOn ? 'Бот активен' : (on ? 'Выключить' : 'Включить');
-    b.className = 'sm ' + (botOn || on ? '' : 'ok');
-    b.disabled = botOn;
+    // Кнопка показывает ДЕЙСТВИЕ и всегда доступна, даже когда бот включён:
+    // владелец может включить ручное одобрение, не выключая бота.
+    b.textContent = on ? 'Выключить' : 'Включить';
+    b.className = 'sm ' + (on ? '' : 'ok');
+    b.disabled = false;
+    setCheck('#setManualApprove', manual);
     const am = $('#adminModMode');
     if (am) {
-      am.textContent = botOn ? 'Бот-модератор — ВКЛ' : (on ? 'Ручная проверка — ВКЛ' : 'Авто — без проверки');
-      am.style.color = (botOn || !on) ? '#8df0bb' : '#ffd88a';
+      am.textContent = `Бот: ${botOn ? 'ВКЛ' : 'ВЫКЛ'} · ручная проверка: ${on ? 'ВКЛ' : 'ВЫКЛ'}`;
+      am.style.color = on ? '#8df0bb' : '#ffd88a';
       $('#adminModHint').textContent = botOn
-        ? 'Бот сам проверяет баны и цензуру: чистые заказы идут в эфир сразу.'
+        ? (manual ? 'Бот проверяет, но без твоего одобрения трек не выйдет в эфир.'
+                  : 'Бот проверяет баны и цензуру: чистые заказы идут в эфир сразу.')
         : (on ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
               : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.');
       const ab = $('#btnAdminMod');
-      ab.textContent = on ? 'Выключить проверку' : 'Включить проверку';
+      ab.textContent = on ? 'Выключить ручную проверку' : 'Включить ручную проверку';
       ab.className = 'sm ' + (on ? '' : 'ok');
     }
     setField('#rewardName', s.settings.rewardName || '');
@@ -858,6 +864,12 @@ function toggleModeration(btn) {
   });
 }
 $('#btnMod').addEventListener('click', () => toggleModeration($('#btnMod')));
+// Отдельный флаг: бот проверяет, но финальное слово остаётся за стримером.
+$('#setManualApprove').addEventListener('change', e => withButton(e.target, async () => {
+  await api('/api/settings', { method: 'POST', body: JSON.stringify({ botManualApprove: e.target.checked }) });
+  toast(e.target.checked ? 'Бот проверяет, но ждёт твоего одобрения' : 'Бот снова пропускает чистые заказы сам');
+  scheduleLoad();
+}));
 $('#btnBotToggle').addEventListener('click', () => withButton($('#btnBotToggle'), async () => {
   const cur = await api('/api/bot/status');
   const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.enabled }) });
@@ -885,6 +897,7 @@ async function loadBotStatus() {
     const d = await api('/api/bot/status');
     $('#botPill').textContent = d.enabled ? 'бот: включён' : 'бот: выключен';
     $('#botPill').className = 'pill ' + (d.enabled ? 'on' : 'off');
+    $('#btnBotToggle').textContent = d.enabled ? 'Выключить бота' : 'Включить бота';
     $('#botHint').textContent = `логин ${d.username} · права ${d.role} · ${d.enabled ? 'работает' : 'отключён'}`;
   } catch { $('#botPill').textContent = 'бот: нет доступа'; }
 }
@@ -1014,6 +1027,8 @@ async function init() {
   paintTheme();
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
+  // Глобальный выключатель бота admin-only; обычный зритель его не трогает.
+  $('#botBlock').hidden = me.role !== 'owner';
   if (me.role === 'owner') {
     $('#navOwner').hidden = false;
     $('#sec-owner').hidden = false;
@@ -1030,9 +1045,12 @@ async function init() {
     // Пароль OBS намеренно не восстанавливается: только память страницы.
   } catch {}
   // Адрес сетевого туннеля к OBS обновляет tools/obs-tunnel.cjs.
-  api('/api/obs/tunnel').then(r => {
-    if (r && r.url && !$('#obsUrl').value) $('#obsUrl').value = r.url;
-  }).catch(() => {});
+  // Маршрут админский — обычному зрителю он не нужен.
+  if (me.role === 'owner') {
+    api('/api/obs/tunnel').then(r => {
+      if (r && r.url && !$('#obsUrl').value) $('#obsUrl').value = r.url;
+    }).catch(() => {});
+  }
 
   load();
 

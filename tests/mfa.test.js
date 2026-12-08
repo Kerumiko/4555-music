@@ -128,14 +128,58 @@ test('bot key has no owner powers and cannot log in with a password', async () =
       'диагностика каналов — только владелец');
     assert.equal((await s.api('/api/mfa/status', {}, null, 'k')).status, 401,
       '2FA боту недоступна');
+    assert.equal((await asBot('/api/mfa/setup')).status, 403,
+      'бот не может менять 2FA владельца');
+    assert.equal((await s.api('/api/obs/tunnel', {}, null, 'k')).status, 403,
+      'адрес OBS — только владелец');
+    assert.equal((await s.api('/api/obs/tunnel', {
+      method: 'PUT', body: JSON.stringify({ url: 'wss://evil.test' })
+    }, null, 'k')).status, 403, 'бот не может менять адрес OBS через админ-маршрут');
+    assert.equal((await s.api('/api/store/status', {}, null, 'k')).status, 403,
+      'диагностика хранилища — только владелец');
 
     // При этом свои служебные маршруты бот сохраняет.
     assert.equal((await s.api('/api/deep/next', {}, null, 'k')).status, 200);
+    assert.equal((await s.api('/api/obs/tunnel/publish', {
+      method: 'PUT', body: JSON.stringify({ url: 'wss://tunnel.test' })
+    }, null, 'k')).status, 200, 'агент должен публиковать адрес своего туннеля');
 
     // Пароль сервисного аккаунта не должен пускать в панель.
     const login = await s.api('/api/auth/login', {
       method: 'POST', body: JSON.stringify({ username: '4555_bot', password: 'p' })
     });
     assert.equal(login.status, 403);
+  } finally { s.stop(); }
+});
+
+test('owner can grant coins: admin log must not reference an undefined user', async () => {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');
+  const s = await boot({
+    users: {
+      users: [{
+        id: 'ownercoins', username: 'coinowner', lower: 'coinowner', role: 'owner',
+        provider: 'local', passHash, createdAt: Date.now()
+      }],
+      sessions: []
+    },
+    _meta: { savedAt: Date.now() }
+  });
+  try {
+    const login = await s.api('/api/auth/login', {
+      method: 'POST', body: JSON.stringify({ username: 'coinowner', password: 'pass12345' })
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.cookies.match(/sid=[^;]+/)[0];
+    const reg = await s.api('/api/auth/register', {
+      method: 'POST', body: JSON.stringify({ username: 'victim', password: 'pass12345' })
+    });
+    assert.equal(reg.status, 200);
+
+    const grant = await s.api('/api/admin/coins', {
+      method: 'POST', body: JSON.stringify({ username: 'victim', amount: 100 })
+    }, cookie);
+    assert.equal(grant.status, 200);
+    assert.equal(grant.body.after, 100);
   } finally { s.stop(); }
 });

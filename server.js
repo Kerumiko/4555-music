@@ -121,7 +121,6 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 // бот нужен только для /api/deep/* и служебных туннелей.
 const isOwner = u => !!u && u.role === 'owner';
 const isBot = u => !!u && u.role === 'bot';
-const isAdmin = u => isOwner(u) || isBot(u);
 const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
@@ -730,23 +729,31 @@ app.post('/api/bot/toggle', (req, res) => {
   res.json({ ok: true, enabled: botCfg.enabled });
 });
 
-// Сетевой адрес OBS (wss-туннель). Пишет локальный tools/obs-tunnel.cjs,
-// читает панель, чтобы кнопка «Подключить к OBS» работала не только с этого ПК.
-app.get('/api/obs/tunnel', (req, res) => {
-  const u = currentUser(req);
-  if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  // Пишет локальный агент (бот), читает владелец в панели.
-  if (!isAdmin(u)) return res.status(403).json({ error: 'Только владелец' });
-  res.json({ url: String(store.get('obsTunnel', '') || '') });
-});
-app.put('/api/obs/tunnel', (req, res) => {
-  const u = currentUser(req);
-  if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (!isAdmin(u)) return res.status(403).json({ error: 'Только владелец' });
+// Сетевой адрес OBS (wss-туннель). Читает и меняет только владелец в панели.
+// Локальный агент публикует адрес через отдельный узкий маршрут ниже — так
+// ключ бота не даёт ни читать настройки, ни трогать чужие маршруты владельца.
+const publishTunnelUrl = (req, res) => {
   const url = String(req.body.url || '').trim();
   if (url && !/^wss?:\/\/\S+$/i.test(url)) return res.status(400).json({ error: 'Нужен адрес wss://…' });
   store.set('obsTunnel', url);
   res.json({ ok: true, url });
+};
+app.get('/api/obs/tunnel', (req, res) => {
+  const u = currentUser(req);
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  res.json({ url: String(store.get('obsTunnel', '') || '') });
+});
+app.put('/api/obs/tunnel', (req, res) => {
+  const u = currentUser(req);
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  publishTunnelUrl(req, res);
+});
+// Единственное, что может сервисный ключ в этом блоке, — сообщить адрес
+// поднятого туннеля. Маршрут намеренно отделён от админского /api/obs/tunnel.
+app.put('/api/obs/tunnel/publish', (req, res) => {
+  const u = currentUser(req);
+  if (!isBot(u)) return res.status(403).json({ error: 'Только сервисный агент' });
+  publishTunnelUrl(req, res);
 });
 
 app.get('/api/store/status', (req, res) => {
