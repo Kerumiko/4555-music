@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — панель</title>
-<link rel="stylesheet" href="/css/theme.css?v=20261208g">
-<script src="/js/common.js?v=20261208g" defer></script>
-<script src="/js/app.js?v=20261208g" defer></script>
+<link rel="stylesheet" href="/css/theme.css?v=__ASSET_VERSION__">
+<script src="/js/common.js?v=__ASSET_VERSION__" defer></script>
+<script src="/js/app.js?v=__ASSET_VERSION__" defer></script>
 </head>
 <body class="page-app">
 
@@ -129,6 +129,22 @@
               <div class="admin-block">
                 <div class="admin-title">На проверке — все каналы</div>
                 <div class="list" id="adminPendingBox" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="admin-block">
+              <div class="admin-title">Двухфакторная защита входа (2FA)</div>
+              <div class="muted" id="mfaStatus">…</div>
+              <div class="row" style="margin-top:8px">
+                <button class="sm" id="btnMfaSetup">Настроить</button>
+                <button class="sm" id="btnMfaDisable" hidden>Выключить</button>
+              </div>
+              <div id="mfaSetupWrap" hidden>
+                <div class="muted" style="margin-top:8px">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
+                <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
+                <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
+                <input id="mfaSetupCode" inputmode="numeric" placeholder="Код из приложения" style="margin-top:8px;width:100%">
+                <button class="sm" id="btnMfaEnable" style="margin-top:6px">Включить 2FA</button>
+                <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
               </div>
             </div>
           </div>

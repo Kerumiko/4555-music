@@ -29,10 +29,17 @@ $('#form').addEventListener('submit', async e => {
     const r = await fetch('/api/auth/' + mode, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: $('#u').value.trim(), password: $('#p').value })
+      body: JSON.stringify({
+        username: $('#u').value.trim(), password: $('#p').value,
+        code: $('#mfaCode').value.trim()
+      })
     });
     const d = await r.json().catch(() => null);
     if (r.ok) { location.href = '/app'; return; }
+    if (d && d.mfa) {
+      $('#mfaBox').hidden = false;
+      $('#mfaCode').focus();
+    }
     $('#msg').textContent = (d && d.error) || 'Сервер вернул некорректный ответ. Попробуй ещё раз.';
     $('#msg').className = 'msg';
   } catch {
@@ -57,3 +64,23 @@ if (err) $('#msg').textContent = ERR[err] || 'Не удалось войти ч�
 // Уникальный адрес — браузер не подсунет закешированный редирект со старым state.
 const tw = $('#twitchLogin');
 tw.addEventListener('click', () => { tw.href = '/auth/twitch?_=' + Date.now(); });
+
+// Возврат из Twitch у владельца с включённым 2FA: ждём второй фактор.
+const mfaToken = new URLSearchParams(location.search).get('mfa');
+if (mfaToken) {
+  $('#mfaBox').hidden = false;
+  $('#msg').textContent = 'Введи код из приложения аутентификации';
+  $('#mfaSubmit').addEventListener('click', async () => {
+    const btn = $('#mfaSubmit');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/mfa/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: mfaToken, code: $('#mfaCode').value.trim() })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok) { location.href = '/app'; return; }
+      $('#msg').textContent = (d && d.error) || 'Не удалось подтвердить код';
+    } finally { btn.disabled = false; }
+  });
+}

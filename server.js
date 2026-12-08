@@ -9,6 +9,9 @@ const scrypt = promisify(crypto.scrypt);
 const http = require('http');
 const store = require('./lib/store-cloud');
 const { LoginLimiter, createStoreBackend } = require('./lib/login-limiter');
+const assets = require('./lib/assets.cjs');
+const instance = require('./lib/instance.cjs');
+const mfa = require('./lib/mfa.cjs');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -23,12 +26,50 @@ const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 // ---------- хранилище ----------
 async function main() {
   await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
+
+  // Один активный процесс: EventSub и очередь живут в памяти. Если другой
+  // инстанс ещё держит KV-аренду, ждём его ухода, а не запускаемся параллельно.
+  let lease = null;
+  if (process.env.DISABLE_INSTANCE_GUARD !== '1') {
+    for (let i = 0; i < 20; i++) {
+      lease = instance.claim(store);
+      if (lease.ok) break;
+      console.warn(`[instance] другой процесс жив ещё ~${lease.retryInSec} с, ждём (${i + 1}/20)`);
+      await new Promise(r => setTimeout(r, 1000));
+    }
+    if (!lease.ok) {
+      console.error('[instance] KV уже занят другим инстансом — выхожу, чтобы не разойтись по состоянию');
+      process.exit(1);
+    }
+    console.log(`[instance] аренда получена: ${lease.id}`);
+  }
+
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
   const { mountQueue, ensurePlayerKey, setBotEnabled } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
   let db = store.get('users', { users: [], sessions: [] });
   function saveDb() { store.set('users', db); }
+
+  // 2FA владельца: TOTP (RFC 6238) без внешнего сервиса и платных ключей.
+  let mfaCfg = store.get('mfa', {}) || {};
+  const saveMfa = () => store.set('mfa', mfaCfg);
+  const mfaFor = id => (mfaCfg[id] && mfaCfg[id].enabled ? mfaCfg[id] : null);
+  function mfaPending() {
+    const all = store.get('mfaPending', {}) || {};
+    for (const [k, v] of Object.entries(all)) if (!v || v.exp < Date.now()) delete all[k];
+    return all;
+  }
+  function checkMfa(cfg, code, recovery) {
+    if (mfa.verify(cfg.secret, code)) return { ok: true, recoveryIndex: -1 };
+    const idx = mfa.verifyRecovery(cfg.recoveryHashes || [], recovery || code);
+    return { ok: idx >= 0, recoveryIndex: idx };
+  }
+  function consumeRecovery(cfg, idx) {
+    if (idx < 0) return;
+    cfg.recoveryHashes.splice(idx, 1);
+    saveMfa();
+  }
 
   // Сервисный аккаунт модератора: создаётся при каждом старте, если его нет.
   // Пароль и служебный ключ НЕ лежат в коде: генерируются один раз и хранятся
@@ -183,32 +224,36 @@ app.use((req, res, next) => {
   res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   // /app.html раздаётся статикой раньше, чем сработает /app — закрываем сразу.
   if (req.path === '/app.html' && !currentUser(req)) return res.redirect('/');
+  // Прямые запросы к *.html тоже должны получать подставленную версию,
+  // иначе в разметке останется __ASSET_VERSION__.
+  if (/\.html$/i.test(req.path)) {
+    const name = path.basename(req.path);
+    if (/^[a-z0-9_-]+\.html$/i.test(name) && fs.existsSync(path.join(__dirname, 'public', name)))
+      return res.type('html').send(assets.html(name));
+  }
   next();
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
-// страницы
+// страницы. Версия подставляется из хеша содержимого JS/CSS — старый HTML
+// физически не может сослаться на новую версию ассетов.
+const sendHtml = (res, name) => res.type('html').send(assets.html(name));
 app.get('/', (req, res) => {
   if (currentUser(req)) return res.redirect('/app');
-  res.sendFile(path.join(__dirname, 'public', 'welcome.html'));
+  sendHtml(res, 'welcome.html');
 });
 app.get('/app', (req, res) => {
   if (!currentUser(req)) return res.redirect('/');
-  // Браузеры (особенно OBS BrowserSource) любят держать старый HTML /app
-  // в кэше. Тогда новый common.js с проверкой версии вообще не загрузится —
-  // и «обновление» никогда не наступит. Переводим на уникальный URL с
-  // версией: такой адрес физически не может быть в старом кэше.
-  const v = '20261208g';
+  const v = assets.version();
   if (String(req.query.v || '') !== v) return res.redirect('/app?v=' + v);
-  res.sendFile(path.join(__dirname, 'public', 'app.html'));
+  sendHtml(res, 'app.html');
 });
+app.get('/order', (req, res) => sendHtml(res, 'order.html'));
 
 // плеер для OBS и браузера: ключ передаётся в URL OBS (?key=...),
 // либо подтверждается по сессии владельца в браузере (см. playerAuth).
 for (const route of ['/player', '/widget', '/widget-framed']) {
-  app.get(route, (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'player.html'));
-  });
+  app.get(route, (req, res) => sendHtml(res, 'player.html'));
 }
 
 // регистрация
@@ -249,6 +294,16 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     return res.status(401).json({ error: 'Неверный логин или пароль' });
   }
   loginLimiter.clearAccountFailures(ip, username);
+  // Владелец с включённым 2FA обязан подтвердить код после пароля.
+  const cfg = mfaFor(user.id);
+  if (cfg) {
+    const code = String(req.body.code || '').trim();
+    const recovery = String(req.body.recovery || code).trim().toUpperCase();
+    const check = checkMfa(cfg, code, recovery);
+    if (!check.ok)
+      return res.status(403).json({ error: 'Нужен код из приложения аутентификации', mfa: true });
+    consumeRecovery(cfg, check.recoveryIndex);
+  }
   startSession(res, user.id);
   res.json({ user: pub(user) });
 }));
@@ -261,6 +316,74 @@ app.post('/api/auth/logout', (req, res) => {
     saveDb();
   }
   res.setHeader('Set-Cookie', 'sid=; Path=/; HttpOnly; Max-Age=0');
+  res.json({ ok: true });
+});
+
+// --- 2FA владельца ---
+app.get('/api/mfa/status', (req, res) => {
+  const u = currentUser(req);
+  if (!u) return res.status(401).json({ error: 'Нужно войти' });
+  const cfg = mfaFor(u.id);
+  res.json({
+    enabled: !!cfg,
+    recoveryLeft: cfg ? (cfg.recoveryHashes || []).length : 0,
+    isOwner: u.role === 'owner'
+  });
+});
+
+app.post('/api/mfa/setup', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  const secret = mfa.generateSecret();
+  const prev = mfaCfg[u.id] || {};
+  mfaCfg[u.id] = { ...prev, secret, enabled: false, pendingAt: Date.now() };
+  saveMfa();
+  res.json({ secret, url: mfa.otpauthUrl(secret, u.username), enabled: false });
+});
+
+app.post('/api/mfa/enable', (req, res) => {
+  const u = currentUser(req);
+  const cfg = u && mfaCfg[u.id];
+  if (!u || u.role !== 'owner' || !cfg || !cfg.secret || cfg.enabled)
+    return res.status(400).json({ error: 'Сначала создай секрет' });
+  if (!mfa.verify(cfg.secret, String(req.body.code || '').trim()))
+    return res.status(400).json({ error: 'Неверный код из приложения' });
+  const rec = mfa.generateRecoveryCodes();
+  mfaCfg[u.id] = { ...cfg, enabled: true, enabledAt: Date.now(), recoveryHashes: rec.hashes };
+  delete mfaCfg[u.id].pendingAt;
+  saveMfa();
+  res.json({ ok: true, recovery: rec.plain });
+});
+
+app.post('/api/mfa/disable', (req, res) => {
+  const u = currentUser(req);
+  const cfg = u && mfaFor(u.id);
+  if (!cfg) return res.status(400).json({ error: '2FA и так выключена' });
+  const code = String(req.body.code || '').trim();
+  const recovery = String(req.body.recovery || code).trim().toUpperCase();
+  const check = checkMfa(cfg, code, recovery);
+  if (!check.ok) return res.status(400).json({ error: 'Неверный код или резервный ключ' });
+  delete mfaCfg[u.id];
+  saveMfa();
+  res.json({ ok: true });
+});
+
+// Завершение входа через Twitch, когда владелец дополнительно включил TOTP.
+app.post('/api/mfa/verify', (req, res) => {
+  const token = String(req.body.token || '').replace(/[^a-f0-9]/gi, '').slice(0, 32);
+  const pending = mfaPending();
+  const rec = pending[token];
+  if (!rec || rec.exp < Date.now()) return res.status(400).json({ error: 'Запрос на вход устарел' });
+  const cfg = mfaFor(rec.userId);
+  if (!cfg) return res.status(400).json({ error: '2FA больше не активна' });
+  const code = String(req.body.code || '').trim();
+  const recovery = String(req.body.recovery || code).trim().toUpperCase();
+  const check = checkMfa(cfg, code, recovery);
+  if (!check.ok) return res.status(400).json({ error: 'Неверный код или резервный ключ' });
+  consumeRecovery(cfg, check.recoveryIndex);
+  delete pending[token];
+  store.set('mfaPending', pending);
+  startSession(res, rec.userId);
   res.json({ ok: true });
 });
 
@@ -392,6 +515,15 @@ async function twitchCallback(req, res) {
     };
     db.users.push(user);
     saveDb();
+  }
+  // Для владельца Twitch — первый фактор, TOTP — второй.
+  const ownerCfg = user.role === 'owner' ? mfaFor(user.id) : null;
+  if (ownerCfg) {
+    const pending = mfaPending();
+    const token = crypto.randomBytes(16).toString('hex');
+    pending[token] = { userId: user.id, exp: Date.now() + 5 * 60e3 };
+    store.set('mfaPending', pending);
+    return res.redirect('/?mfa=' + token);
   }
   startSession(res, user.id);
   res.redirect('/app');
@@ -567,6 +699,7 @@ async function shutdown(sig) {
   server.close();
   // Снимок весов «мозга» уходит в KV вместе с остальным состоянием.
   try { require('./lib/brain').save(); } catch {}
+  if (lease) lease.release();
   await store.flush();
   process.exit(0);
 }

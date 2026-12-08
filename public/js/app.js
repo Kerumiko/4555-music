@@ -986,6 +986,7 @@ async function init() {
     $('#navOwner').hidden = false;
     $('#sec-owner').hidden = false;
     loadAdmin();
+    loadMfaStatus();
   }
   showTab('sec-queue');
 
@@ -1011,4 +1012,52 @@ async function init() {
   connectApp();
   setInterval(scheduleLoad, 5000);
 }
+// 2FA владельца: настройка TOTP и резервные ключи показываются один раз.
+async function loadMfaStatus() {
+  try {
+    const s = await api('/api/mfa/status');
+    $('#mfaStatus').textContent = s.enabled
+      ? `Включена. Резервных ключей осталось: ${s.recoveryLeft}`
+      : 'Выключена. Владелец может включить код из приложения аутентификации.';
+    $('#btnMfaSetup').textContent = s.enabled ? 'Сменить секрет' : 'Настроить';
+    $('#btnMfaDisable').hidden = !s.enabled;
+  } catch (e) { $('#mfaStatus').textContent = e.message; }
+}
+
+$('#btnMfaSetup').addEventListener('click', async () => {
+  try {
+    const s = await api('/api/mfa/setup', { method: 'POST' });
+    $('#mfaSetupWrap').hidden = false;
+    $('#mfaUrl').textContent = s.url;
+    $('#mfaSecret').textContent = 'Секрет: ' + s.secret;
+    $('#mfaRecovery').textContent = '';
+    $('#mfaSetupCode').focus();
+  } catch (e) { toast(e.message); }
+});
+
+$('#btnMfaEnable').addEventListener('click', async () => {
+  try {
+    const s = await api('/api/mfa/enable', {
+      method: 'POST', body: JSON.stringify({ code: $('#mfaSetupCode').value.trim() })
+    });
+    $('#mfaRecovery').textContent = 'Сохрани резервные ключи (показ один раз): ' + s.recovery.join(' ');
+    $('#mfaSetupCode').value = '';
+    loadMfaStatus();
+    toast('2FA включена');
+  } catch (e) { toast(e.message); }
+});
+
+$('#btnMfaDisable').addEventListener('click', async () => {
+  const code = prompt('Введи код из приложения аутентификации или резервный ключ:');
+  if (!code) return;
+  try {
+    await api('/api/mfa/disable', {
+      method: 'POST', body: JSON.stringify({ code: code.trim() })
+    });
+    $('#mfaSetupWrap').hidden = true;
+    loadMfaStatus();
+    toast('2FA выключена');
+  } catch (e) { toast(e.message); }
+});
+
 init();
