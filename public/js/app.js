@@ -56,9 +56,14 @@ function submitButton(e) {
   return e.submitter || e.target.querySelector('button[type="submit"]');
 }
 
-async function loadCoins() {
+// Монеты не нужно спрашивать на каждом тике: 10 секунд достаточно, а после
+// заказа/бонуса вызываем принудительно.
+let lastCoinsAt = 0;
+async function loadCoins(force = false) {
+  if (!force && Date.now() - lastCoinsAt < 10000) return;
+  lastCoinsAt = Date.now();
   try { const d = await api('/api/currency'); $('#stCoins').textContent = num(d.balance); }
-  catch { /* банан */ }
+  catch { /* при 401 api() уже уводит на вход */ }
 }
 
 // «5:07» — человеку понятнее, чем 307.
@@ -377,7 +382,9 @@ function render(s) {
     if (tw.enabled && tw.connected) { rp.className = 'pill on'; rp.textContent = 'Twitch: подключено'; }
     else if (tw.enabled) { rp.className = 'pill'; rp.textContent = 'Twitch: переподключение'; }
     else { rp.className = 'pill off'; rp.textContent = 'Twitch: не подключён'; }
-    $('#rewardHint').textContent = tw.enabled
+    $('#rewardHint').textContent = tw.error
+      ? tw.error
+      : tw.enabled
       ? (tw.connected ? `канал ${tw.login || ''} · ${tw.rewardTitle || 'награда'} · ${num(tw.settings && tw.settings.cost)} баллов`
         : 'канал подключён, EventSub переподключается')
       : 'подключи свой Twitch-канал — зрители смогут заказывать за баллы';
@@ -496,6 +503,7 @@ $('#orderForm').addEventListener('submit', e => {
       msg.textContent = res.item && res.item.status === 'pending'
         ? 'Заказ отправлен на одобрение'
         : 'Добавлено в очередь';
+      loadCoins(true);
       scheduleLoad();
     } catch (err) {
       msg.className = 'msg';
@@ -765,7 +773,7 @@ $('#btnTwitchUnlink').addEventListener('click', () => withButton($('#btnTwitchUn
 $('#btnDaily').addEventListener('click', () => withButton($('#btnDaily'), async () => {
   const d = await api('/api/currency/daily', { method: 'POST' });
   toast(`+${d.bonus} монет — баланс ${d.balance}`);
-  loadCoins();
+  loadCoins(true);
 }));
 
 function renderSub(d, box) {
@@ -807,7 +815,7 @@ function renderSub(d, box) {
   box.querySelectorAll('[data-buy]').forEach(b => b.addEventListener('click', () => withButton(b, async () => {
     const r = await api('/api/sub/buy', { method: 'POST', body: JSON.stringify({ plan: b.dataset.buy }) });
     toast(`Подписка ${String(r.plan || '').toUpperCase()} активна! −${r.cost} монет`);
-    loadCoins();
+    loadCoins(true);
     // Переоткрыть с новыми данными: один клик에는 одна загрузка.
     subOpen = false;
     box.hidden = true;
@@ -957,6 +965,8 @@ function connectApp() {
   const ws = new WebSocket(`${proto}//${location.host}/ws`);
   ws.onopen = () => {
     wsRetries = 0;
+    // Сокет жив — события приходят сами, редкий опрос остаётся страховкой.
+    setPoll(20000);
     try { ws.send(JSON.stringify({ type: 'hello', role: 'app' })); }
     catch { /* соединение могло закрыться между onopen и send */ }
   };
@@ -964,6 +974,8 @@ function connectApp() {
   ws.onerror = () => { try { ws.close(); } catch {} };
   ws.onclose = () => {
     if (wsStopped) return;
+    // Без сокета опрос снова частый, чтобы панель не замирала.
+    setPoll(5000);
     const delay = Math.min(1000 * 2 ** wsRetries++, 30000);
     setTimeout(connectApp, delay);
   };
@@ -1022,7 +1034,13 @@ async function init() {
   }
 
   connectApp();
-  setInterval(scheduleLoad, 5000);
+  // Пока WebSocket жив, опрос редкий (20 с); без него — 5 с.
+let pollTimer = null;
+function setPoll(ms) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(scheduleLoad, ms);
+}
+setPoll(5000);
 }
 // 2FA владельца: настройка TOTP и резервные ключи показываются один раз.
 async function loadMfaStatus() {
