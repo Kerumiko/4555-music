@@ -38,9 +38,20 @@ function ensureLegacyNames(dir) {
 
 // Возвращает локальный путь, если модель уже скачана, иначе id для загрузки.
 function modelPath(name) {
-  if (mod.env) mod.env.cacheDir = MODELS;
   const dir = path.join(MODELS, 'Xenova', name);
-  return fs.existsSync(path.join(dir, 'config.json')) ? ensureLegacyNames(dir) : `Xenova/${name}`;
+  const local = fs.existsSync(path.join(dir, 'config.json'));
+  if (local) ensureLegacyNames(dir);
+  if (mod.env) {
+    mod.env.cacheDir = MODELS;
+    // Библиотека ищет модели относительно localModelPath, а абсолютный путь
+    // принимала за id репозитория и лезла на huggingface.co с локальным путём
+    // внутри URL (прогрев падал с «Could not locate file»). Отдаём id, корень
+    // задаём здесь; уже скачанные модели читаются с диска.
+    mod.env.localModelPath = MODELS;
+    mod.env.allowLocalModels = true;
+    mod.env.allowRemoteModels = true;
+  }
+  return `Xenova/${name}`;
 }
 
 module.exports = {
