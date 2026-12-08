@@ -39,7 +39,7 @@ async function main() {
       await new Promise(r => setTimeout(r, 1000));
     }
     // Render запускает новый инстанс, пока старый ещё не получил SIGTERM.
-    // После ~30 секунд ожидания забираем аренду —否则 деплой всегда падает.
+    // После ~30 секунд ожидания забираем аренду — иначе деплой всегда падает.
     if (!lease.ok) {
       console.warn('[instance] забираю аренду принудительно: новый деплой');
       lease = instance.claim(store, { force: true });
@@ -100,13 +100,16 @@ async function main() {
   if (!botUser) {
     db.users.push({
       id: crypto.randomBytes(16).toString('hex'),
-      username: BOT_NAME, lower: BOT_NAME, role: 'bot', provider: 'local',
+      username: BOT_NAME, lower: BOT_NAME, role: 'bot', provider: 'service',
       passHash: BOT_HASH, createdAt: Date.now()
     });
-  } else {
-    // Пароль и роль синхронизируем: раньше бот был owner, теперь отдельная роль.
+  } else if (String(botUser.lower || '') === BOT_NAME
+      && (!OWNER || String(botUser.lower) !== String(OWNER).toLowerCase())) {
+    // Роль и провайдер синхронизируем только у записи с точным именем бота.
+    // Если кто-то назвал владельца 4555_bot — его не трогаем.
     botUser.passHash = BOT_HASH;
     botUser.role = 'bot';
+    botUser.provider = 'service';
   }
   saveDb();
   saveBotCfg();
@@ -114,7 +117,11 @@ async function main() {
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('hex');
-const isOwner = u => !!u && (u.role === 'owner' || u.role === 'bot');
+// Владелец и бот — разные роли. needOwner должен отказывать боту:
+// бот нужен только для /api/deep/* и служебных туннелей.
+const isOwner = u => !!u && u.role === 'owner';
+const isBot = u => !!u && u.role === 'bot';
+const isAdmin = u => isOwner(u) || isBot(u);
 const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
@@ -181,14 +188,38 @@ function currentUser(req) {
 // За Cloudflare + Render req.ip часто оказывается IP самого прокси — тогда
 // лимит на IP бьёт по всем зрителям сразу. Cloudflare передаёт настоящий адрес
 // в cf-connecting-ip и помечает запрос заголовком cf-ray.
+// Заголовок можно подделать при прямом заходе на адрес Render. Поэтому:
+// Worker, который проксирует запросы, добавляет x-origin-auth: <секрет> и
+// x-client-ip: <cf-connecting-ip>. Верим x-client-ip только при совпадении
+// секрета, иначе берём реальный TCP-адрес сокета.
+const ORIGIN_SECRET = String(process.env.ORIGIN_SECRET || '').trim();
 function clientIp(req) {
+  if (ORIGIN_SECRET) {
+    const given = String(req.get('x-origin-auth') || '');
+    if (given && safeEqualStr(given, ORIGIN_SECRET)) {
+      const fromWorker = String(req.get('x-client-ip') || '').split(',')[0].trim();
+      if (fromWorker) return fromWorker.slice(0, 80);
+    }
+  }
   const cf = req.headers['cf-ray'] && req.headers['cf-connecting-ip'];
-  return String(cf || req.ip || '').trim().slice(0, 80);
+  const direct = req.socket && req.socket.remoteAddress;
+  return String(cf || direct || req.ip || '').trim().slice(0, 80);
 }
+// Сколько живых сессий держим на одного пользователя. Документ 'users' —
+// один ключ KV с лимитом записи, поэтому массив сессий не должен расти
+// бесконечно: каждый вход добавляет запись, и при 30 вкладках это уже мусор.
+const MAX_SESSIONS_PER_USER = 10;
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  db.sessions = db.sessions.filter(s => s.exp > Date.now());
-  db.sessions.push({ hash: sha(token), userId, exp: Date.now() + SESSION_DAYS * 864e5 });
+  const now = Date.now();
+  db.sessions = db.sessions.filter(s => s.exp > now);
+  db.sessions.push({ hash: sha(token), userId, exp: now + SESSION_DAYS * 864e5 });
+  // Свежие сессии оставляем, старые сверх лимита — выкидываем.
+  const mine = db.sessions.filter(s => s.userId === userId);
+  if (mine.length > MAX_SESSIONS_PER_USER) {
+    const drop = new Set(mine.slice(0, mine.length - MAX_SESSIONS_PER_USER).map(s => s.hash));
+    db.sessions = db.sessions.filter(s => !drop.has(s.hash));
+  }
   saveDb();
   const secure = PUBLIC_URL.startsWith('https') ? '; Secure' : '';
   res.setHeader('Set-Cookie',
@@ -282,6 +313,10 @@ app.post('/api/auth/register', wrap(async (req, res) => {
     loginLimiter.recordFailure(ip, '__register__');
     return res.status(409).json({ error: 'Такой логин уже занят' });
   }
+  // Служебные имена зарезервированы: 4555_bot — сервисный аккаунт агента,
+  // имя владельца — чтобы новый человек не выглядел как хозяин сайта.
+  if (username.toLowerCase() === BOT_NAME || username.toLowerCase() === OWNER)
+    return res.status(409).json({ error: 'Это имя зарезервировано' });
 
   const user = {
     id: newId(), username, lower: username.toLowerCase(),
@@ -306,6 +341,10 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     return res.status(429).json({ error: 'Слишком много попыток. Подожди 15 минут' });
 
   const user = db.users.find(u => u.lower === username.toLowerCase());
+  // Сервисный аккаунт входит только по x-bot-key, паролем — никогда.
+  // Иначе утёкший BOT_PASSWORD превращается в обычный вход под ботом.
+  if (user && (user.role === 'bot' || user.provider === 'service'))
+    return res.status(403).json({ error: 'Сервисный аккаунт: вход по паролю запрещён' });
   if (!user || !user.passHash || !(await checkPassword(password, user.passHash))) {
     loginLimiter.recordFailure(ip, username);
     return res.status(401).json({ error: 'Неверный логин или пароль' });
@@ -341,7 +380,8 @@ app.post('/api/auth/logout', (req, res) => {
 // --- 2FA владельца ---
 app.get('/api/mfa/status', (req, res) => {
   const u = currentUser(req);
-  if (!u) return res.status(401).json({ error: 'Нужно войти' });
+  // Бот не должен трогать 2FA: ни свою, ни владельца.
+  if (!u || u.role === 'bot') return res.status(401).json({ error: 'Нужно войти' });
   const cfg = mfaFor(u.id);
   res.json({
     enabled: !!cfg,
@@ -378,7 +418,8 @@ app.post('/api/mfa/enable', (req, res) => {
 
 app.post('/api/mfa/disable', (req, res) => {
   const u = currentUser(req);
-  const cfg = u && mfaFor(u.id);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  const cfg = mfaFor(u.id);
   if (!cfg) return res.status(400).json({ error: '2FA и так выключена' });
   const code = String(req.body.code || '').trim();
   const recovery = String(req.body.recovery || code).trim().toUpperCase();
@@ -391,6 +432,8 @@ app.post('/api/mfa/disable', (req, res) => {
 
 // Завершение входа через Twitch, когда владелец дополнительно включил TOTP.
 app.post('/api/mfa/verify', (req, res) => {
+  const caller = currentUser(req);
+  if (caller && caller.role === 'bot') return res.status(403).json({ error: 'forbidden' });
   const token = String(req.body.token || '').replace(/[^a-f0-9]/gi, '').slice(0, 32);
   const pending = mfaPending();
   const rec = pending[token];
@@ -692,13 +735,14 @@ app.post('/api/bot/toggle', (req, res) => {
 app.get('/api/obs/tunnel', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  // Пишет локальный агент (бот), читает владелец в панели.
+  if (!isAdmin(u)) return res.status(403).json({ error: 'Только владелец' });
   res.json({ url: String(store.get('obsTunnel', '') || '') });
 });
 app.put('/api/obs/tunnel', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  if (!isAdmin(u)) return res.status(403).json({ error: 'Только владелец' });
   const url = String(req.body.url || '').trim();
   if (url && !/^wss?:\/\/\S+$/i.test(url)) return res.status(400).json({ error: 'Нужен адрес wss://…' });
   store.set('obsTunnel', url);

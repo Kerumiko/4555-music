@@ -29,8 +29,15 @@ services:
         sync: false
       - key: STATE_NS
         value: home
-      # Учётка бота для /api/auth/login (x-bot-key / пароль).
+      # Учётка бота: вход только по x-bot-key (пароль отключён в /api/auth/login).
       - key: BOT_PASSWORD
         sync: false
       - key: BOT_KEY
+        sync: false
+      # 32 байта в base64: ключ AES-256-GCM для токенов Twitch в KV.
+      # Без него токены лежат открытым текстом. Потеря = переподключение каналов.
+      - key: TOKEN_KEY
+        sync: false
+      # Общий секрет с Cloudflare Worker: по нему сервер верит x-client-ip.
+      - key: ORIGIN_SECRET
         sync: false

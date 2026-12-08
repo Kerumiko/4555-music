@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
+const crypto = require('node:crypto');
 const mfa = require('../lib/mfa.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -15,11 +16,14 @@ const freePort = () => new Promise(r => {
   s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); });
 });
 
-async function boot() {
+async function boot(seed) {
   const port = await freePort();
   const tmp = n => path.join(os.tmpdir(), `mfa-${n}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const stateFile = tmp('state') + '.json';
   const brainDb = tmp('brain') + '.db';
+  // Стартовое состояние: тесту нужен готовый owner, а повышать роль через
+  // API больше нельзя — бот не должен иметь админ-прав.
+  if (seed) fs.writeFileSync(stateFile, JSON.stringify(seed));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: {
@@ -56,15 +60,24 @@ async function boot() {
 }
 
 test('owner password login requires TOTP and recovery codes work once', async () => {
-  const s = await boot();
+  const salt = crypto.randomBytes(16).toString('hex');
+  const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');
+  const s = await boot({
+    users: {
+      users: [{
+        id: 'ownermfa', username: 'mfauser', lower: 'mfauser', role: 'owner',
+        provider: 'local', passHash, createdAt: Date.now()
+      }],
+      sessions: []
+    },
+    _meta: { savedAt: Date.now() }
+  });
   try {
-    const reg = await s.api('/api/auth/register', {
+    const reg = await s.api('/api/auth/login', {
       method: 'POST', body: JSON.stringify({ username: 'mfauser', password: 'pass12345' })
     });
+    assert.equal(reg.status, 200);
     const cookie = reg.cookies.match(/sid=[^;]+/)[0];
-    assert.equal((await s.api('/api/admin/user', {
-      method: 'POST', body: JSON.stringify({ username: 'mfauser', role: 'owner' })
-    }, cookie, 'k')).status, 200);
 
     const setup = await s.api('/api/mfa/setup', { method: 'POST' }, cookie);
     assert.equal(setup.status, 200);
@@ -94,5 +107,35 @@ test('owner password login requires TOTP and recovery codes work once', async ()
     assert.equal((await login({ code: recovery })).status, 200);
     const reused = await login({ code: recovery });
     assert.equal(reused.status, 403, 'резервный ключ одноразовый');
+  } finally { s.stop(); }
+});
+
+test('bot key has no owner powers and cannot log in with a password', async () => {
+  const s = await boot();
+  try {
+    await s.api('/api/auth/register', {
+      method: 'POST', body: JSON.stringify({ username: 'victim', password: 'pass12345' })
+    });
+    const asBot = (p, body) => s.api(p, {
+      method: 'POST', body: JSON.stringify(body || {})
+    }, null, 'k');
+
+    assert.equal((await asBot('/api/admin/user', { username: 'victim', banned: true })).status, 403,
+      'бот не должен банить');
+    assert.equal((await asBot('/api/admin/coins', { username: 'victim', amount: 1000 })).status, 403,
+      'бот не должен начислять монеты');
+    assert.equal((await s.api('/api/twitch/debug', {}, null, 'k')).status, 403,
+      'диагностика каналов — только владелец');
+    assert.equal((await s.api('/api/mfa/status', {}, null, 'k')).status, 401,
+      '2FA боту недоступна');
+
+    // При этом свои служебные маршруты бот сохраняет.
+    assert.equal((await s.api('/api/deep/next', {}, null, 'k')).status, 200);
+
+    // Пароль сервисного аккаунта не должен пускать в панель.
+    const login = await s.api('/api/auth/login', {
+      method: 'POST', body: JSON.stringify({ username: '4555_bot', password: 'p' })
+    });
+    assert.equal(login.status, 403);
   } finally { s.stop(); }
 });
