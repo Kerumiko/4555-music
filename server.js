@@ -475,7 +475,7 @@ async function twitchCallback(req, res) {
     console.error('[twitch] token', tok.status, await tok.text());
     return res.redirect('/?error=twitch');
   }
-  const { access_token, refresh_token, expires_in } = await tok.json();
+  const { access_token, refresh_token, expires_in, scope } = await tok.json();
 
   const pr = await fetch('https://api.twitch.tv/helix/users', {
     headers: { Authorization: 'Bearer ' + access_token, 'Client-Id': TW_ID },
@@ -495,8 +495,13 @@ async function twitchCallback(req, res) {
       accessToken: access_token,
       refreshToken: refresh_token || '',
       expiresIn: expires_in || 0,
-      scopes: tok.scope || ''
+      scopes: scope || ''
     });
+    // Сразу фиксируем канал из профиля — не ждём следующий запрос к Helix.
+    const t = require('./lib/queue').settingsFor(owner.id).twitch || {};
+    t.broadcasterId = String(profile.id);
+    t.login = profile.login || '';
+    require('./lib/queue').saveUsettings();
     // broadcasterId подтянется в ensureBroadcaster при settingsChanged.
     twitchRewards.settingsChanged(owner.id).catch(() => {});
     console.log(`[twitch] канал подключён: ${profile.login} -> user ${owner.username}`);
