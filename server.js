@@ -168,7 +168,9 @@ function readCookies(req) {
 }
 function currentUser(req) {
   // Сервисный ключ бота даёт доступ ко всем правам владельца без сессии.
-  if (safeEqualStr(req.get('x-bot-key') || '', BOT_KEY))
+  // Пустой BOT_KEY не должен совпадать с пустым заголовком — иначе любой
+  // запрос без ключа становится «ботом».
+  if (BOT_KEY && safeEqualStr(req.get('x-bot-key') || '', BOT_KEY))
     return botCfg.enabled ? (db.users.find(u => u.lower === BOT_NAME) || null) : null;
   const token = readCookies(req).sid;
   if (!token) return null;
@@ -414,7 +416,7 @@ app.post('/api/mfa/verify', (req, res) => {
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
 // healthcheck Render.
-app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261208-3' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261208-4' }));
 
 // кто я
 app.get('/api/auth/me', (req, res) => {
