@@ -104,6 +104,36 @@ test('трек не стартует, пока идёт проверка; ста
   } finally { s.stop(); }
 });
 
+test('пропуск запоминает, кто и откуда снял трек', async () => {
+  const s = await boot();
+  try {
+    await s.api('/api/settings', {
+      method: 'POST', body: JSON.stringify({ cooldownSec: 0, requireModeration: false })
+    }, s.cookie);
+    const key = (await s.api('/api/queue', {}, s.cookie)).body.obsPlayerPath
+      .match(/key=([a-f0-9]+)/)[1];
+    await s.api(`/api/player/ping?key=${key}`, { method: 'POST' }, s.cookie);
+    await s.api('/api/queue', {
+      method: 'POST', body: JSON.stringify({ url: 'https://youtu.be/aqz-KE-bpKQ' })
+    }, s.cookie);
+
+    let cur = null;
+    for (let i = 0; i < 80; i++) {
+      const r = await s.api('/api/queue', {}, s.cookie);
+      if (r.body.now) { cur = r.body.now; break; }
+      await sleep(250);
+    }
+    assert.ok(cur, 'трек должен выйти в эфир: ' + JSON.stringify(cur));
+    await s.api('/api/queue/skip', { method: 'POST' }, s.cookie);
+    const after = await s.api('/api/queue', {}, s.cookie);
+    const skipped = (after.body.last || []).find(i => i.id === cur.id) || after.body.now;
+    assert.equal(skipped.status, 'skipped');
+    assert.equal(skipped.stopHow, 'ui');
+    assert.ok(skipped.stopBy);
+    assert.ok(skipped.finishedAt > 0);
+  } finally { s.stop(); }
+});
+
 test('настройки отдают профиль кабинета и объясняют его', async () => {
   const s = await boot();
   try {

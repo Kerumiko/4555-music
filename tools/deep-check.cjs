@@ -15,6 +15,44 @@ const nv = require('./nvidia.cjs');
 const ROOT = path.join(__dirname, '..');
 const WORK = path.join(ROOT, 'data', 'deep');
 const MODELS = path.join(ROOT, 'data', 'models');
+// YouTube время от времени требует «sign in to confirm you're not a bot».
+// Разные публичные клиенты обходят это без куки и без ключей — перебираем
+// их по порядку, сначала оставляя основное качество.
+// Практика показала: «sign in to confirm you're not a bot» появляется на
+// каждой второй попытке и проходит сама на следующей. Поэтому сначала
+// повторяем основной клиент, и только потом пробуем публичные альтернативы.
+const YT_ATTEMPTS = [
+  { client: 'default', delay: 0 },
+  { client: 'default', delay: 1500 },
+  { client: 'default', delay: 3500 },
+  { client: 'android_vr', delay: 5000 },
+  { client: 'default', delay: 6000 },
+  { client: 'mweb', delay: 7000 }
+];
+const YT_FORMAT = 'bv*[height<=360]+ba/b[height<=360]/b';
+const YT_FALLBACK_FORMAT = '18/best[height<=360]/best';
+
+async function ytFetch(url, options, limits, progress = () => {}) {
+  let last = null;
+  for (let i = 0; i < YT_ATTEMPTS.length; i++) {
+    const { client, delay } = YT_ATTEMPTS[i];
+    if (delay) await new Promise(r => setTimeout(r, delay));
+    const opts = { ...options };
+    if (process.env.YT_COOKIES_FILE) opts.cookies = process.env.YT_COOKIES_FILE;
+    if (process.env.YT_COOKIES_FROM_BROWSER) opts.cookiesFromBrowser = process.env.YT_COOKIES_FROM_BROWSER;
+    if (client !== 'default') {
+      opts.extractorArgs = { youtube: `player_client=${client}` };
+      if (opts.format) opts.format = YT_FALLBACK_FORMAT;
+    }
+    try {
+      return await ytdlp(url, opts, limits);
+    } catch (e) {
+      last = e;
+      if (i + 1 < YT_ATTEMPTS.length) progress('retry', client);
+    }
+  }
+  throw last;
+}
 
 function findFfmpeg() {
   const direct = path.join(__dirname, 'ffmpeg', 'bin', 'ffmpeg.exe');
@@ -88,16 +126,16 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
   fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
   const src = path.join(work, 'src.mp4');
   progress('download');
-  await ytdlp('https://youtu.be/' + id, {
+  await ytFetch('https://youtu.be/' + id, {
     // 144p есть не у всех роликов — тогда yt-dlp падал и трек висел.
-    format: 'bv*[height<=360]+ba/b[height<=360]/b',
+    format: YT_FORMAT,
     mergeOutputFormat: 'mp4',
     output: src,
     ffmpegLocation: FFDIR,
     noPlaylist: true,
     noWarnings: true,
     concurrentFragments: 4,
-  }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 });
+  }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 }, progress);
   if (!fs.existsSync(src)) {
     const alt = fs.readdirSync(work).find(f => /^src\./.test(f));
     if (!alt) throw new Error('не удалось скачать ролик');
@@ -284,9 +322,9 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     const s = Date.now();
     try { return await fn(); } finally { timings[name] = Math.round((Date.now() - s) / 1000); }
   };
-  const meta = await ytdlp('https://youtu.be/' + id, {
+  const meta = await ytFetch('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
-  }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
+  }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
   const pre = await timed('download', () => prepare(id, meta.duration, onProgress, workDir));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');

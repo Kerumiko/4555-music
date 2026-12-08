@@ -32,6 +32,7 @@ npm start
 | `DISABLE_TWITCH=1` | Отключает запуск Twitch/EventSub-интеграции |
 | `SKIP_YTDLP=1` | Отключает поиск через yt-dlp для локального превью |
 | `BOT_PASSWORD`, `BOT_KEY` | Необязательные явные значения для служебного аккаунта; если не заданы, приложение создаёт их и сохраняет в состоянии |
+| `YT_COOKIES_FILE`, `YT_COOKIES_FROM_BROWSER` | Необязательные cookies для `yt-dlp`, если YouTube стабильно требует вход. Файл или браузер из списка `yt-dlp --help` |
 
 Для Twitch OAuth зарегистрируйте redirect URI, совпадающий с `PUBLIC_URL/auth/callback`. Никогда не добавляйте `.env`, токены, дампы или содержимое `data/` в Git.
 
