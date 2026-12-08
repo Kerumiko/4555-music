@@ -15,7 +15,7 @@ function log(msg) {
 (async () => {
   fs.mkdirSync(MODELS, { recursive: true });
   fs.rmSync(DONE, { force: true });
-  const t = require('@xenova/transformers');
+  const t = require('./transformers.cjs');
   t.env.cacheDir = MODELS;
   t.env.remoteHost = 'https://hf-mirror.com';
   t.env.allowRemoteModels = true;
@@ -30,12 +30,12 @@ function log(msg) {
   };
 
   log('CLIP…');
-  await t.pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', {
+  await t.pipeline('zero-shot-image-classification', t.modelPath('clip-vit-base-patch32'), {
     quantized: true, progress_callback: progress
   });
   log('CLIP OK');
   log('Whisper…');
-  await t.pipeline('automatic-speech-recognition', 'Xenova/whisper-small', {
+  await t.pipeline('automatic-speech-recognition', t.modelPath('whisper-small'), {
     quantized: true, progress_callback: progress
   });
   log('WHISPER OK');

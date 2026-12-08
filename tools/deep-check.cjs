@@ -138,9 +138,9 @@ async function transcribe(audioPath, wavFiles) {
   if (nv.enabled() && wavFiles && wavFiles.length) {
     try { return await nv.transcribe(wavFiles); } catch {}
   }
-  const { pipeline, env } = require('@xenova/transformers');
+  const { pipeline, env, modelPath } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
+  if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
   const asr = _asr;
   const buf = fs.readFileSync(audioPath);
   const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
@@ -182,9 +182,9 @@ const RISK = {
 };
 
 async function look(framesDir, files, onFrame = () => {}, interval = 3) {
-  const { pipeline, env } = require('@xenova/transformers');
+  const { pipeline, env, modelPath } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_clip) _clip = await pipeline('zero-shot-image-classification', 'Xenova/clip-vit-base-patch32', { quantized: true });
+  if (!_clip) _clip = await pipeline('zero-shot-image-classification', modelPath('clip-vit-base-patch32'), { quantized: true });
   const clip = _clip;
   const hits = {};
   const perFrame = [];
@@ -380,9 +380,9 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
 
 // Прогрев: заранее поднять модель речи, чтобы первый трек не ждал загрузки.
 async function warm() {
-  const { pipeline, env } = require('@xenova/transformers');
+  const { pipeline, env, modelPath } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_asr) _asr = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', { quantized: true });
+  if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
 }
 
 module.exports = { check, warm, webSearch };

@@ -8,6 +8,7 @@ const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const http = require('http');
 const store = require('./lib/store-cloud');
+const { LoginLimiter, createStoreBackend } = require('./lib/login-limiter');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -22,6 +23,7 @@ const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 // ---------- хранилище ----------
 async function main() {
   await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
+  const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
   const { mountQueue, ensurePlayerKey, setBotEnabled } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
@@ -124,6 +126,13 @@ function currentUser(req) {
   if (!s || s.exp < Date.now()) return null;
   return db.users.find(u => u.id === s.userId) || null;
 }
+// За Cloudflare + Render req.ip часто оказывается IP самого прокси — тогда
+// лимит на IP бьёт по всем зрителям сразу. Cloudflare передаёт настоящий адрес
+// в cf-connecting-ip и помечает запрос заголовком cf-ray.
+function clientIp(req) {
+  const cf = req.headers['cf-ray'] && req.headers['cf-connecting-ip'];
+  return String(cf || req.ip || '').trim().slice(0, 80);
+}
 function startSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   db.sessions = db.sessions.filter(s => s.exp > Date.now());
@@ -134,27 +143,9 @@ function startSession(res, userId) {
     `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`);
 }
 
-// защита от перебора: 10 неудач за 15 минут на ip|логин
-const fails = new Map();
-function tooMany(key) {
-  const now = Date.now();
-  const arr = (fails.get(key) || []).filter(t => now - t < 15 * 60e3);
-  if (arr.length) fails.set(key, arr);
-  else fails.delete(key);
-  return arr.length >= 10;
-}
-function failed(key) {
-  const arr = fails.get(key) || [];
-  arr.push(Date.now());
-  fails.set(key, arr);
-}
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, arr] of fails) {
-    const keep = arr.filter(t => now - t < 15 * 60e3);
-    if (keep.length) fails.set(k, keep); else fails.delete(k);
-  }
-}, 5 * 60e3).unref();
+// Лимиты входа сохраняются в отдельном файле data/login-attempts.json.
+// Счётчик переживает перезапуски и ограничивает и логин, и IP целиком.
+
 
 // ---------- приложение ----------
 const app = express();
@@ -243,16 +234,16 @@ app.post('/api/auth/login', wrap(async (req, res) => {
   const password = String(req.body.password || '');
   if (username.toLowerCase() === BOT_NAME && !botCfg.enabled)
     return res.status(403).json({ error: 'Бот-модератор выключен' });
-  const key = req.ip + '|' + username.toLowerCase();
-  if (tooMany(key))
+  const ip = clientIp(req);
+  if (loginLimiter.isBlocked(ip, username))
     return res.status(429).json({ error: 'Слишком много попыток. Подожди 15 минут' });
 
   const user = db.users.find(u => u.lower === username.toLowerCase());
   if (!user || !user.passHash || !(await checkPassword(password, user.passHash))) {
-    failed(key);
+    loginLimiter.recordFailure(ip, username);
     return res.status(401).json({ error: 'Неверный логин или пароль' });
   }
-  fails.delete(key);
+  loginLimiter.clearAccountFailures(ip, username);
   startSession(res, user.id);
   res.json({ user: pub(user) });
 }));
