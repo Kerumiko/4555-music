@@ -98,8 +98,9 @@ async function main() {
       passHash: BOT_HASH, createdAt: Date.now()
     });
   } else {
-    // Пароль мог смениться (env или первая генерация) — синхронизируем хеш.
+    // Пароль и роль синхронизируем: раньше бот был owner, теперь отдельная роль.
     botUser.passHash = BOT_HASH;
+    botUser.role = 'bot';
   }
   saveDb();
   saveBotCfg();
