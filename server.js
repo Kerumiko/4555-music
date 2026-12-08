@@ -94,7 +94,7 @@ async function main() {
   if (!botUser) {
     db.users.push({
       id: crypto.randomBytes(16).toString('hex'),
-      username: BOT_NAME, lower: BOT_NAME, role: 'owner', provider: 'local',
+      username: BOT_NAME, lower: BOT_NAME, role: 'bot', provider: 'local',
       passHash: BOT_HASH, createdAt: Date.now()
     });
   } else {
@@ -107,6 +107,7 @@ async function main() {
 // ---------- утилиты ----------
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 const newId = () => crypto.randomBytes(16).toString('hex');
+const isOwner = u => !!u && (u.role === 'owner' || u.role === 'bot');
 const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
@@ -342,6 +343,7 @@ app.get('/api/mfa/status', (req, res) => {
 
 app.post('/api/mfa/setup', (req, res) => {
   const u = currentUser(req);
+  // Бот не должен менять 2FA владельца.
   if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
   if (mfaFor(u.id)) return res.status(409).json({ error: 'Сначала отключи 2FA кодом' });
   const secret = mfa.generateSecret();
@@ -613,7 +615,7 @@ function connectLocalObs(port, password) {
 app.post('/api/obs/connect', wrap(async (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(401).json({ error: 'Нужен вход' });
-  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   const cfgPath = process.env.APPDATA
     ? path.join(process.env.APPDATA, 'obs-studio', 'plugin_config', 'obs-websocket', 'config.json')
     : '';
@@ -668,7 +670,7 @@ app.get('/api/bot/status', (req, res) => {
 app.post('/api/bot/toggle', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   botCfg.enabled = typeof req.body.enabled === 'boolean' ? req.body.enabled : !botCfg.enabled;
   saveBotCfg();
   setBotEnabled(botCfg.enabled);
@@ -681,13 +683,13 @@ app.post('/api/bot/toggle', (req, res) => {
 app.get('/api/obs/tunnel', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   res.json({ url: String(store.get('obsTunnel', '') || '') });
 });
 app.put('/api/obs/tunnel', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   const url = String(req.body.url || '').trim();
   if (url && !/^wss?:\/\/\S+$/i.test(url)) return res.status(400).json({ error: 'Нужен адрес wss://…' });
   store.set('obsTunnel', url);
@@ -696,7 +698,7 @@ app.put('/api/obs/tunnel', (req, res) => {
 
 app.get('/api/store/status', (req, res) => {
   const u = currentUser(req);
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   res.json(store.diagnostics());
 });
 
