@@ -15,7 +15,7 @@ const instance = require('./lib/instance.cjs');
 const mfa = require('./lib/mfa.cjs');
 
 const PORT = Number(process.env.PORT) || 3000;
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
+const PUBLIC_URL = require('./lib/public-url.cjs').resolvePublicUrl(process.env, PORT);
 const TW_ID = process.env.TWITCH_CLIENT_ID || '';
 const TW_SECRET = process.env.TWITCH_CLIENT_SECRET || '';
 const OWNER = (process.env.OWNER_USERNAME || 'demonesa_fox').toLowerCase();
