@@ -78,12 +78,18 @@ const DEEP_STAGE = {
 };
 
 function deepRisk(d) {
+  // Пока проверка идёт или упала, числа нет — показывать «15%» было бы обманом.
+  if (!d || (d.state !== 'clean' && d.state !== 'flagged')) return null;
+  const cats = new Set(d.categories || []);
   const all = (d.reasons || []).join(' ').toLowerCase();
-  let r = d.state === 'clean' ? 2 : d.state === 'error' ? 15 : 45;
-  if (/adult|порно|нагот|extrem|наци|террор|drugs|нарко|hate|ненавист/.test(all)) r += 25;
-  if (/gambling|казино|ставк|violence|насили|кровь|politics|политик|profanity|мат|брань/.test(all)) r += 10;
+  const has = (...words) => words.some(w =>
+    cats.has(w) || new RegExp('(^|[^\\p{L}])' + w + '(?![\\p{L}])', 'u').test(all));
+  let r = d.state === 'clean' ? 2 : 45;
+  if (has('adult', 'extremism', 'hate', 'drugs', 'нарко', 'террор', 'наци')) r += 25;
+  if (has('gambling', 'violence', 'politics', 'profanity', 'казино', 'насили', 'кровь', 'мат', 'брань')) r += 10;
   return Math.min(95, r);
 }
+const riskText = d => { const r = deepRisk(d); return r === null ? '' : ' · риск ~' + r + '%'; };
 
 const RISK_RU = {
   adult: 'неприемлемый/сексуальный контент', profanity: 'мат и грубая брань',

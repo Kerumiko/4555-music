@@ -71,12 +71,17 @@ function findFfmpeg() {
   if (!found.length) throw new Error('ffmpeg.exe не найден в tools/ffmpeg');
   return found[0];
 }
-const FFMPEG = findFfmpeg();
-const FFDIR = path.dirname(FFMPEG);
+// ffmpeg нужен только для реальной проверки. Тесты импортируют модуль, но
+// бинарника в CI нет — поэтому ищем его при первом использовании, не при require.
+let FFMPEG = null, FFDIR = null;
+function ffmpeg() {
+  if (!FFMPEG) { FFMPEG = findFfmpeg(); FFDIR = path.dirname(FFMPEG); }
+  return FFMPEG;
+}
 
 function run(args, { timeout = 300000 } = {}) {
   return new Promise((resolve, reject) => {
-    const p = spawn(FFMPEG, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const p = spawn(ffmpeg(), args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let err = '';
     p.stderr.on('data', d => { err += d; });
     const t = setTimeout(() => { try { p.kill(); } catch {} reject(new Error('ffmpeg timeout')); }, timeout);
@@ -149,7 +154,7 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
     format: YT_FORMAT,
     mergeOutputFormat: 'mp4',
     output: src,
-    ffmpegLocation: FFDIR,
+    ffmpegLocation: path.dirname(ffmpeg()),
     noPlaylist: true,
     noWarnings: true,
     concurrentFragments: 4,
