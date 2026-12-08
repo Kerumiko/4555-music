@@ -18,6 +18,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replac
 const TW_ID = process.env.TWITCH_CLIENT_ID || '';
 const TW_SECRET = process.env.TWITCH_CLIENT_SECRET || '';
 const OWNER = (process.env.OWNER_USERNAME || 'demonesa_fox').toLowerCase();
+const OWNER_ID = (process.env.OWNER_TWITCH_ID || '').trim();
 // В консоли Twitch уже настроен именно этот адрес (работал изначально).
 const CALLBACK_PATH = '/auth/callback';
 const SESSION_DAYS = 30;
@@ -109,7 +110,7 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
-const roleFor = name => (name.toLowerCase() === OWNER ? 'owner' : 'user');
+const roleFor = (name, id) => (OWNER_ID ? String(id) === OWNER_ID : String(name).toLowerCase() === OWNER) ? 'owner' : 'user';
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 function safeEqualStr(a, b) {
   const x = Buffer.from(String(a || ''));
@@ -258,14 +259,19 @@ for (const route of ['/player', '/widget', '/widget-framed']) {
 
 // регистрация
 app.post('/api/auth/register', wrap(async (req, res) => {
+  const ip = clientIp(req);
+  if (loginLimiter.isBlocked(ip, '__register__'))
+    return res.status(429).json({ error: 'Слишком много регистраций. Подожди 15 минут' });
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   if (!NAME_RE.test(username))
     return res.status(400).json({ error: 'Логин: 3–24 символа, буквы, цифры, _ и -' });
   if (password.length < 6 || password.length > 128)
     return res.status(400).json({ error: 'Пароль: от 6 до 128 символов' });
-  if (db.users.some(u => u.lower === username.toLowerCase()))
+  if (db.users.some(u => u.lower === username.toLowerCase())) {
+    loginLimiter.recordFailure(ip, '__register__');
     return res.status(409).json({ error: 'Такой логин уже занят' });
+  }
 
   const user = {
     id: newId(), username, lower: username.toLowerCase(),
@@ -273,6 +279,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
     passHash: await hashPassword(password), createdAt: Date.now()
   };
   db.users.push(user);
+  loginLimiter.clearAccountFailures(ip, '__register__');
   saveDb();
   startSession(res, user.id);
   res.json({ user: pub(user) });
@@ -293,17 +300,19 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     loginLimiter.recordFailure(ip, username);
     return res.status(401).json({ error: 'Неверный логин или пароль' });
   }
-  loginLimiter.clearAccountFailures(ip, username);
-  // Владелец с включённым 2FA обязан подтвердить код после пароля.
+  // Счётчик чистим только после полного успеха, иначе 6 цифр перебирают без лимита.
   const cfg = mfaFor(user.id);
   if (cfg) {
     const code = String(req.body.code || '').trim();
     const recovery = String(req.body.recovery || code).trim().toUpperCase();
     const check = checkMfa(cfg, code, recovery);
-    if (!check.ok)
+    if (!check.ok) {
+      loginLimiter.recordFailure(ip, username);
       return res.status(403).json({ error: 'Нужен код из приложения аутентификации', mfa: true });
+    }
     consumeRecovery(cfg, check.recoveryIndex);
   }
+  loginLimiter.clearAccountFailures(ip, username);
   startSession(res, user.id);
   res.json({ user: pub(user) });
 }));
@@ -334,6 +343,7 @@ app.get('/api/mfa/status', (req, res) => {
 app.post('/api/mfa/setup', (req, res) => {
   const u = currentUser(req);
   if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (mfaFor(u.id)) return res.status(409).json({ error: 'Сначала отключи 2FA кодом' });
   const secret = mfa.generateSecret();
   const prev = mfaCfg[u.id] || {};
   mfaCfg[u.id] = { ...prev, secret, enabled: false, pendingAt: Date.now() };
@@ -379,7 +389,12 @@ app.post('/api/mfa/verify', (req, res) => {
   const code = String(req.body.code || '').trim();
   const recovery = String(req.body.recovery || code).trim().toUpperCase();
   const check = checkMfa(cfg, code, recovery);
-  if (!check.ok) return res.status(400).json({ error: 'Неверный код или резервный ключ' });
+  if (!check.ok) {
+    rec.fails = (rec.fails || 0) + 1;
+    if (rec.fails >= 5) delete pending[token];
+    store.set('mfaPending', pending);
+    return res.status(400).json({ error: 'Неверный код или резервный ключ' });
+  }
   consumeRecovery(cfg, check.recoveryIndex);
   delete pending[token];
   store.set('mfaPending', pending);
@@ -423,6 +438,8 @@ app.get('/auth/twitch', (req, res) => {
   if (link && !u) return res.redirect('/');
   pending[state] = { exp: Date.now() + 10 * 60e3, used: false, link, userId: u ? u.id : null };
   savePending(pending);
+  const secure = PUBLIC_URL.startsWith('https') ? '; Secure' : '';
+  res.append('Set-Cookie', `tw_state=${state}; Path=/auth; HttpOnly; SameSite=Lax; Max-Age=600${secure}`);
   res.set('Cache-Control', 'no-store');
   const url = new URL('https://id.twitch.tv/oauth2/authorize');
   url.search = new URLSearchParams({
@@ -441,6 +458,8 @@ async function twitchCallback(req, res) {
   const { code, state, error, error_description } = req.query;
   const rawState = String(state || '');
   if (!/^[a-f0-9]{32}$/i.test(rawState)) return res.redirect('/?error=state');
+  // State должен быть привязан к браузеру, иначе возможен login-CSRF.
+  if (readCookies(req).tw_state !== rawState) return res.redirect('/?error=state');
   const pending = loadPending();
   let rec = pending[rawState];
   if (typeof rec === 'number') { rec = { exp: rec, used: false }; pending[rawState] = rec; }
@@ -485,10 +504,13 @@ async function twitchCallback(req, res) {
     console.error('[twitch] profile', pr.status, await pr.text());
     return res.redirect('/?error=twitch');
   }
-  const profile = (await pr.json()).data[0];
+  const profile = (await pr.json()).data?.[0];
+  if (!profile) return res.redirect('/?error=twitch');
 
   // Подключение своего канала для приёма выкупов (не вход в аккаунт).
   if (rec && rec.link && rec.userId) {
+    if (!currentUser(req) || currentUser(req).id !== rec.userId)
+      return res.redirect('/?error=state');
     const owner = db.users.find(x => x.id === rec.userId);
     if (!owner) return res.redirect('/?error=state');
     twitchRewards.saveChannelTokens(owner.id, {
@@ -515,7 +537,7 @@ async function twitchCallback(req, res) {
       name = name + '_' + newId().slice(0, 4);
     user = {
       id: newId(), username: name, lower: name.toLowerCase(),
-      role: roleFor(profile.login), provider: 'twitch',
+      role: roleFor(profile.login, profile.id), provider: 'twitch',
       twitchId: profile.id, createdAt: Date.now()
     };
     db.users.push(user);
@@ -659,6 +681,7 @@ app.post('/api/bot/toggle', (req, res) => {
 app.get('/api/obs/tunnel', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
+  if (u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
   res.json({ url: String(store.get('obsTunnel', '') || '') });
 });
 app.put('/api/obs/tunnel', (req, res) => {
