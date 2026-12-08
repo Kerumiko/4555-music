@@ -38,8 +38,14 @@ async function main() {
       console.warn(`[instance] другой процесс жив ещё ~${lease.retryInSec} с, ждём (${i + 1}/20)`);
       await new Promise(r => setTimeout(r, 1000));
     }
+    // Render запускает новый инстанс, пока старый ещё не получил SIGTERM.
+    // После ~30 секунд ожидания забираем аренду —否则 деплой всегда падает.
     if (!lease.ok) {
-      console.error('[instance] KV уже занят другим инстансом — выхожу, чтобы не разойтись по состоянию');
+      console.warn('[instance] забираю аренду принудительно: новый деплой');
+      lease = instance.claim(store, { force: true });
+    }
+    if (!lease.ok) {
+      console.error('[instance] не удалось получить аренду');
       process.exit(1);
     }
     console.log(`[instance] аренда получена: ${lease.id}`);
