@@ -198,6 +198,12 @@ app.get('/', (req, res) => {
 });
 app.get('/app', (req, res) => {
   if (!currentUser(req)) return res.redirect('/');
+  // Браузеры (особенно OBS BrowserSource) любят держать старый HTML /app
+  // в кэше. Тогда новый common.js с проверкой версии вообще не загрузится —
+  // и «обновление» никогда не наступит. Переводим на уникальный URL с
+  // версией: такой адрес физически не может быть в старом кэше.
+  const v = '20261208f';
+  if (String(req.query.v || '') !== v) return res.redirect('/app?v=' + v);
   res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
 
