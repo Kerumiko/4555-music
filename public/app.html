@@ -162,12 +162,12 @@
             <div class="admin-block" id="botBlock">
               <div class="row between">
                 <div class="grow">
-                  <div class="strong">Бот-модератор 4555_bot</div>
-                  <div class="muted" id="botHint">проверяет заказы, пропускает чистые, отклоняет нарушения</div>
+                  <div class="strong">Бот-проверщик</div>
+                  <div class="muted" id="botHint">проверяет заказы в твоём канале</div>
                 </div>
                 <span class="pill" id="botPill">—</span>
               </div>
-              <div class="hint">Глобальный выключатель: действует на все каналы. Когда бот включён, он проверяет заказы по банам и цензуре; выключение мгновенно запрещает ему вход и отключает служебный ключ.</div>
+              <div class="hint">Бот проверяет заказы в твоём канале: пропускает чистые, отклоняет нарушения. Выключишь — заказы будут ждать твоего ручного одобрения. Другие каналы это не затрагивает.</div>
               <div class="mt"><button class="sm" id="btnBotToggle">Включить бота</button></div>
             </div>
           </div>
@@ -295,6 +295,15 @@
       </section>
 
       <section id="sec-owner" hidden>
+        <div class="panel">
+          <div class="panel-title">Бот-модератор</div>
+          <div class="row between">
+            <div class="grow"><div class="muted" id="botGlobalHint">…</div></div>
+            <span class="pill" id="botGlobalPill">—</span>
+          </div>
+          <div class="hint">Глобальный выключатель: действует на все каналы и отключает служебный ключ бота. Каждый стример включает бота у себя отдельно, в разделе модерации.</div>
+          <div class="mt"><button class="sm bad" id="btnBotGlobal">Выключить бота для всех</button></div>
+        </div>
         <div class="panel">
           <div class="panel-title">Пользователи</div>
           <div class="hint" style="margin-top:0">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>

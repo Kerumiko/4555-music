@@ -52,7 +52,7 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerKey, setBotEnabled } = require('./lib/queue');
+  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
   let db = store.get('users', { users: [], sessions: [] });
@@ -712,13 +712,34 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
   }
 }));
 
-// Управление ботом-модератором (только владелец).
+// Бот-модератор. Два разных выключателя:
+//   /api/bot/toggle        — канал стримера, только своя очередь (botMod);
+//   /api/bot/global-toggle — владелец, все каналы и служебный ключ.
+const channelBotOn = (u, s) => !!botCfg.enabled && s.botMod !== false;
 app.get('/api/bot/status', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  res.json({ enabled: !!botCfg.enabled, username: BOT_NAME, role: 'bot' });
+  const s = queueSettings(u.id);
+  res.json({
+    enabled: channelBotOn(u, s),
+    globalEnabled: !!botCfg.enabled,
+    channelEnabled: s.botMod !== false,
+    username: BOT_NAME,
+    role: 'bot'
+  });
 });
 app.post('/api/bot/toggle', (req, res) => {
+  const u = currentUser(req);
+  if (!u) return res.status(403).json({ error: 'Нужен вход' });
+  // Глобально выключенный бот не включается из кабинета — иначе стример
+  // решит, что бот работает, а заказы будут стоять.
+  if (!botCfg.enabled) return res.status(409).json({ error: 'Бот выключен администратором' });
+  const s = queueSettings(u.id);
+  s.botMod = typeof req.body.enabled === 'boolean' ? req.body.enabled : s.botMod === false;
+  queueSaveSettings();
+  res.json({ ok: true, enabled: s.botMod !== false, channelEnabled: s.botMod !== false, globalEnabled: true });
+});
+app.post('/api/bot/global-toggle', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
   if (!isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
@@ -726,7 +747,7 @@ app.post('/api/bot/toggle', (req, res) => {
   saveBotCfg();
   setBotEnabled(botCfg.enabled);
   if (botCfg.enabled) twitchRewards.maybeChitChat(u.id, 'bot').catch(() => {});
-  res.json({ ok: true, enabled: botCfg.enabled });
+  res.json({ ok: true, globalEnabled: botCfg.enabled });
 });
 
 // Сетевой адрес OBS (wss-туннель). Читает и меняет только владелец в панели.
@@ -786,11 +807,26 @@ async function shutdown(sig) {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`[server] ${sig}, сохраняю состояние...`);
+  // Render даёт около 10 секунд, потом SIGKILL. Всё должно уложиться в бюджет,
+  // иначе аренда останется висеть и следующий деплой будет её ждать.
+  const hardStop = setTimeout(() => {
+    console.error('[server] остановка не уложилась в 8 с, выхожу принудительно');
+    process.exit(1);
+  }, 8000);
+  hardStop.unref();
   server.close();
   // Снимок весов «мозга» уходит в KV вместе с остальным состоянием.
   try { require('./lib/brain').save(); } catch {}
-  if (lease) lease.release();
-  await store.flush();
+  // Аренду снимаем ДО flush: если запись состояния зависнет, замок не
+  // провисит лишние минуты.
+  if (lease) {
+    try { lease.release(); console.log('[instance] аренда снята'); } catch {}
+  }
+  await Promise.race([
+    store.flush().catch(() => {}),
+    new Promise(r => setTimeout(r, 5000))
+  ]);
+  clearTimeout(hardStop);
   process.exit(0);
 }
 process.on('SIGINT', () => shutdown('SIGINT'));

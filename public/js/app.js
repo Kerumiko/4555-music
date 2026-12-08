@@ -872,8 +872,15 @@ $('#setManualApprove').addEventListener('change', e => withButton(e.target, asyn
 }));
 $('#btnBotToggle').addEventListener('click', () => withButton($('#btnBotToggle'), async () => {
   const cur = await api('/api/bot/status');
-  const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.enabled }) });
-  toast(d.enabled ? 'Бот-модератор включён' : 'Бот-модератор выключен');
+  const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.channelEnabled }) });
+  toast(d.enabled ? 'Бот включён в твоём канале' : 'Бот выключен: заказы ждут твоего одобрения');
+  loadBotStatus();
+  scheduleLoad();
+}));
+$('#btnBotGlobal').addEventListener('click', () => withButton($('#btnBotGlobal'), async () => {
+  const cur = await api('/api/bot/status');
+  const d = await api('/api/bot/global-toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.globalEnabled }) });
+  toast(d.globalEnabled ? 'Бот включён для всех каналов' : 'Бот выключен для всех каналов');
   loadBotStatus();
   scheduleLoad();
 }));
@@ -895,10 +902,27 @@ $('#btnOut2').addEventListener('click', logout);
 async function loadBotStatus() {
   try {
     const d = await api('/api/bot/status');
-    $('#botPill').textContent = d.enabled ? 'бот: включён' : 'бот: выключен';
-    $('#botPill').className = 'pill ' + (d.enabled ? 'on' : 'off');
-    $('#btnBotToggle').textContent = d.enabled ? 'Выключить бота' : 'Включить бота';
-    $('#botHint').textContent = `логин ${d.username} · права ${d.role} · ${d.enabled ? 'работает' : 'отключён'}`;
+    const globalOff = !d.globalEnabled;
+    const on = !!d.enabled;
+    $('#botPill').textContent = globalOff ? 'бот: недоступен' : on ? 'бот: включён' : 'бот: выключен';
+    $('#botPill').className = 'pill ' + (on ? 'on' : 'off');
+    const btn = $('#btnBotToggle');
+    btn.textContent = globalOff ? 'Бот временно недоступен' : on ? 'Выключить бота' : 'Включить бота';
+    btn.disabled = globalOff;
+    $('#botHint').textContent = globalOff
+      ? 'администратор выключил бота для всех каналов'
+      : on ? 'проверяет заказы в твоём канале' : 'заказы ждут твоего ручного одобрения';
+
+    // Глобальный блок — только у владельца (сама секция скрыта для остальных).
+    const gp = $('#botGlobalPill');
+    if (gp) {
+      gp.textContent = d.globalEnabled ? 'бот: включён' : 'бот: выключен';
+      gp.className = 'pill ' + (d.globalEnabled ? 'on' : 'off');
+      $('#botGlobalHint').textContent = d.globalEnabled
+        ? 'работает во всех каналах, где его не отключили'
+        : 'выключен для всех каналов, служебный ключ не действует';
+      $('#btnBotGlobal').textContent = d.globalEnabled ? 'Выключить бота для всех' : 'Включить бота для всех';
+    }
   } catch { $('#botPill').textContent = 'бот: нет доступа'; }
 }
 
@@ -1028,7 +1052,6 @@ async function init() {
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.
-  $('#botBlock').hidden = me.role !== 'owner';
   if (me.role === 'owner') {
     $('#navOwner').hidden = false;
     $('#sec-owner').hidden = false;
