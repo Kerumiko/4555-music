@@ -95,8 +95,34 @@ async function main() {
   if (!botCfg.password) botCfg.password = crypto.randomBytes(18).toString('base64url');
   if (!botCfg.key) botCfg.key = crypto.randomBytes(24).toString('base64url');
   function saveBotCfg() { store.set('bot', botCfg); }
+  // Отозванные ключи агента: sha256 известных скомпрометированных значений.
+  // Ключ бота из tools/recheck.cjs попал в публичный репозиторий, поэтому он
+  // больше не принимается — при старте выдаётся новый и живёт в KV.
+  // Дополнительные отпечатки можно передать в BOT_KEY_REVOKED (через запятую).
+  const REVOKED_BOT_KEYS = new Set([
+    '6d58e0e2caf9a40335716c9a1a5ecc9ea891caa3c882f8601a8c8fa1778bde6b',
+    ...String(process.env.BOT_KEY_REVOKED || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
+  ]);
+  const keyPrint = s => crypto.createHash('sha256').update(String(s || '')).digest('hex');
+  const revokedKey = s => !!s && REVOKED_BOT_KEYS.has(keyPrint(s));
+  // Ключ из env уважаем, пока он не отозван; иначе берём KV, а если и там
+  // отозванный — генерируем новый. Так утечка закрывается без правки env.
+  let BOT_KEY = String(process.env.BOT_KEY || '').trim();
+  const envKeyRevoked = revokedKey(BOT_KEY);
+  if (envKeyRevoked) {
+    console.warn('[bot] BOT_KEY из окружения отозван (был в публичном репозитории)');
+    BOT_KEY = '';
+  }
+  if (revokedKey(botCfg.key)) botCfg.key = '';
+  if (!BOT_KEY && botCfg.key) {
+    BOT_KEY = String(botCfg.key).trim();
+    if (envKeyRevoked) console.warn('[bot] использую ключ агента из KV: ' + BOT_KEY);
+  }
+  if (!BOT_KEY) {
+    BOT_KEY = crypto.randomBytes(24).toString('base64url');
+    console.warn('[bot] новый ключ агента: ' + BOT_KEY + ' — пропишите его в .env локального агента');
+  }
   const BOT_PASSWORD = String(process.env.BOT_PASSWORD || botCfg.password);
-  const BOT_KEY = String(process.env.BOT_KEY || botCfg.key);
   if (BOT_PASSWORD !== botCfg.password || BOT_KEY !== botCfg.key) {
     botCfg.password = BOT_PASSWORD;
     botCfg.key = BOT_KEY;

@@ -5,8 +5,17 @@ const path = require('path');
 const crypto = require('crypto');
 const WebSocket = require('ws');
 
+require('dotenv').config({ path: path.join(__dirname, '..', '.env'), quiet: true });
+
 const LOG = path.join(__dirname, '..', 'data', 'obs-repoint.log');
-const URL = 'https://four555-music.onrender.com/player?key=8a4bd71b9aa024f4f6f041084d12699b3487&obs=1&transparent=1&mode=video&_v=19';
+// Адрес плеера и ключ берём из окружения: в репозитории их быть не должно.
+// PUBLIC_URL + OBS_PLAYER_KEY (ключ канала из панели) + OBS_PLAYER_MODE.
+const BASE = String(process.env.PUBLIC_URL || '').trim().replace(/\/$/, '');
+const PLAYER_KEY = String(process.env.OBS_PLAYER_KEY || '').trim();
+const MODE = String(process.env.OBS_PLAYER_MODE || 'video').trim();
+const URL = BASE && PLAYER_KEY
+  ? `${BASE}/player?key=${encodeURIComponent(PLAYER_KEY)}&obs=1&transparent=1&mode=${encodeURIComponent(MODE)}`
+  : '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 function log(m) { try { fs.appendFileSync(LOG, new Date().toISOString() + ' ' + m + '\n'); } catch {} }
 
@@ -53,6 +62,11 @@ function connect() {
 }
 
 (async () => {
+  if (!URL) {
+    log('нет PUBLIC_URL или OBS_PLAYER_KEY в .env — переключать нечего');
+    console.error('Задайте PUBLIC_URL и OBS_PLAYER_KEY в .env (ключ виден в панели, блок OBS)');
+    process.exit(1);
+  }
   for (;;) {
     try {
       const obs = await connect();
