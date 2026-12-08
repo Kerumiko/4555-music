@@ -2,6 +2,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 
 // Модуль читает TOKEN_KEY при загрузке, поэтому env ставим до require.
 process.env.TOKEN_KEY = crypto.randomBytes(32).toString('base64');
@@ -25,4 +27,14 @@ test('tampered ciphertext does not decrypt to garbage', () => {
   buf[buf.length - 1] ^= 0xff;
   const broken = 'v1:' + buf.toString('base64');
   assert.equal(sec.open(broken), '');
+});
+
+test('production refuses to start without TOKEN_KEY', () => {
+  const r = spawnSync(process.execPath, ['-e', 'require("./lib/secrets.cjs")'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, TOKEN_KEY: '', PUBLIC_URL: 'https://example.test' },
+    encoding: 'utf8'
+  });
+  assert.notEqual(r.status, 0, 'prod start must fail');
+  assert.match(r.stderr, /TOKEN_KEY/);
 });

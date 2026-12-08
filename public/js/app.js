@@ -93,10 +93,13 @@ const DEEP_STAGE = {
 function deepRisk(d) {
   // Пока проверка идёт или упала, числа нет — показывать «15%» было бы обманом.
   if (!d || (d.state !== 'clean' && d.state !== 'flagged')) return null;
-  const cats = new Set(d.categories || []);
+  const cats = new Set((d.categories || []).map(x => String(x).toLowerCase()));
   const all = (d.reasons || []).join(' ').toLowerCase();
-  const has = (...words) => words.some(w =>
-    cats.has(w) || new RegExp('(^|[^\\p{L}])' + w + '(?![\\p{L}])', 'u').test(all));
+  // Если агент прислал категории — считаем только по ним. Текстовая эвристика
+  // остаётся запасным путём для старых записей и не ловит «матч»/«нация».
+  const has = (...words) => cats.size
+    ? words.some(w => cats.has(w))
+    : words.some(w => new RegExp('(^|[^\\p{L}])' + w + '(?![\\p{L}])', 'u').test(all));
   let r = d.state === 'clean' ? 2 : 45;
   if (has('adult', 'extremism', 'hate', 'drugs', 'нарко', 'террор', 'наци')) r += 25;
   if (has('gambling', 'violence', 'politics', 'profanity', 'казино', 'насили', 'кровь', 'мат', 'брань')) r += 10;
@@ -1059,6 +1062,9 @@ async function init() {
     loadMfaStatus();
   }
   showTab('sec-queue');
+  // Статус нужен всем: у обычного стримера — свой переключатель канала,
+  // у владельца дополнительно глобальный.
+  loadBotStatus();
 
   try {
     const p = localStorage.getItem('obs_port');

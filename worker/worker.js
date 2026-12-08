@@ -58,6 +58,33 @@ var worker_default = {
       }
       return new Response("method not allowed", { status: 405 });
     }
+    if (u.pathname.startsWith("/kv/")) {
+      if (request.headers.get("x-state-key") !== String(env.STATE_KEY || "")) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const key = decodeURIComponent(u.pathname.slice(4));
+      // Только сессии: этот маршрут не должен давать доступ к произвольным ключам KV.
+      if (!/^(sess:[a-f0-9]{64}|sessidx:[A-Za-z0-9_-]{1,64})$/.test(key)) {
+        return new Response("bad key", { status: 400 });
+      }
+      if (request.method === "GET") {
+        const val = await env.STATE.get(key);
+        return val === null
+          ? new Response("null", { status: 404, headers: { "content-type": "application/json" } })
+          : new Response(val, { headers: { "content-type": "application/json" } });
+      }
+      if (request.method === "PUT") {
+        const body = await request.text();
+        const ttl = Number(u.searchParams.get("ttl") || 0);
+        await env.STATE.put(key, body, ttl > 0 ? { expirationTtl: Math.max(60, Math.round(ttl)) } : undefined);
+        return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+      }
+      if (request.method === "DELETE") {
+        await env.STATE.delete(key);
+        return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+      }
+      return new Response("method not allowed", { status: 405 });
+    }
     const origin = await resolveOrigin(env);
     const fallback = String(env.ORIGIN || "").replace(/\/$/, "");
     if (request.headers.get("Upgrade") === "websocket") {

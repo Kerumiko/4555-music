@@ -57,6 +57,8 @@ async function main() {
 
   let db = store.get('users', { users: [], sessions: [] });
   function saveDb() { store.set('users', db); }
+  // Старые сессии из документа users переносим в sess:<hash> до старта.
+  await migrateLegacySessions();
 
   // 2FA владельца: TOTP (RFC 6238) без внешнего сервиса и платных ключей.
   let mfaCfg = store.get('mfa', {}) || {};
@@ -172,6 +174,31 @@ function readCookies(req) {
   });
   return out;
 }
+// Сессии живут отдельными ключами sess:<hash> с TTL, а не массивом в
+// документе users. currentUser() остаётся синхронным: middleware заранее
+// подтягивает сессию в кэш, а WS-hello делает это перед проверкой.
+const sessionCache = new Map(); // hash -> { userId, exp }
+const SESSION_TTL_SEC = SESSION_DAYS * 86400;
+async function hydrateSession(req) {
+  const token = readCookies(req).sid;
+  if (!token) return;
+  const hash = sha(token);
+  const hit = sessionCache.get(hash);
+  if (hit && hit.exp > Date.now()) return;
+  sessionCache.delete(hash);
+  try {
+    const rec = await store.kvGet('sess:' + hash);
+    if (rec && rec.userId && rec.exp > Date.now()) { sessionCache.set(hash, rec); return; }
+    if (rec) await store.kvDelete('sess:' + hash).catch(() => {});
+  } catch (e) {
+    // KV недоступен — не роняем запрос, ниже попробуем старый документ.
+    console.error('[session] hydrate:', e.message);
+  }
+  // Пока миграция не прошла (например, Worker ещё без /kv/), старые cookie
+  // должны продолжать работать из массива users.
+  const legacy = Array.isArray(db.sessions) && db.sessions.find(x => x.hash === hash);
+  if (legacy && legacy.exp > Date.now()) sessionCache.set(hash, { userId: legacy.userId, exp: legacy.exp });
+}
 function currentUser(req) {
   // Сервисный ключ бота даёт доступ ко всем правам владельца без сессии.
   // Пустой BOT_KEY не должен совпадать с пустым заголовком — иначе любой
@@ -180,7 +207,7 @@ function currentUser(req) {
     return botCfg.enabled ? (db.users.find(u => u.lower === BOT_NAME) || null) : null;
   const token = readCookies(req).sid;
   if (!token) return null;
-  const s = db.sessions.find(x => x.hash === sha(token));
+  const s = sessionCache.get(sha(token));
   if (!s || s.exp < Date.now()) return null;
   return db.users.find(u => u.id === s.userId) || null;
 }
@@ -193,36 +220,89 @@ function currentUser(req) {
 // секрета, иначе берём реальный TCP-адрес сокета.
 const ORIGIN_SECRET = String(process.env.ORIGIN_SECRET || '').trim();
 function clientIp(req) {
+  const direct = req.socket && req.socket.remoteAddress;
   if (ORIGIN_SECRET) {
     const given = String(req.get('x-origin-auth') || '');
     if (given && safeEqualStr(given, ORIGIN_SECRET)) {
       const fromWorker = String(req.get('x-client-ip') || '').split(',')[0].trim();
       if (fromWorker) return fromWorker.slice(0, 80);
     }
+    // Секрет настроен — без подписи НЕ верим никаким IP-заголовкам.
+    // Иначе прямой заход на Render с фейковыми cf-* обходит лимитер входа.
+    return String(direct || req.ip || '').trim().slice(0, 80);
   }
+  // Совместимость со старым Worker, который ещё не шлёт подпись.
   const cf = req.headers['cf-ray'] && req.headers['cf-connecting-ip'];
-  const direct = req.socket && req.socket.remoteAddress;
   return String(cf || direct || req.ip || '').trim().slice(0, 80);
 }
-// Сколько живых сессий держим на одного пользователя. Документ 'users' —
-// один ключ KV с лимитом записи, поэтому массив сессий не должен расти
-// бесконечно: каждый вход добавляет запись, и при 30 вкладках это уже мусор.
+// Сколько живых сессий держим на одного пользователя. Индекс sessidx:<id>
+// отдельный ключ: сам документ users больше не растёт с каждым входом.
 const MAX_SESSIONS_PER_USER = 10;
-function startSession(res, userId) {
-  const token = crypto.randomBytes(32).toString('hex');
-  const now = Date.now();
-  db.sessions = db.sessions.filter(s => s.exp > now);
-  db.sessions.push({ hash: sha(token), userId, exp: now + SESSION_DAYS * 864e5 });
-  // Свежие сессии оставляем, старые сверх лимита — выкидываем.
-  const mine = db.sessions.filter(s => s.userId === userId);
-  if (mine.length > MAX_SESSIONS_PER_USER) {
-    const drop = new Set(mine.slice(0, mine.length - MAX_SESSIONS_PER_USER).map(s => s.hash));
-    db.sessions = db.sessions.filter(s => !drop.has(s.hash));
+async function rememberSession(userId, hash, exp) {
+  const key = 'sessidx:' + userId;
+  let list = [];
+  try { list = (await store.kvGet(key)) || []; } catch {}
+  if (!Array.isArray(list)) list = [];
+  list = list.filter(x => x && x.h && x.h !== hash && x.exp > Date.now());
+  list.push({ h: hash, exp });
+  while (list.length > MAX_SESSIONS_PER_USER) {
+    const old = list.shift();
+    if (old && old.h) store.kvDelete('sess:' + old.h).catch(() => {});
   }
-  saveDb();
+  try { await store.kvSet(key, list, SESSION_TTL_SEC); } catch (e) { console.error('[session] index:', e.message); }
+}
+async function forgetSession(token) {
+  if (!token) return;
+  const hash = sha(token);
+  const rec = sessionCache.get(hash);
+  sessionCache.delete(hash);
+  try { await store.kvDelete('sess:' + hash); } catch (e) { console.error('[session] delete:', e.message); }
+  if (!rec) return;
+  const key = 'sessidx:' + rec.userId;
+  try {
+    const list = (await store.kvGet(key)) || [];
+    if (Array.isArray(list))
+      await store.kvSet(key, list.filter(x => x && x.h !== hash), SESSION_TTL_SEC);
+  } catch {}
+}
+async function startSession(res, userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const hash = sha(token);
+  const exp = Date.now() + SESSION_DAYS * 864e5;
+  // Кэш сразу — запрос не должен зависеть от доступности KV.
+  sessionCache.set(hash, { userId, exp });
+  try { await store.kvSet('sess:' + hash, { userId, exp }, SESSION_TTL_SEC); }
+  catch (e) { console.error('[session] create:', e.message); }
+  await rememberSession(userId, hash, exp);
   const secure = PUBLIC_URL.startsWith('https') ? '; Secure' : '';
   res.setHeader('Set-Cookie',
     `sid=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}${secure}`);
+}
+// Разовый перенос сессий из старого документа users в отдельные ключи.
+// Старые cookie продолжают работать: hash и exp сохраняются как есть.
+async function migrateLegacySessions() {
+  const old = Array.isArray(db.sessions) ? db.sessions : [];
+  if (!old.length) return;
+  let moved = 0;
+  for (const s of old) {
+    if (!s || !s.hash || !s.userId || !s.exp || s.exp <= Date.now()) continue;
+    const ttl = Math.max(60, Math.ceil((s.exp - Date.now()) / 1000));
+    try {
+      await store.kvSet('sess:' + s.hash, { userId: s.userId, exp: s.exp }, ttl);
+      await rememberSession(s.userId, s.hash, s.exp);
+      moved++;
+    } catch (e) { console.error('[session] migrate:', e.message); }
+  }
+  const valid = old.filter(s => s && s.hash && s.userId && s.exp > Date.now()).length;
+  if (moved < valid) {
+    // Не все сессии легли в KV — оставляем старый массив как резерв,
+    // иначе пользователи потеряют вход из-за недоступного /kv/.
+    console.error(`[session] перенесено ${moved}/${valid}; старые сессии оставлены как резерв`);
+    return;
+  }
+  db.sessions = [];
+  saveDb();
+  if (moved) console.log(`[session] перенесено сессий: ${moved}`);
 }
 
 // Лимиты входа сохраняются в отдельном файле data/login-attempts.json.
@@ -237,6 +317,9 @@ app.use(express.json({ limit: '4kb' }));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
+// Сессия из sess:<hash> подтягивается до currentUser(). Кэш делает это
+// однократно на процесс; после рестарта первый запрос сходил в KV.
+app.use((req, res, next) => { hydrateSession(req).then(() => next()).catch(next); });
 const CSP = [
   "default-src 'self'",
   "script-src 'self' https://www.youtube.com",
@@ -325,7 +408,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
   db.users.push(user);
   loginLimiter.clearAccountFailures(ip, '__register__');
   saveDb();
-  startSession(res, user.id);
+  await startSession(res, user.id);
   res.json({ user: pub(user) });
 }));
 
@@ -361,20 +444,16 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     consumeRecovery(cfg, check.recoveryIndex);
   }
   loginLimiter.clearAccountFailures(ip, username);
-  startSession(res, user.id);
+  await startSession(res, user.id);
   res.json({ user: pub(user) });
 }));
 
 // выход
-app.post('/api/auth/logout', (req, res) => {
-  const token = readCookies(req).sid;
-  if (token) {
-    db.sessions = db.sessions.filter(s => s.hash !== sha(token));
-    saveDb();
-  }
+app.post('/api/auth/logout', wrap(async (req, res) => {
+  await forgetSession(readCookies(req).sid);
   res.setHeader('Set-Cookie', 'sid=; Path=/; HttpOnly; Max-Age=0');
   res.json({ ok: true });
-});
+}));
 
 // --- 2FA владельца ---
 app.get('/api/mfa/status', (req, res) => {
@@ -430,7 +509,7 @@ app.post('/api/mfa/disable', (req, res) => {
 });
 
 // Завершение входа через Twitch, когда владелец дополнительно включил TOTP.
-app.post('/api/mfa/verify', (req, res) => {
+app.post('/api/mfa/verify', wrap(async (req, res) => {
   const caller = currentUser(req);
   if (caller && caller.role === 'bot') return res.status(403).json({ error: 'forbidden' });
   const token = String(req.body.token || '').replace(/[^a-f0-9]/gi, '').slice(0, 32);
@@ -451,9 +530,9 @@ app.post('/api/mfa/verify', (req, res) => {
   consumeRecovery(cfg, check.recoveryIndex);
   delete pending[token];
   store.set('mfaPending', pending);
-  startSession(res, rec.userId);
+  await startSession(res, rec.userId);
   res.json({ ok: true });
-});
+}));
 
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
@@ -605,7 +684,7 @@ async function twitchCallback(req, res) {
     store.set('mfaPending', pending);
     return res.redirect('/?mfa=' + token);
   }
-  startSession(res, user.id);
+  await startSession(res, user.id);
   res.redirect('/app');
 }
 
@@ -614,6 +693,7 @@ for (const route of ['/auth/callback', '/auth/twitch/callback']) app.get(route, 
 
 mountQueue(app, server, {
   currentUser,
+  hydrateSession,
   onSettingsChanged: twitchRewards.settingsChanged,
   rewardStatus: twitchRewards.status,
   onTrackStarted: (ctx, id) => twitchRewards.onTrackStarted(ctx, id),

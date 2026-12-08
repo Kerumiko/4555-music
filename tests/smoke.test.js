@@ -102,3 +102,17 @@ test('fallback URLs and tracker URLs are canonicalized to YouTube', () => {
   assert.ok(/\.map\(id => `https:\/\/www\.youtube\.com\/watch\?v=\$\{id\}`\)/.test(q),
     'fallback and tracker must receive youtube.com/watch?v=<id>, not a raw string');
 });
+
+test('spoofed CF headers are ignored when ORIGIN_SECRET is configured', () => {
+  const s = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(s, /if \(ORIGIN_SECRET\) \{[\s\S]{0,600}return String\(direct \|\| req\.ip \|\| ''\)/,
+    'unsigned requests must fall back to the socket IP, not cf-connecting-ip');
+});
+
+test('worker exposes only session keys on the per-key KV route', () => {
+  const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
+  assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');
+  assert.match(w, /sess:\[a-f0-9\]\{64\}/, 'session key format must be validated');
+  assert.match(w, /sessidx:/, 'per-user session index must be allowed');
+  assert.match(w, /expirationTtl/, 'PUT must support TTL');
+});

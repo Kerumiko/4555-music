@@ -42,11 +42,11 @@ npm start
 
 Владелец может включить TOTP-двухфакторную защиту в разделе «Модерация» на странице очереди: кнопка «Настроить» даёт `otpauth://` ссылку и секрет, после ввода кода выдаются 8 одноразовых резервных ключей. Код требуется и для входа по паролю, и после входа через Twitch. Выключение требует действующий код или резервный ключ. Секреты хранятся в том же state-документе KV, пароли и токены туда не пишутся в открытом виде.
 
-`GET /api/mfa/status`, `POST /api/mfa/setup`, `/api/mfa/enable`, `/api/mfa/disable`, `/api/mfa/verify` — endpoints 2FA. Сервисный `x-bot-key` остаётся внутренним транспортом локальных агентов и сессию не создаёт. Бот не имеет доступа к 2FA и к админ-маршрутам владельца: `needOwner` пускает только `role === 'owner'`, а бот получает лишь `/api/deep/*` и `/api/obs/tunnel`.
+`GET /api/mfa/status`, `POST /api/mfa/setup`, `/api/mfa/enable`, `/api/mfa/disable`, `/api/mfa/verify` — endpoints 2FA. Сервисный `x-bot-key` остаётся внутренним транспортом локальных агентов и сессию не создаёт. Бот не имеет доступа к 2FA и к админ-маршрутам владельца: `needOwner` пускает только `role === 'owner'`, а бот получает лишь `/api/deep/*` и служебный `PUT /api/obs/tunnel/publish`.
 
 ### Настоящий IP за прокси
 
-`clientIp()` верит `cf-connecting-ip` только вместе с `cf-ray` (Cloudflare), а `x-client-ip` — только если запрос пришёл от Worker с секретом `ORIGIN_SECRET`. Прямой заход на адрес Render с поддельным заголовком лимитер не обходит. Worker при проксировании должен добавлять:
+`clientIp()` верит `x-client-ip` только если запрос подписан `x-origin-auth` тем же секретом, что и `ORIGIN_SECRET` на Render. Когда секрет задан, неподписанные `cf-ray` / `cf-connecting-ip` игнорируются: прямой заход на Render с поддельным заголовком лимитер не обходит. Worker при проксировании должен добавлять:
 
 ```js
 const ORIGIN_SECRET = env.ORIGIN_SECRET; // тот же секрет, что в env Render
@@ -61,15 +61,17 @@ const res = await fetch(target, {
 });
 ```
 
-Без `ORIGIN_SECRET` сервер работает как раньше (только `cf-ray` + `cf-connecting-ip`) — совместимо со старым Worker.
+Без `ORIGIN_SECRET` сервер работает как раньше (только `cf-ray` + `cf-connecting-ip`) — совместимо со старым Worker, но такой режим доверяет клиентским заголовкам. В проде секрет надо задавать и на Worker, и на Render.
 
 Версия статики вычисляется как SHA-256 содержимого всех JS/CSS (`lib/assets.cjs`) и подставляется в HTML при отдаче — вручную поднимать `?v=` больше не нужно.
 
 ## Хранилище
 
-`lib/store-cloud.js` использует внешний Worker: `GET STATE_URL` читает JSON-состояние, `PUT STATE_URL` записывает его. Запросы авторизуются заголовком `x-state-key`; при заданном `STATE_NS` передаётся `x-state-ns`. Исходник Worker лежит в `worker/worker.js` (ES-модуль): `/state` и `/origin` — KV, остальное — прокси на Render вместе с WebSocket. Bindings: `ORIGIN` (text), `STATE` (KV namespace), `STATE_KEY` (text), при необходимости `ORIGIN_SECRET` (secret). Деплой: `wrangler deploy worker/worker.js --name 4555-site` с этими bindings.
+`lib/store-cloud.js` использует внешний Worker: `GET STATE_URL` читает JSON-состояние, `PUT STATE_URL` записывает его. Запросы авторизуются заголовком `x-state-key`; при заданном `STATE_NS` передаётся `x-state-ns`. Исходник Worker лежит в `worker/worker.js` (ES-модуль): `/state` и `/origin` — KV, `/kv/<key>` — отдельные ключи сессий с TTL, остальное — прокси на Render вместе с WebSocket. Bindings: `ORIGIN` (text), `STATE` (KV namespace), `STATE_KEY` (text), при необходимости `ORIGIN_SECRET` (secret). Деплой: `wrangler deploy worker/worker.js --name 4555-site` с этими bindings.
 
-Состояние может содержать учётные записи, сессии и Twitch-токены, поэтому `STATE_KEY` — чувствительный секрет. OAuth-токены и `client_secret` лежат не в `userSettings` (он уходит в панель), а в отдельной секции `secrets` и шифруются AES-256-GCM ключом `TOKEN_KEY` (`lib/secrets.cjs`). Без `TOKEN_KEY` значения пишутся открытым текстом — в продакшене ключ обязателен. Потеря ключа означает, что каналы придётся подключить заново. Без `STATE_URL` и `STATE_KEY` облачное хранилище отключено и локальный режим использует файл в `data/`. Не включайте `USE_LOCAL_STATE` и не задавайте `STATE_FILE` в продакшене: файл состояния не является заменой KV.
+Сессии хранятся отдельными ключами `sess:<hash>` с TTL 30 дней, а не массивом в документе `users`; на пользователя ведётся короткий индекс `sessidx:<id>` (не больше 10 входов). Старые сессии из `users` переносятся при старте, поэтому существующие cookie продолжают работать. Для этого Worker должен поддерживать `/kv/` — обновите его **до** деплоя Render.
+
+Состояние может содержать учётные записи и Twitch-токены, поэтому `STATE_KEY` — чувствительный секрет. OAuth-токены и `client_secret` лежат не в `userSettings` (он уходит в панель), а в отдельной секции `secrets` и шифруются AES-256-GCM ключом `TOKEN_KEY` (`lib/secrets.cjs`). В продакшене без валидного `TOKEN_KEY` сервер не стартует: иначе шифрование молча выключилось бы. Потеря ключа означает, что каналы придётся подключить заново. Без `STATE_URL` и `STATE_KEY` облачное хранилище отключено и локальный режим использует файл в `data/`. Не включайте `USE_LOCAL_STATE` и не задавайте `STATE_FILE` в продакшене: файл состояния не является заменой KV.
 
 ## Деплой на Render
 
