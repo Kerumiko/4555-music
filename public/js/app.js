@@ -360,7 +360,7 @@ function render(s) {
     setSummary('sumPublic', s.settings.publicOrders ? 'страница заказа включена' : 'страница заказа выключена');
     setSummary('sumBans', `${(s.settings.bannedWords || []).length} слов · ${(s.settings.bannedDomains || []).length} доменов`);
   }
-  const tw = s.twitchReward;
+  const tw = s.twitchReward || { enabled: false, connected: false, settings: { cost: 0 } };
   if (tw) setSummary('sumTwitch', tw.enabled ? (tw.connected ? '@' + (tw.login || '') : 'переподключение') : 'не подключён');
   if (tw) {
     const rp = $('#rewardStatusPill');
