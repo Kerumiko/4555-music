@@ -666,7 +666,7 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
 app.get('/api/bot/status', (req, res) => {
   const u = currentUser(req);
   if (!u) return res.status(403).json({ error: 'Нужен вход' });
-  res.json({ enabled: !!botCfg.enabled, username: BOT_NAME, role: 'owner' });
+  res.json({ enabled: !!botCfg.enabled, username: BOT_NAME, role: 'bot' });
 });
 app.post('/api/bot/toggle', (req, res) => {
   const u = currentUser(req);

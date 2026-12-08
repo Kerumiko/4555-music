@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>4555 — панель</title>
 <link rel="stylesheet" href="/css/theme.css?v=__ASSET_VERSION__">
@@ -103,7 +103,7 @@
         <h2 class="sec-title">Новый заказ</h2>
         <div class="panel">
           <form class="row" id="orderForm">
-            <span class="grow" style="flex-basis:240px"><input id="url" placeholder="Ссылка на YouTube" autocomplete="off" required></span>
+            <span class="grow" style="flex-basis:240px"><input id="url" placeholder="Ссылка на YouTube" aria-label="Ссылка на YouTube" maxlength="200" autocomplete="off" required></span>
             <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"><span class="check-txt">Приоритет</span></label>
             <button class="primary" type="submit" id="orderBtn">Заказать</button>
           </form>
@@ -142,7 +142,7 @@
                 <div class="muted" style="margin-top:8px">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
                 <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
                 <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
-                <input id="mfaSetupCode" inputmode="numeric" placeholder="Код из приложения" style="margin-top:8px;width:100%">
+                <input id="mfaSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Код из приложения аутентификации" placeholder="Код из приложения" style="margin-top:8px;width:100%">
                 <button class="sm" id="btnMfaEnable" style="margin-top:6px">Включить 2FA</button>
                 <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
               </div>
@@ -185,7 +185,7 @@
               <span class="muted" id="twitchLoginName"></span>
             </div>
             <form class="row end mt" id="rewardForm">
-              <label class="field" style="flex:2 1 200px">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="50"></label>
+              <label class="field" style="flex:2 1 200px">Название награды<input id="rewardName" placeholder="Заказать музыку" maxlength="45"></label>
               <label class="field" style="flex:1 1 120px">Цена, баллов<input id="rewardCost" type="number" min="1" max="100000" placeholder="100"></label>
               <button class="primary" type="submit">Сохранить</button>
               <button type="button" class="sm" id="btnRewardSync" title="Обновить награду в Twitch"><svg class="ic"><use href="#i-refresh"/></svg>Синхр.</button>
@@ -277,7 +277,7 @@
           </div>
           <div class="row end mt">
             <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
-            <label class="field" style="flex:2 1 200px">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="off"></label>
+            <label class="field" style="flex:2 1 200px">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="new-password"></label>
           </div>
           <div class="mt">
             <label class="field">Сетевой адрес OBS (wss://…)<input id="obsUrl" placeholder="wss://… — для подключения не с этого ПК; пусто = 127.0.0.1" autocomplete="off"></label>
@@ -287,7 +287,7 @@
             <button id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
           </div>
           <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
-          <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Сайт по https не может открыть ws://127.0.0.1 — для этого укажи wss-адрес туннеля к OBS (он подставляется автоматически, если запущен tools/obs-tunnel.cjs).</div>
+          <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Если браузер блокирует ws://127.0.0.1, укажи свой wss-туннель. Адрес туннеля владельца подставляется только в панели владельца и доступен только ему.</div>
         </div>
       </section>
 
