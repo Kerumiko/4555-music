@@ -58,6 +58,16 @@ var worker_default = {
       }
       return new Response("method not allowed", { status: 405 });
     }
+    if (u.pathname === "/config/token-key") {
+      // Ключ шифрования токенов лежит в Worker как secret (не виден в биндингах).
+      // Отдаём его только тому, кто знает STATE_KEY — тем же, кто читает state.
+      if (request.headers.get("x-state-key") !== String(env.STATE_KEY || "")) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const key = String(env.TOKEN_KEY || "");
+      if (!key) return new Response("no key", { status: 404 });
+      return new Response(key, { headers: { "content-type": "text/plain" } });
+    }
     if (u.pathname.startsWith("/kv/")) {
       if (request.headers.get("x-state-key") !== String(env.STATE_KEY || "")) {
         return new Response("forbidden", { status: 403 });

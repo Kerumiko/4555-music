@@ -5,7 +5,7 @@
 import globals from 'globals';
 
 export default [
-  { ignores: ['node_modules/**', 'data/**', 'dist/**', 'coverage/**', 'tools/ngrok/**', 'tools/ffmpeg/**'] },
+  { ignores: ['node_modules/**', 'data/**', 'dist/**', 'coverage/**', '.deploy-backup/**', '.review/**', 'tools/ngrok/**', 'tools/ffmpeg/**'] },
   {
     files: ['public/js/*.js'],
     languageOptions: {

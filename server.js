@@ -8,6 +8,7 @@ const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 const http = require('http');
 const store = require('./lib/store-cloud');
+const sec = require('./lib/secrets.cjs');
 const { LoginLimiter, createStoreBackend } = require('./lib/login-limiter');
 const assets = require('./lib/assets.cjs');
 const instance = require('./lib/instance.cjs');
@@ -27,6 +28,10 @@ const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 // ---------- хранилище ----------
 async function main() {
   await store.load(); // estado из Cloudflare KV до загрузки остальных модулей
+
+  // Ключ шифрования токенов: TOKEN_KEY из env или secret в Worker. Без ключа
+  // в проде не стартуем — иначе токены Twitch уедут в KV открытым текстом.
+  await sec.init();
 
   // Один активный процесс: EventSub и очередь живут в памяти. Если другой
   // инстанс ещё держит KV-аренду, ждём его ухода, а не запускаемся параллельно.
