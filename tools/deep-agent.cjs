@@ -97,7 +97,7 @@ async function worker(n) {
       const res = await Promise.race([
         check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`)),
         new Promise((_, rej) => {
-          timer = setTimeout(() => rej(new Error('досмотр занял больше 3 минут')), 200000);
+          timer = setTimeout(() => rej(new Error('досмотр занял больше 5 минут')), 300000);
         })
       ]).finally(() => clearTimeout(timer));
       clearInterval(beat);

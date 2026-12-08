@@ -91,7 +91,7 @@ function run(args, { timeout = 300000 } = {}) {
 
 // ---------- правила текста ----------
 const CATS = {
-  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'ахрен', 'охрен', 'жоп', 'ляжк', 'ляшечк', 'мелошк', 'лоляшк', 'сас', 'залуп', 'пипец', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида'],
+  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'ахрен', 'охрен', 'жоп', 'ляжк', 'ляшечк', 'мелошк', 'лоляшк', 'сас', 'залуп', 'пипец', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида', 'сучк', 'распут', 'идиот', 'дебил', 'тупой', 'урод'],
   adult: ['порно', 'порн', 'xxx', 'nsfw', '18+', 'hentai', 'хентай', 'эротик', 'nude', 'naked', 'onlyfans', 'fansly', 'секс', 'sex', 'орал', 'anal', 'лоли', 'loli', 'ахегао', 'ahegao', 'шотa', 'shota'],
   gambling: ['казино', 'casino', 'покер', 'poker', 'ставк', 'betting', 'букмекер', 'jackpot', 'рулетк', 'слот', 'лотере'],
   drugs: ['нарко', 'кокаин', 'героин', 'марихуан', 'каннабис', 'meth', 'экстази', 'lsd', 'мефедрон', 'спайс', 'drug'],
@@ -102,8 +102,26 @@ const CATS = {
   politics: ['политик', 'politics', 'выборы', 'election', 'президент', 'president', 'правительств', 'government', 'путин', 'навальн'],
 };
 
+// Whisper часто отдаёт русскую речь латиницей: «tupoy», «suchka»,
+// «raskputna idyavka». Раньше словарь видел только кириллицу и пропускал мат.
+const TRANS = [
+  ['shch', 'щ'], ['sch', 'щ'], ['zh', 'ж'], ['kh', 'х'], ['ts', 'ц'],
+  ['ch', 'ч'], ['sh', 'ш'], ['ya', 'я'], ['yu', 'ю'], ['yo', 'ё'],
+  ['a', 'а'], ['b', 'б'], ['c', 'ц'], ['d', 'д'], ['e', 'е'], ['f', 'ф'],
+  ['g', 'г'], ['h', 'х'], ['i', 'и'], ['j', 'й'], ['k', 'к'], ['l', 'л'],
+  ['m', 'м'], ['n', 'н'], ['o', 'о'], ['p', 'п'], ['q', 'к'], ['r', 'р'],
+  ['s', 'с'], ['t', 'т'], ['u', 'у'], ['v', 'в'], ['w', 'в'], ['x', 'кс'],
+  ['y', 'ы'], ['z', 'з']
+];
+function translit(text) {
+  let out = String(text || '').toLowerCase();
+  for (const [lat, cyr] of TRANS) out = out.replace(new RegExp(lat, 'g'), cyr);
+  return out;
+}
+
 function scan(text) {
-  const low = String(text || '').toLowerCase();
+  const source = String(text || '').toLowerCase();
+  const low = source + ' ' + translit(source);
   const out = {};
   for (const [cat, words] of Object.entries(CATS)) {
     const hits = [];
@@ -144,20 +162,22 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
   progress('split');
   const dur = Math.max(0, Number(duration) || 0);
   const audio = path.join(work, 'audio.f32');
-  // Слушаем первые 2 минуты: 3 минуты облачного ASR упираются в лимит времени.
-  await run(['-nostdin', '-y', '-t', '120', '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+  // Раньше слушали только первые 2 минуты — мат в конце ролика не находили.
+  // Теперь до 5 минут, дальше всё равно упираемся в лимит ASR.
+  const listenSec = Math.min(300, Math.max(1, Math.ceil(dur) || 120));
+  await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 150000 });
   // Для облачного слуха режем звук на минутные куски в WAV.
   const wavs = [];
   if (nv.enabled()) {
-    const secs = Math.min(120, Math.ceil(dur));
+    const secs = listenSec;
     for (let at = 0; at < secs; at += 45) {
       const wav = path.join(work, `audio_${at}.wav`);
       await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
       wavs.push(wav);
     }
   }
-  // Кадров до 40: аниме-боёвки короткие, при 20 кадрах кровь легко пропустить.
-  const interval = Math.min(15, Math.max(5, dur > 0 ? dur / 40 : 5));
+  // Чаще кадры = меньше шанса пропустить короткий кадр с кровью/насилием.
+  const interval = Math.min(10, Math.max(2.5, dur > 0 ? dur / 80 : 3));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
     dir: work, src, audio, wavs, interval,
@@ -370,11 +390,14 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
       net && net.snippet
     );
   } catch {}
-  // Вердикт принимает ИИ (кадры + текст). Локальные словари и search остаются
-  // только в отчёте как информация, но не блокируют трек: они давали много
-  // ложных срабатываний на аниме и на эхо поисковика.
+  // Раньше блокировали только флаги облачного ИИ. Локальный словарь и
+  // transcribed-мат были «информацией» — и пропускали «tupoy/suchka», потому
+  // что Whisper пишет русский латиницей. Теперь ЛЮБОЙ сигнал уводит трек на
+  // ручную проверку: лучше лишний раз посмотреть, чем пропустить бан.
   const flags = {};
-  for (const src of [aiFlags, seen.hits]) {
+  if (net && net.risky)
+    (flags.adult = flags.adult || []).push({ why: `статья Википедии: ${net.title}` });
+  for (const src of [textFlags, audioFlags, webFlags, aiFlags, seen.hits]) {
     for (const [cat, v] of Object.entries(src)) {
       flags[cat] = flags[cat] || [];
       flags[cat].push(...(Array.isArray(v) ? v : [v]));
@@ -423,7 +446,7 @@ async function warm() {
   if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
 }
 
-module.exports = { check, warm, webSearch };
+module.exports = { check, warm, webSearch, scan, translit };
 
 if (require.main === module) {
   const id = process.argv[2];
