@@ -385,14 +385,14 @@ app.get('/api/mfa/status', (req, res) => {
   res.json({
     enabled: !!cfg,
     recoveryLeft: cfg ? (cfg.recoveryHashes || []).length : 0,
-    isOwner: u.role === 'owner'
+    isOwner: isOwner(u)
   });
 });
 
 app.post('/api/mfa/setup', (req, res) => {
   const u = currentUser(req);
   // Бот не должен менять 2FA владельца.
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   if (mfaFor(u.id)) return res.status(409).json({ error: 'Сначала отключи 2FA кодом' });
   const secret = mfa.generateSecret();
   const prev = mfaCfg[u.id] || {};
@@ -404,7 +404,7 @@ app.post('/api/mfa/setup', (req, res) => {
 app.post('/api/mfa/enable', (req, res) => {
   const u = currentUser(req);
   const cfg = u && mfaCfg[u.id];
-  if (!u || u.role !== 'owner' || !cfg || !cfg.secret || cfg.enabled)
+  if (!u || !isOwner(u) || !cfg || !cfg.secret || cfg.enabled)
     return res.status(400).json({ error: 'Сначала создай секрет' });
   if (!mfa.verify(cfg.secret, String(req.body.code || '').trim()))
     return res.status(400).json({ error: 'Неверный код из приложения' });
@@ -417,7 +417,7 @@ app.post('/api/mfa/enable', (req, res) => {
 
 app.post('/api/mfa/disable', (req, res) => {
   const u = currentUser(req);
-  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только владелец' });
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   const cfg = mfaFor(u.id);
   if (!cfg) return res.status(400).json({ error: '2FA и так выключена' });
   const code = String(req.body.code || '').trim();
@@ -597,7 +597,7 @@ async function twitchCallback(req, res) {
     saveDb();
   }
   // Для владельца Twitch — первый фактор, TOTP — второй.
-  const ownerCfg = user.role === 'owner' ? mfaFor(user.id) : null;
+  const ownerCfg = isOwner(user) ? mfaFor(user.id) : null;
   if (ownerCfg) {
     const pending = mfaPending();
     const token = crypto.randomBytes(16).toString('hex');
