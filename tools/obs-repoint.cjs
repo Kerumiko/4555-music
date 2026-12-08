@@ -67,6 +67,12 @@ function connect() {
     console.error('Задайте PUBLIC_URL и OBS_PLAYER_KEY в .env (ключ виден в панели, блок OBS)');
     process.exit(1);
   }
+  // Ссылку печатаем сразу: если OBS так и не откроется, её можно вставить
+  // в источник руками, не заходя в панель.
+  console.log('Ссылка для источника OBS:');
+  console.log(URL);
+  console.log('');
+  let tries = 0;
   for (;;) {
     try {
       const obs = await connect();
@@ -85,10 +91,13 @@ function connect() {
         }
       }
       log('OK ' + [...names].join(', '));
+      console.log('Готово: переключено источников — ' + names.size + (names.size ? ' (' + [...names].join(', ') + ')' : ''));
       obs.close();
       return;
     } catch (e) {
       log('ждаю OBS: ' + e.message);
+      // Раз в полминуты напоминаем в консоли, чтобы окно не выглядело зависшим.
+      if (tries++ % 6 === 0) console.log('OBS не отвечает (' + e.message + '), жду. Ссылка выше.');
     }
     await sleep(5000);
   }
