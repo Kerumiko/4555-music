@@ -5,7 +5,7 @@
 // Жёсткий обход кэша страницы: браузеры (особенно в OBS) любят держать старый
 // HTML даже после деплоя. Как только версия меняется — один раз перезагружаем
 // страницу с новым адресом, которого ещё нет в кэше.
-const UI_VERSION = '20261208f';
+const UI_VERSION = '20261208g';
 if (location.pathname === '/app') {
   try {
     if (sessionStorage.getItem('uiVersion') !== UI_VERSION) {

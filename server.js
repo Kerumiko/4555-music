@@ -198,7 +198,7 @@ app.get('/app', (req, res) => {
   // в кэше. Тогда новый common.js с проверкой версии вообще не загрузится —
   // и «обновление» никогда не наступит. Переводим на уникальный URL с
   // версией: такой адрес физически не может быть в старом кэше.
-  const v = '20261208f';
+  const v = '20261208g';
   if (String(req.query.v || '') !== v) return res.redirect('/app?v=' + v);
   res.sendFile(path.join(__dirname, 'public', 'app.html'));
 });
