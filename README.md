@@ -67,7 +67,7 @@ const res = await fetch(target, {
 
 ## Хранилище
 
-`lib/store-cloud.js` использует внешний Worker: `GET STATE_URL` читает JSON-состояние, `PUT STATE_URL` записывает его. Запросы авторизуются заголовком `x-state-key`; при заданном `STATE_NS` передаётся `x-state-ns`. В репозитории есть клиент хранилища, но нет исходников/конфигурации самого Worker — его нужно развернуть и настроить отдельно.
+`lib/store-cloud.js` использует внешний Worker: `GET STATE_URL` читает JSON-состояние, `PUT STATE_URL` записывает его. Запросы авторизуются заголовком `x-state-key`; при заданном `STATE_NS` передаётся `x-state-ns`. Исходник Worker лежит в `worker/worker.js` (ES-модуль): `/state` и `/origin` — KV, остальное — прокси на Render вместе с WebSocket. Bindings: `ORIGIN` (text), `STATE` (KV namespace), `STATE_KEY` (text), при необходимости `ORIGIN_SECRET` (secret). Деплой: `wrangler deploy worker/worker.js --name 4555-site` с этими bindings.
 
 Состояние может содержать учётные записи, сессии и Twitch-токены, поэтому `STATE_KEY` — чувствительный секрет. OAuth-токены и `client_secret` лежат не в `userSettings` (он уходит в панель), а в отдельной секции `secrets` и шифруются AES-256-GCM ключом `TOKEN_KEY` (`lib/secrets.cjs`). Без `TOKEN_KEY` значения пишутся открытым текстом — в продакшене ключ обязателен. Потеря ключа означает, что каналы придётся подключить заново. Без `STATE_URL` и `STATE_KEY` облачное хранилище отключено и локальный режим использует файл в `data/`. Не включайте `USE_LOCAL_STATE` и не задавайте `STATE_FILE` в продакшене: файл состояния не является заменой KV.
 

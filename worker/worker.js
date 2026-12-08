@@ -1,0 +1,145 @@
+// Cloudflare Worker 4555-site: /state и /origin — KV-хранилище, остальное —
+// прокси на Render (включая WebSocket). Bindings: ORIGIN (text), STATE (KV),
+// STATE_KEY (text), ORIGIN_SECRET (secret, необязательный: тот же, что в env Render).
+// Добавлено: x-client-ip из cf-connecting-ip + подпись x-origin-auth.
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+
+// worker.js
+var DEFAULT_ORIGIN = "http://free.cloudblaze.org:13961";
+async function resolveOrigin(env) {
+  try {
+    const o = await env.STATE.get("origin");
+    if (o && /^https?:\/\//.test(o)) return o.replace(/\/$/, "");
+  } catch {
+  }
+  return String(env.ORIGIN || DEFAULT_ORIGIN).replace(/\/$/, "");
+}
+__name(resolveOrigin, "resolveOrigin");
+var worker_default = {
+  async fetch(request, env) {
+    const u = new URL(request.url);
+    if (u.pathname === "/state") {
+      if (request.headers.get("x-state-key") !== String(env.STATE_KEY || "")) {
+        return new Response("forbidden", { status: 403 });
+      }
+      const ns = (request.headers.get("x-state-ns") || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
+      const kvKey = "app" + (ns ? ":" + ns : "");
+      if (request.method === "GET") {
+        const val = await env.STATE.get(kvKey);
+        return new Response(val || "{}", { headers: { "content-type": "application/json" } });
+      }
+      if (request.method === "PUT") {
+        const body = await request.text();
+        await env.STATE.put(kvKey, body);
+        return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+      }
+      return new Response("method not allowed", { status: 405 });
+    }
+    if (u.pathname === "/origin") {
+      if (request.headers.get("x-state-key") !== String(env.STATE_KEY || "")) {
+        return new Response("forbidden", { status: 403 });
+      }
+      if (request.method === "GET") {
+        const o = await env.STATE.get("origin");
+        return new Response(
+          JSON.stringify({ origin: o || null, fallback: String(env.ORIGIN || "") }),
+          { headers: { "content-type": "application/json" } }
+        );
+      }
+      if (request.method === "PUT") {
+        const body = (await request.text()).trim().replace(/\/$/, "");
+        if (!/^https?:\/\//.test(body)) return new Response('{"error":"bad url"}', { status: 400 });
+        await env.STATE.put("origin", body);
+        return new Response(
+          '{"ok":true,"origin":' + JSON.stringify(body) + "}",
+          { headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response("method not allowed", { status: 405 });
+    }
+    const origin = await resolveOrigin(env);
+    const fallback = String(env.ORIGIN || "").replace(/\/$/, "");
+    if (request.headers.get("Upgrade") === "websocket") {
+      const target = new URL(u.pathname + u.search, origin);
+      target.protocol = origin.startsWith("https:") ? "wss:" : "ws:";
+      let upstream;
+      try {
+        upstream = new WebSocket(target.toString());
+      } catch (e) {
+        return new Response("WebSocket upstream error", { status: 502 });
+      }
+      const pair = new WebSocketPair();
+      const client = pair[0];
+      const server = pair[1];
+      server.accept();
+      upstream.addEventListener("message", (e) => {
+        try {
+          server.send(e.data);
+        } catch {
+        }
+      });
+      server.addEventListener("message", (e) => {
+        try {
+          upstream.send(e.data);
+        } catch {
+        }
+      });
+      upstream.addEventListener("close", () => {
+        try {
+          server.close();
+        } catch {
+        }
+      });
+      server.addEventListener("close", () => {
+        try {
+          upstream.close();
+        } catch {
+        }
+      });
+      upstream.addEventListener("error", () => {
+        try {
+          server.close();
+        } catch {
+        }
+      });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    async function proxy(originUrl) {
+      const target = new URL(u.pathname + u.search, originUrl).toString();
+      const headers = new Headers(request.headers);
+      try {
+        headers.set("Host", new URL(originUrl).host);
+      } catch {
+      }
+      headers.set("User-Agent", "4555-worker");
+      headers.set("bypass-tunnel-reminder", "true");
+      headers.set("ngrok-skip-browser-warning", "true");
+      // Настоящий IP зрителя: подписываем секретом, иначе заголовок можно подделать.
+      headers.set("x-client-ip", request.headers.get("cf-connecting-ip") || "");
+      if (env.ORIGIN_SECRET) headers.set("x-origin-auth", String(env.ORIGIN_SECRET));
+      const res = await fetch(target, {
+        method: request.method,
+        headers,
+        body: request.body,
+        redirect: "manual"
+      });
+      return new Response(res.body, {
+        status: res.status,
+        statusText: res.statusText,
+        headers: res.headers
+      });
+    }
+    __name(proxy, "proxy");
+    try {
+      return await proxy(origin);
+    } catch (e) {
+      if (!fallback || fallback === origin) throw e;
+      return await proxy(fallback);
+    }
+  }
+};
+export {
+  worker_default as default
+};
+//# sourceMappingURL=worker.js.map

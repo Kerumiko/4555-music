@@ -13,6 +13,14 @@ let subOpen = false;
 let prevNowId = null;
 let wsStopped = false;
 let wsRetries = 0;
+let pollTimer = null;
+
+// Опрос — страховка на случай, если WebSocket молчит. Функция живёт на верхнем
+// уровне: её вызывают и connectApp(), и обработчик onclose, и init().
+function setPoll(ms) {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(scheduleLoad, ms);
+}
 
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
@@ -1033,14 +1041,9 @@ async function init() {
     history.replaceState(null, '', '/app');
   }
 
-  connectApp();
   // Пока WebSocket жив, опрос редкий (20 с); без него — 5 с.
-let pollTimer = null;
-function setPoll(ms) {
-  if (pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(scheduleLoad, ms);
-}
-setPoll(5000);
+  setPoll(5000);
+  connectApp();
 }
 // 2FA владельца: настройка TOTP и резервные ключи показываются один раз.
 async function loadMfaStatus() {
