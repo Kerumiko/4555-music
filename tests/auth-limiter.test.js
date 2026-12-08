@@ -32,6 +32,15 @@ test('changing usernames does not bypass the per-IP limit', t => {
   assert.equal(limiter.isBlocked('192.0.2.2', 'guess-three'), true);
 });
 
+test('account lockout is shared across client IPs (OWASP)', t => {
+  const file = tempFile();
+  t.after(() => { try { fs.unlinkSync(file); } catch {} });
+  const limiter = new LoginLimiter({ file, maxPerAccount: 1, maxPerIp: 50, windowMs: 900_000 });
+  limiter.recordFailure('192.0.2.10', 'shared-account');
+  assert.equal(limiter.isBlocked('192.0.2.11', 'shared-account'), true,
+    'attacker must not bypass the account counter by changing IP');
+});
+
 test('limiter survives restarts with cloud store and writes no local file', t => {
   const file = tempFile();
   t.after(() => { try { fs.unlinkSync(file); } catch {} });

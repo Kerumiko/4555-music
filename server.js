@@ -171,7 +171,12 @@ const CSP = [
   "frame-ancestors 'self'"
 ].join('; ');
 app.use((req, res, next) => {
-  res.set('Cache-Control', 'no-store');
+  // MDN: HTML и API не должны переиспользоваться без запроса к серверу,
+  // а версионированные ассеты (?v=...) безопасны для долгого кэша.
+  const versionedAsset = /\?v=/.test(req.originalUrl) && /\.(js|css|png|svg|woff2?|ico)$/i.test(req.path);
+  res.set('Cache-Control', versionedAsset
+    ? 'public, max-age=31536000, immutable'
+    : 'no-store');
   res.set('Referrer-Policy', 'no-referrer');
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Content-Security-Policy', CSP);
