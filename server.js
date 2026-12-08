@@ -414,7 +414,7 @@ app.post('/api/mfa/verify', (req, res) => {
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
 // healthcheck Render.
-app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261208-1' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261208-2' }));
 
 // кто я
 app.get('/api/auth/me', (req, res) => {
