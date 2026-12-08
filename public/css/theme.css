@@ -350,52 +350,9 @@ body.page-app .link-btn { background: transparent; color: var(--acc); padding: 0
 body.page-app .link-btn:hover { background: var(--acc-soft); }
 body.page-app button.wide { width: 100%; justify-content: center; margin-top: 14px; }
 
-/* Быстрые настройки: выезжает справа поверх контента, ничего не сдвигая. */
-body.page-app .quick-scrim {
-  position: fixed; inset: 0; z-index: 39;
-  background: rgba(0, 0, 0, .5);
-  opacity: 0; pointer-events: none;
-  transition: opacity .2s;
-}
-body.page-app.quick-open .quick-scrim { opacity: 1; pointer-events: auto; }
-body.page-app .quick {
-  position: fixed; top: 0; right: 0; z-index: 40;
-  width: min(380px, 92vw); height: 100vh; height: 100dvh;
-  display: flex; flex-direction: column;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-  transform: translateX(100%);
-  transition: transform .22s ease;
-}
-body.page-app.quick-open .quick { transform: none; }
-body.page-app .quick-head {
-  height: 56px; flex: none;
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 0 12px 0 20px;
-  border-bottom: 1px solid var(--line);
-}
-body.page-app .quick-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
-body.page-app .quick-body { padding: 18px 20px 28px; overflow-y: auto; }
-body.page-app .quick-body .hint { margin: 0 0 16px; }
-body.page-app .quick-group {
-  display: flex; flex-direction: column; gap: 2px;
-  margin: 0 0 18px;
-  border: 1px solid var(--line); border-radius: var(--r);
-  overflow: hidden;
-}
-body.page-app .quick-row {
-  display: flex; align-items: center; gap: 12px;
-  padding: 12px 14px;
-  background: var(--surface-2);
-}
-body.page-app .quick-row + .quick-row { border-top: 1px solid var(--line); }
-body.page-app .quick-row .strong { font-size: 14px; }
-body.page-app .quick-row .muted { font-size: 12.5px; }
-body.page-app #quickForm { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-body.page-app #quickForm .primary { grid-column: 1 / -1; margin-top: 4px; }
-body.page-app .btngrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin-top: 12px; }
-body.page-app .btngrid button { width: 100%; justify-content: flex-start; height: 42px; }
-
+/* Все настройки развёрнуты прямо в странице очереди. */
+body.page-app .settings-block { margin: 18px 0 22px; }
+body.page-app #allSettings { padding-top: 8px; }
 /* Fields */
 body.page-app input:not([type=checkbox]):not([type=radio]), body.page-app select, body.page-app textarea {
   width: 100%; height: 40px; padding: 0 12px;
