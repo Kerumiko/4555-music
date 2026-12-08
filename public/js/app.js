@@ -889,6 +889,26 @@ $('#btnBotGlobal').addEventListener('click', () => withButton($('#btnBotGlobal')
 }));
 $('#btnAdminMod').addEventListener('click', () => toggleModeration($('#btnAdminMod')));
 
+// Общий бан-лист владельца: один список на все каналы.
+const BL_FIELDS = { bannedArtists: '#blArtists', bannedWords: '#blWords', bannedDomains: '#blDomains', bannedUsers: '#blUsers' };
+async function loadBlocklist() {
+  try {
+    const d = await api('/api/admin/blocklist');
+    for (const [k, sel] of Object.entries(BL_FIELDS)) {
+      const el = $(sel);
+      if (el) el.value = (Array.isArray(d[k]) ? d[k] : []).join('\n');
+    }
+  } catch {}
+}
+$('#btnBlSave').addEventListener('click', () => withButton($('#btnBlSave'), async () => {
+  const body = {};
+  for (const [k, sel] of Object.entries(BL_FIELDS)) {
+    body[k] = String($(sel).value || '').split('\n').map(s => s.trim()).filter(Boolean);
+  }
+  const d = await api('/api/admin/blocklist', { method: 'PUT', body: JSON.stringify(body) });
+  toast(`Список сохранён: артистов ${d.bannedArtists.length}, слов ${d.bannedWords.length}`);
+}));
+
 const logout = async () => {
   try {
     await api('/api/auth/logout', { method: 'POST', noRedirect: true });
@@ -965,6 +985,7 @@ document.addEventListener('click', async e => {
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
+  loadBlocklist();
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];

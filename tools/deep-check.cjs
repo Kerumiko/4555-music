@@ -55,7 +55,10 @@ async function ytFetch(url, options, limits, progress = () => {}) {
 }
 
 function findFfmpeg() {
-  const direct = path.join(__dirname, 'ffmpeg', 'bin', 'ffmpeg.exe');
+  // Имя зависит от платформы: на Windows ffmpeg.exe, на Linux/Mac — ffmpeg.
+  // Так агент можно поднять не только на домашнем ПК, но и на VPS.
+  const exe = process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg';
+  const direct = path.join(__dirname, 'ffmpeg', 'bin', exe);
   if (fs.existsSync(direct)) return direct;
   const found = [];
   (function walk(dir, depth) {
@@ -65,11 +68,17 @@ function findFfmpeg() {
     for (const e of list) {
       const p = path.join(dir, e.name);
       if (e.isDirectory()) walk(p, depth + 1);
-      else if (e.name.toLowerCase() === 'ffmpeg.exe') found.push(p);
+      else if (e.name.toLowerCase() === exe) found.push(p);
     }
   })(path.join(__dirname, 'ffmpeg'), 0);
-  if (!found.length) throw new Error('ffmpeg.exe не найден в tools/ffmpeg');
-  return found[0];
+  if (found.length) return found[0];
+  // Последний шанс — системный ffmpeg из PATH (обычная установка на Linux).
+  for (const dir of String(process.env.PATH || '').split(path.delimiter)) {
+    if (!dir) continue;
+    const p = path.join(dir, exe);
+    try { if (fs.statSync(p).isFile()) return p; } catch {}
+  }
+  throw new Error(`ffmpeg не найден: положите бинарь в tools/ffmpeg/bin или установите в PATH`);
 }
 // ffmpeg нужен только для реальной проверки. Тесты импортируют модуль, но
 // бинарника в CI нет — поэтому ищем его при первом использовании, не при require.

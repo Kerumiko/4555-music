@@ -314,6 +314,15 @@
           </form>
           <div class="list mt" id="adminUsers" role="status" aria-live="polite"></div>
         </div>
+        <div class="panel">
+          <div class="panel-title">Общий бан-лист</div>
+          <div class="hint" style="margin-top:0">Действует на все каналы сразу: стример не может снять запись у себя, только дополнить своим списком. По одному значению в строке.</div>
+          <label class="field">Артисты и названия<textarea id="blArtists" rows="4" placeholder="имя артиста или название трека"></textarea></label>
+          <label class="field">Слова<textarea id="blWords" rows="3" placeholder="слово или фраза"></textarea></label>
+          <label class="field">Домены<textarea id="blDomains" rows="2" placeholder="youtu.be"></textarea></label>
+          <label class="field">Логины зрителей<textarea id="blUsers" rows="2" placeholder="ник в Twitch"></textarea></label>
+          <div class="mt"><button class="primary" id="btnBlSave" type="button">Сохранить список</button></div>
+        </div>
       </section>
 
       <section id="sec-cabinet">

@@ -131,6 +131,9 @@ async function worker(n) {
     const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
     if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
   } catch (e) { log('reset не удался: ' + e.message); }
-  warm().then(() => log('модель речи прогрета')).catch(e => log('прогрев не удался: ' + e.message));
+  // Речь распознаёт NVIDIA, когда есть ключ. Тогда локальный whisper (500 МБ
+  // моделей и ~200 МБ RAM) не нужен вовсе — это и есть путь для VPS/сервера.
+  if (require('./nvidia.cjs').enabled()) log('слух через NVIDIA — локальная модель не грузится');
+  else warm().then(() => log('модель речи прогрета')).catch(e => log('прогрев не удался: ' + e.message));
   await Promise.all(Array.from({ length: PARALLEL }, (_, i) => worker(i + 1)));
 })();
