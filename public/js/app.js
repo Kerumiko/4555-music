@@ -376,7 +376,8 @@ function render(s) {
     $('#rewardPublicText').textContent = tw.enabled
       ? `Зрители канала ${tw.login || ''} выкупают награду «${name}» за ${cost} баллов со ссылкой на YouTube.`
       : `После подключения канала зрители смогут выкупать «${name}» за ${cost} баллов в чате Twitch.`;
-    $('#btnTwitchLink').style.display = (tw.enabled && !tw.chatNeedsLink) ? 'none' : '';
+    // Одна кнопка: либо подключить, либо отключить — никогда не две сразу.
+    $('#btnTwitchLink').style.display = tw.enabled ? 'none' : '';
     $('#btnTwitchUnlink').hidden = !tw.enabled;
     $('#twitchLoginName').textContent = tw.login ? '@' + tw.login : '';
     $('#chatScopeHint').hidden = !tw.chatNeedsLink;
