@@ -111,9 +111,9 @@ function deepLabel(item) {
     const frames = d.stage === 'eyes' && d.total ? ` ${d.done}/${d.total}` : '';
     return `${stage}${frames} · идёт ${clock(d.elapsedSec)}`;
   }
-  if (d.state === 'flagged') return '' + ruReason(d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + ' · риск ~' + deepRisk(d) + '%';
-  if (d.state === 'error') return 'досмотр не удался: ' + (d.error || 'ошибка') + ' · риск ~' + deepRisk(d) + '%';
-  if (d.state === 'clean') return '✓ проверен · риск ~' + deepRisk(d) + '%' + (item.status === 'pending' ? ' · ждёт решения' : '') + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
+  if (d.state === 'flagged') return '⛔ ' + ruReason(d.reasons && d.reasons.length ? d.reasons.join(', ') : 'риск') + riskText(d);
+  if (d.state === 'error') return 'досмотр не удался: ' + (d.error || 'ошибка');
+  if (d.state === 'clean') return '✓ проверен' + riskText(d) + (item.status === 'pending' ? ' · ждёт решения' : '') + (d.tookSec ? ' · ' + clock(d.tookSec) : '');
   return '';
 }
 
@@ -186,7 +186,8 @@ function alertsFromState(s) {
   if (pending.length) {
     const i = pending[0];
     const why = i.deep ? ruReason((i.deep.reasons || []).join(', ')) : 'нужна ручная проверка';
-    reviewBanner(`<b>Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)} · риск ~${i.deep ? deepRisk(i.deep) : 35}%`, 'review');
+    const risk = i.deep ? riskText(i.deep) : '';
+    reviewBanner(`<b>Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)}${risk}`, 'review');
     beep('review');
   } else if (v && v.state === 'flagged') {
     reviewBanner(`<b>Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
@@ -293,22 +294,25 @@ function render(s) {
     ${Array.isArray(an.topTracks) && an.topTracks.length ? `<div class="an-col"><div class="admin-title">Топ треков</div>${an.topTracks.map((t, i) => anRow(t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}
     ${Array.isArray(an.topRequesters) && an.topRequesters.length ? `<div class="an-col"><div class="admin-title">Топ заказчиков</div>${an.topRequesters.map((t, i) => anRow('@' + t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}` : '';
 
-  // Прогресс-бар текущего трека.
+  // Прогресс-бар текущего трека. Элемент существует только когда есть
+  // текущий трек (его рисует card()), поэтому без него render не должен падать.
   const pb = $('#nowProgress');
   const n = s.now;
-  if (n && num(n.startedAt) && num(n.duration) > 0) {
-    const p = (num(s.serverNow) - num(n.startedAt)) / 1000 / num(n.duration) * 100;
-    pb.hidden = false;
-    pb.firstElementChild.style.width = pct(p).toFixed(1) + '%';
-    const times = $('#nowTimes');
-    if (times) {
-      const elapsed = Math.min(num(n.duration), Math.max(0, (num(s.serverNow) - num(n.startedAt)) / 1000));
-      times.hidden = false;
-      times.firstElementChild.textContent = clock(elapsed);
-      times.lastElementChild.textContent = clock(num(n.duration));
+  if (pb) {
+    if (n && num(n.startedAt) && num(n.duration) > 0) {
+      const p = (num(s.serverNow) - num(n.startedAt)) / 1000 / num(n.duration) * 100;
+      pb.hidden = false;
+      pb.firstElementChild.style.width = pct(p).toFixed(1) + '%';
+      const times = $('#nowTimes');
+      if (times) {
+        const elapsed = Math.min(num(n.duration), Math.max(0, (num(s.serverNow) - num(n.startedAt)) / 1000));
+        times.hidden = false;
+        times.firstElementChild.textContent = clock(elapsed);
+        times.lastElementChild.textContent = clock(num(n.duration));
+      }
+    } else {
+      pb.hidden = true;
     }
-  } else {
-    pb.hidden = true;
   }
 
   if (s.settings) {
@@ -404,7 +408,8 @@ async function load() {
     if (nid && nid !== prevNowId && prevNowId !== null)
       toast('Теперь играет: ' + (s.now.title || s.now.youtubeId));
     prevNowId = nid;
-    render(s);
+    // Ошибка отрисовки одного блока не должна оставлять панель пустой молча.
+    try { render(s); } catch (e) { console.error('[render]', e); }
   } catch {
     // 401 уже обработан централизованно в api(); остальное тихо дождётся следующего опроса.
   } finally {
