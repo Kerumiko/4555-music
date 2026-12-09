@@ -1207,8 +1207,11 @@ async function loadChatWatch() {
     }
     const d = await api('/api/admin/chatwatch/detail?channel=' + encodeURIComponent(cwChannel) + '&limit=500');
     const meta = channels.find(c => c.login === cwChannel) || {};
+    const live = meta.live || {};
     $('#cwStatus').textContent =
-      `${num(d.viewers && d.viewers.length)} в списке · ${num(meta.present)} сейчас в чате · опрос раз в ${num(s.pollMs / 1000)} с`
+      (live.on ? `стрим LIVE · ${num(live.viewers)} зрителей` : 'стрим оффлайн')
+      + ` · в чате сейчас ${num(meta.present)} · в истории ${num(d.viewers && d.viewers.length)}`
+      + ` · опрос раз в ${num(s.pollMs / 1000)} с`
       + (d.error ? ` · ${d.error} — переподключи канал с новым правом` : '');
     const viewers = Array.isArray(d.viewers) ? d.viewers : [];
     $('#cwList').innerHTML = viewers.length ? viewers.map(v => `
