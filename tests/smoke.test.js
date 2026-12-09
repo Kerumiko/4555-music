@@ -132,6 +132,28 @@ test('a dropped GET is retried, a write is never duplicated', () => {
   assert.match(c, /setTimeout\(resolve, 350\)/, 'retry should be quick, not a full poll tick');
 });
 
+test('скип/ошибка возвращают баллы, FULFILLED — только после полного проигрывания', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
+  // Хук onTrackDone обязан доходить до очереди, иначе выкуп навсегда останется
+  // UNFULFILLED, а завершённый трек никогда не подтвердится в Twitch.
+  assert.match(q, /onTrackStarted, onTrackDone, onTrackFailed/, 'mountQueue must accept onTrackDone');
+  assert.match(q, /trackHooks = \{ onTrackStarted, onTrackDone, onTrackFailed, onTrackRejected \}/,
+    'trackHooks must include onTrackDone');
+  // done — отдельная ветка; скип/ошибка/удаление — CANCELED (возврат баллов).
+  assert.match(q, /if \(status === 'done'\) \{[\s\S]{0,120}onTrackDone[\s\S]{0,220}\['failed', 'interrupted', 'skipped', 'removed'\]/,
+    'done must confirm, skip must fail');
+  // Сайтовые монеты за приоритет возвращаются на любом не-успешном исходе.
+  assert.match(q, /status !== 'done' && !cur\.refunded && Number\(cur\.paid\) > 0/,
+    'paid coins must be refunded on skip');
+  const t = fs.readFileSync(path.join(ROOT, 'lib/twitch-rewards.js'), 'utf8');
+  assert.match(t, /const onTrackStarted = \(ctx, id\) => announceNowPlaying\(ctx, id\);/,
+    'starting a track must not FULFILL the redemption');
+  assert.match(t, /const onTrackDone = \(ctx, id\) => resolveRedemption\(id, 'FULFILLED'\);/,
+    'only a fully played track may be FULFILLED');
+  assert.match(t, /const onTrackFailed = \(ctx, id\) => resolveRedemption\(id, 'CANCELED'\);/,
+    'skipped track must be CANCELED');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');

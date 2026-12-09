@@ -631,7 +631,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
 // healthcheck Render.
-app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261209-4' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261209-5' }));
 
 // кто я
 app.get('/api/auth/me', (req, res) => {
@@ -793,6 +793,7 @@ mountQueue(app, server, {
   onSettingsChanged: twitchRewards.settingsChanged,
   rewardStatus: twitchRewards.status,
   onTrackStarted: (ctx, id) => twitchRewards.onTrackStarted(ctx, id),
+  onTrackDone: (ctx, id) => twitchRewards.onTrackDone(ctx, id),
   onTrackFailed: (ctx, id) => twitchRewards.onTrackFailed(ctx, id),
   onTrackRejected: (id, reason) => twitchRewards.rejectionNotice(id, reason),
   botEnabled: botCfg.enabled
