@@ -506,8 +506,13 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const pre = await timed('download', () => prepare(id, meta.duration, onProgress, workDir));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
+  let earsReady = false;
   const [heard, seen] = await Promise.all([
-    timed('ears', () => transcribe(pre.audio, pre.wavs)),
+    timed('ears', async () => {
+      const r = await transcribe(pre.audio, pre.wavs);
+      earsReady = true;
+      return r;
+    }),
     // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
     // облако недоступно — локальный CLIP как запасной вариант.
     timed('eyes', async () => {
@@ -520,14 +525,17 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
         // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
         if (seen.error) throw new Error(seen.error);
         if (!seen.frames) throw new Error('облако не вернуло кадры');
-        return seen;
       } catch (e) {
         const msg = String(e && e.message || e).slice(0, 300);
         console.error('[eyes] NVIDIA недоступен: ' + msg + ' — локальный CLIP');
         seen = await look(path.join(pre.dir, 'frames'), pre.frames,
           (i, total) => onProgress('eyes', i, total), pre.interval);
-        return { ...seen, fallback: 'clip', visionError: msg };
+        seen = { ...seen, fallback: 'clip', visionError: msg };
       }
+      // Кадры закончились, а речь ещё распознаётся — показываем этот этап,
+      // иначе в панели висит «смотрю кадры 40/40» и кажется, что всё зависло.
+      if (!earsReady) onProgress('ears');
+      return seen;
     })
   ]);
   // Разрешённые владельцем категории выкидываем из кадров в любом случае.
@@ -554,6 +562,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     ...(guessedArtist ? { guessedArtist } : {})
   } : null;
 
+  onProgress('web');
   const web = await timed('web', () => webSearch(meta, heard.text, guessedArtist));
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);
@@ -574,6 +583,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     );
   } catch {}
   for (const cat of disabled) delete aiFlags[cat];
+  onProgress('finish');
   const merged = mergeFlags({
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
     net, heardText: heard.text, disabled

@@ -7,8 +7,17 @@ const path = require('path');
 const { check, warm } = require('./deep-check.cjs');
 
 const ROOT = path.join(__dirname, '..');
-const LOG = path.join(ROOT, 'data', 'deep-agent.log');
+// Папка для служебных файлов агента. Меняется в тестах, чтобы агент не
+// трогал рабочий лог и pid-файл настоящего агента на этой машине.
+const RUNTIME = process.env.DEEP_RUNTIME_DIR || path.join(ROOT, 'data');
+try { fs.mkdirSync(RUNTIME, { recursive: true }); } catch {}
+const LOG = path.join(RUNTIME, 'deep-agent.log');
+const PID = path.join(RUNTIME, 'deep-agent.pid');
 const PARALLEL = Math.max(1, Math.min(4, Number(process.env.DEEP_PARALLEL) || 3));
+// Как часто агент подтверждает серверу, что он жив. Пинг идёт отдельным
+// таймером: пока все воркеры заняты, очередь не опрашивается, и без пинга
+// сервер решил бы, что агент умер, и выпустил проверяемый ролик в эфир.
+const ALIVE_PING_MS = Math.max(1000, Number(process.env.DEEP_ALIVE_PING_MS) || 20000);
 
 function env() {
   try {
@@ -28,11 +37,14 @@ const BASE = (E.PUBLIC_URL || 'https://my-site.erikassov00.workers.dev').replace
 // агент пробует оба, а не только PUBLIC_URL из .env.
 const RENDER = 'https://four555-music.onrender.com';
 const WORKER = 'https://my-site.erikassov00.workers.dev';
-const BASES = [...new Set([BASE, RENDER, WORKER])];
+// DEEP_BASES переопределяет список адресов (нужно в тестах, чтобы агент не
+// дёргал живой сервер).
+const BASES = process.env.DEEP_BASES
+  ? [...new Set(process.env.DEEP_BASES.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean))]
+  : [...new Set([BASE, RENDER, WORKER])];
 const KEY = E.BOT_KEY || '';
 
 // Один агент на машину: второй экземпляр только жрёт память.
-const PID = path.join(ROOT, 'data', 'deep-agent.pid');
 try {
   const old = Number(fs.readFileSync(PID, 'utf8'));
   if (old) { process.kill(old, 0); process.exit(0); }
@@ -64,6 +76,8 @@ async function api(p, opts = {}) {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// Ролики, которые агент уже смотрит: тот же ролик дважды брать нельзя.
+const inFlight = new Set();
 
 async function worker(n) {
   const tag = `#${n}`;
@@ -78,6 +92,17 @@ async function worker(n) {
       continue;
     }
     if (!job) { await sleep(3000 + n * 700); continue; }
+
+    // Тот же ролик уже проверяется другим воркером — вернём его в очередь.
+    if (inFlight.has(job.youtubeId)) {
+      await api('/api/deep/error', {
+        method: 'POST',
+        body: JSON.stringify({ id: job.id, token: job.token, error: 'ролик уже проверяется' })
+      }).catch(() => {});
+      await sleep(1500);
+      continue;
+    }
+    inFlight.add(job.youtubeId);
 
     log(`${tag} взял ${job.youtubeId} «${job.title}»`);
     let lastPost = 0;
@@ -101,7 +126,7 @@ async function worker(n) {
         check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`),
           { disabled: job.modDisabled || [] }),
         new Promise((_, rej) => {
-          timer = setTimeout(() => rej(new Error('досмотр занял больше 5 минут')), 300000);
+          timer = setTimeout(() => rej(new Error('досмотр занял больше 10 минут')), 600000);
         })
       ]).finally(() => clearTimeout(timer));
       clearInterval(beat);
@@ -110,7 +135,8 @@ async function worker(n) {
       await api('/api/deep/result', {
         method: 'POST',
         body: JSON.stringify({
-          id: job.id, token: job.token, verdict: res.verdict, reasons: res.reasons || [],
+          id: job.id, token: job.token, youtubeId: job.youtubeId,
+          verdict: res.verdict, reasons: res.reasons || [],
           frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
         })
       });
@@ -125,6 +151,7 @@ async function worker(n) {
         await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, token: job.token, error: msg }) });
       } catch {}
     }
+    inFlight.delete(job.youtubeId);
   }
 }
 
@@ -135,6 +162,13 @@ async function worker(n) {
     const r = await api('/api/deep/reset', { method: 'POST', body: '{}' });
     if (r.requeued) log(`вернул в очередь ${r.requeued} трек(ов)`);
   } catch (e) { log('reset не удался: ' + e.message); }
+  // Пока воркеры заняты проверкой, они не опрашивают очередь — а сервер по
+  // этим опросам понимает, что агент жив. Без отдельного пинга агент казался
+  // серверу мёртвым, и трек, который ещё проверялся, уходил в эфир.
+  const alive = setInterval(() => {
+    api('/api/deep/alive', { method: 'POST', body: '{}' }).catch(() => {});
+  }, ALIVE_PING_MS);
+  alive.unref && alive.unref();
   // Речь распознаёт NVIDIA, когда есть ключ. Тогда локальный whisper (500 МБ
   // моделей и ~200 МБ RAM) не нужен вовсе — это и есть путь для VPS/сервера.
   if (require('./nvidia.cjs').enabled()) log('слух через NVIDIA — локальная модель не грузится');
