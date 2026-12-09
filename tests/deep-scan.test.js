@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { scan, translit, mergeFlags, profanityHits } = require('../tools/deep-check.cjs');
+const { scan, translit, mergeFlags, profanityHits, webSearch, sanitizeWeb } = require('../tools/deep-check.cjs');
 
 test('profanity written in Latin transliteration is detected', () => {
   const heard = '... prosto zato shto ty tupoy, shu, maya mama raskazovala, suchka, ne khochi ...';
@@ -78,4 +78,44 @@ test('non-profanity audio flags are not demoted', () => {
   const m = mergeFlags({ audioFlags: { violence: ['кровь'] } });
   assert.equal(m.verdict, 'REVIEW');
   assert.deepEqual(m.demoted, []);
+});
+
+test('porn ad in Bing results does not flag a music video', async () => {
+  const html = '<html><body>Newest Old Young Porn Videos (18+) | xHamster xhamster.com ' +
+    'порно xxx advertisement sponsored</body></html>';
+  const original = global.fetch;
+  global.fetch = async () => ({ ok: true, text: async () => html });
+  try {
+    const found = await webSearch({ title: 'Tokyo Ghoul OP cover by Ai Mori', channel: 'АйMori' }, '');
+    assert.deepEqual(found, [], 'xHamster ad must never become a flag');
+  } finally {
+    global.fetch = original;
+  }
+});
+
+test('old cached reports are cleaned from porn-ad noise', () => {
+  const old = {
+    webFlags: { adult: ['интернет: 18+ — «xhamster.com Porn Videos (18+)»'] },
+    web: [{ match: '18+', snippet: 'xhamster.com Porn Videos (18+)' }]
+  };
+  const clean = sanitizeWeb(old.webFlags, old.web);
+  assert.deepEqual(clean.webFlags, {});
+  assert.deepEqual(clean.web, []);
+  const m = mergeFlags({ webFlags: clean.webFlags });
+  assert.equal(m.verdict, 'CLEAN');
+});
+
+test('a risky snippet that really mentions the video still counts', async () => {
+  const filler = 'x'.repeat(220);
+  const html = `<html><body>${filler} Токийский Гуль порно скандал ` +
+    'which is just filler for the search engine result page</body></html>';
+  const original = global.fetch;
+  global.fetch = async () => ({ ok: true, text: async () => html });
+  try {
+    const found = await webSearch({ title: 'Токийский Гуль OP', channel: 'АйMori' }, '');
+    assert.ok(found.length, 'relevant risky snippet must still be found');
+    assert.equal(found[0].cat, 'adult');
+  } finally {
+    global.fetch = original;
+  }
 });

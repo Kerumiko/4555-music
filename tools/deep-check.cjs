@@ -364,13 +364,34 @@ async function look(framesDir, files, onFrame = () => {}, interval = 3) {
 }
 
 // ---------- интернет: реальный поиск по названию/каналу/словам из песни ----------
+// Рекламные домены из выдачи Bing не имеют отношения к проверяемому ролику.
+const WEB_JUNK = /(xhamster|xvideos|pornhub|redtube|youporn|chaturbate|tube8|onlyfans|sponsored|advertisement)/i;
+
+// Чистим уже сохранённые отчёты: раньше «18+» из рекламы превращалось в adult.
+function sanitizeWeb(webFlags = {}, web = []) {
+  const goodWeb = (Array.isArray(web) ? web : []).filter(x =>
+    !WEB_JUNK.test(String(x && x.snippet || '')) && !/18\s*\+/.test(String(x && x.match || '')));
+  const flags = {};
+  for (const [cat, list] of Object.entries(webFlags || {})) {
+    const kept = (Array.isArray(list) ? list : [list]).filter(v => {
+      const s = String(v && typeof v === 'object' ? (v.snippet || v.match || '') : v);
+      return !WEB_JUNK.test(s) && !/18\s*\+/.test(s);
+    });
+    if (kept.length) flags[cat] = kept;
+  }
+  return { webFlags: flags, web: goodWeb };
+}
+
 async function webSearch(meta, heard, artist = '') {
   const clean = s => String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z#0-9]+;/gi, ' ')
     .replace(/\s+/g, ' ').trim();
-  const risky = /(18\s*\+|лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест|banned in russia|запрещ[её]н в россии|extremis|террор|нацист|nazi)/i;
+  // «18+» убрано намеренно: в выдаче Bing это почти всегда реклама порносайтов,
+  // не имеющая отношения к ролику. Возраст из названия ловит scan(meta).
+  const risky = /(лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест|banned in russia|запрещ[её]н в россии|extremis|террор|нацист|nazi)/gi;
+  const stopWords = new Set(['music', 'video', 'cover', 'official', 'opening', 'опенинг', 'клип', 'with', 'from', 'that', 'this', 'https', 'www', 'com']);
   const lyric = String(heard || '').split(/[.!?]/).map(s => s.trim()).filter(s => s.length > 12);
   // Раньше было два запроса подряд. Теперь пять параллельных, и время
   // проверки почти не выросло, а шанс найти скандал/about ban выше.
@@ -394,16 +415,20 @@ async function webSearch(meta, heard, artist = '') {
       // слово «18+» из названия ложно сработает как находка.
       const qn = q.toLowerCase().replace(/\s+/g, ' ').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       text = text.replace(new RegExp(qn, 'gi'), ' ');
-      const m = text.match(risky);
-      // Bing повторяет запрос в шапке — это не находка.
-      if (m && text.indexOf(m[0]) < 150) return;
-      if (m) {
-        const at = text.toLowerCase().indexOf(m[0].toLowerCase());
+      // Матч должен быть про ЭТОТ ролик: в сниппете встречается хотя бы одно
+      // отличительное слово из запроса, иначе это реклама/посторонний сайт.
+      const tokens = (q.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [])
+        .filter(t => !stopWords.has(t));
+      for (const m of text.matchAll(risky)) {
+        const at = m.index;
+        if (at < 150) continue;              // Bing эхо-повторяет запрос в шапке
+        const snippet = text.slice(Math.max(0, at - 100), at + 140).slice(0, 240);
+        if (WEB_JUNK.test(snippet)) continue; // реклама порносайтов — мусор
+        const low = snippet.toLowerCase();
+        if (tokens.length && !tokens.some(t => low.includes(t))) continue;
         const cat = /(banned|запрещ|extremis|террор|нацист|nazi)/i.test(m[0]) ? 'extremism' : 'adult';
-        found.push({
-          query: q.slice(0, 90), match: m[0], cat,
-          snippet: text.slice(Math.max(0, at - 90), at + 130).slice(0, 240)
-        });
+        found.push({ query: q.slice(0, 90), match: m[0], cat, snippet });
+        break;                               // один сигнал на запрос достаточно
       }
     } catch {}
   }));
@@ -443,16 +468,22 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     if (!force && prev && prev.verdict && age < 12 * 3600e3) {
       // Правила модерации меняются. Пересчитываем вердикт по свежим правилам
       // из уже сохранённых флагов — без повторной семиминутной проверки.
+      const clean = sanitizeWeb(prev.webFlags || {}, prev.web || []);
       const re = mergeFlags({
         textFlags: prev.textFlags || {}, audioFlags: prev.audioFlags || {},
-        webFlags: prev.webFlags || {}, aiFlags: prev.aiFlags || {},
+        webFlags: clean.webFlags, aiFlags: prev.aiFlags || {},
         frameFlags: prev.frameFlags || {}, net: prev.internet || null,
         heardText: prev.heard || ''
       });
       if (re.verdict !== prev.verdict ||
           JSON.stringify(re.reasons) !== JSON.stringify(prev.reasons) ||
-          JSON.stringify(re.demoted || []) !== JSON.stringify(prev.demoted || [])) {
-        Object.assign(prev, { verdict: re.verdict, reasons: re.reasons, demoted: re.demoted, policy: 2 });
+          JSON.stringify(re.demoted || []) !== JSON.stringify(prev.demoted || []) ||
+          JSON.stringify(clean.webFlags) !== JSON.stringify(prev.webFlags || {}) ||
+          JSON.stringify(clean.web) !== JSON.stringify(prev.web || [])) {
+        Object.assign(prev, {
+          verdict: re.verdict, reasons: re.reasons, demoted: re.demoted,
+          webFlags: clean.webFlags, web: clean.web, policy: 3
+        });
         fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(prev, null, 2));
       }
       onProgress('cached');
@@ -548,7 +579,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     frames: seen.frames,
     eyes: seen.model || 'clip', fallback: seen.fallback || '', visionError: seen.visionError || '',
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
-    demoted, policy: 2,
+    demoted, policy: 3,
     internet: net, web,
     reasons, verdict,
     timings,
@@ -575,7 +606,7 @@ async function warm() {
   if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
 }
 
-module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags };
+module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb };
 
 if (require.main === module) {
   const id = process.argv[2];
