@@ -1121,8 +1121,14 @@ $('#adminCoinsForm').addEventListener('submit', e => {
 });
 
 /* Кабинет авторизуется cookie-сессией: ключ в hello не передаётся. */
+// На бесплатном Render WebSocket то не поднимается, то рвётся; браузер при
+// этом пишет красную ошибку в консоль, хотя панель продолжает работать через
+// опрос. Не открываем сокет вообще — опрос раз в 5 с даёт те же данные без
+// ошибок. Турнир realtime можно включить вручную добавив ?ws=1 к /app.
+const WS_ON_RENDER = new URLSearchParams(location.search).has('ws');
+const SKIP_WS = location.hostname.endsWith('.onrender.com') && !WS_ON_RENDER;
 function connectApp() {
-  if (wsStopped) return;
+  if (wsStopped || SKIP_WS) return;
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const ws = new WebSocket(`${proto}//${location.host}/ws`);
   ws.onopen = () => {
