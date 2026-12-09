@@ -38,11 +38,11 @@ async function api(method, url, body) {
   }
   const sql = 'CREATE TABLE IF NOT EXISTS state (' +
     'id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL)';
-  const q = await api('POST', `/accounts/${ACC}/d1/database/${db.id}/query`, { sql });
+  const q = await api('POST', `/accounts/${ACC}/d1/database/${db.uuid}/query`, { sql });
   if (!q.json.success) {
     console.error('SQL:', q.status, JSON.stringify(q.json.errors || []));
     process.exit(1);
   }
-  fs.writeFileSync(path.join(__dirname, 'd1.json'), JSON.stringify({ databaseId: db.id }, null, 2) + '\n');
-  console.log('D1 готова, database_id =', db.id, '(сохранён в tools/d1.json)');
+  fs.writeFileSync(path.join(__dirname, 'd1.json'), JSON.stringify({ databaseId: db.uuid }, null, 2) + '\n');
+  console.log('D1 готова, database_id =', db.uuid, '(сохранён в tools/d1.json)');
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
