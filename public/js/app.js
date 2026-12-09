@@ -15,6 +15,7 @@ let wsStopped = false;
 let wsRetries = 0;
 let pollTimer = null;
 let frameDirty = false;          // пользователь правит рамку — опрос не должен её перезаписать
+let filtersDirty = false;        // пользователь правит фильтры модерации — опрос не лезет
 let lastFramePreviewUrl = undefined; // не дёргаем картинку повторно на каждом опросе
 
 // Опрос — страховка на случай, если WebSocket молчит. Функция живёт на верхнем
@@ -102,6 +103,22 @@ function paintFramePreview() {
   img.onerror = () => { img.onerror = null; img.src = FRAME_PRESETS['']; };
   img.src = url;
 }
+/* Фильтры модерации: галочка = «бот считает это нарушением». Снятая
+   категория уходит и в запрос к ИИ, и в итоговый вердикт. */
+const MOD_CATS = ['adult', 'violence', 'smoking', 'alcohol', 'drugs',
+  'gambling', 'politics', 'extremism', 'profanity', 'hate'];
+function modFilterInputs() {
+  return Array.from(document.querySelectorAll('[data-mod-cat]'));
+}
+function applyModFilters(disabled) {
+  const off = new Set((Array.isArray(disabled) ? disabled : []).map(String));
+  for (const el of modFilterInputs()) {
+    if (document.activeElement === el) continue;
+    el.checked = !off.has(el.getAttribute('data-mod-cat'));
+  }
+  filtersDirty = false;
+}
+
 function applyFrameFields(raw) {
   const value = String(raw || '');
   const sel = Object.prototype.hasOwnProperty.call(FRAME_PRESETS, value) ? value : 'custom';
@@ -461,6 +478,7 @@ function render(s) {
     setField('#setPriorityCost', s.settings.priorityCost ?? 50);
     setField('#setDaily', s.settings.dailyBonus ?? 50);
     if (!frameDirty) applyFrameFields(s.settings.playerFrame || '');
+    if (!filtersDirty) applyModFilters(s.settings.modDisabled || []);
     $('#publicLinkHint').textContent = s.settings.publicOrders && me
       ? 'Ссылка для зрителей: ' + location.origin + '/u/' + encodeURIComponent(me.username)
       : '';
@@ -904,6 +922,32 @@ $('#btnUploadFrame').addEventListener('click', () => withButton($('#btnUploadFra
   paintFramePreview();
   toast('Рамка загружена — нажми «Сохранить рамку»');
 }));
+
+// Фильтры модерации: что бот считает нарушением в ТВОЁМ канале.
+$('#modFiltersForm').addEventListener('change', () => { filtersDirty = true; });
+$('#modFiltersStrict').addEventListener('click', () => {
+  for (const el of modFilterInputs()) el.checked = true;
+  filtersDirty = true;
+});
+$('#modFiltersSoft').addEventListener('click', () => {
+  const keep = ['adult', 'extremism', 'hate'];
+  for (const el of modFilterInputs()) el.checked = keep.includes(el.getAttribute('data-mod-cat'));
+  filtersDirty = true;
+});
+$('#modFiltersForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const disabled = modFilterInputs()
+    .filter(el => !el.checked)
+    .map(el => el.getAttribute('data-mod-cat'));
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({ modDisabled: disabled }) });
+    filtersDirty = false;
+    toast(disabled.length
+      ? 'Фильтры сохранены: ' + disabled.length + ' тем бот больше не блокирует'
+      : 'Фильтры сохранены: бот проверяет всё');
+    scheduleLoad();
+  });
+});
 
 $('#btnAddTrack').addEventListener('click', () => {
   showTab('sec-queue');

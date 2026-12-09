@@ -136,7 +136,15 @@ async function transcribe(wavFiles) {
   return { text: parts.join(' '), chunks, engine: 'nvidia' };
 }
 
-async function checkText(text, snippet = '') {
+// Фильтры владельца канала: эти темы разрешены, модель о них не флагует.
+function disabledNote(disabled) {
+  const list = (Array.isArray(disabled) ? disabled : []).map(String).filter(c => CATS.includes(c));
+  if (!list.length) return '';
+  return '\nВнимание: владелец канала разрешил эти темы — НЕ ставь по ним флаг: ' +
+    list.join(', ') + '. Остальные категории оценивай как обычно.';
+}
+
+async function checkText(text, snippet = '', disabled = []) {
   if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
   const input = String(text || '').slice(0, 3000);
   if (!input.trim()) return {};
@@ -146,7 +154,7 @@ async function checkText(text, snippet = '') {
     temperature: 0,
     messages: [{
       role: 'user',
-      content: TEXT_PROMPT + '\n\nТЕКСТ:\n' + input +
+      content: TEXT_PROMPT + disabledNote(disabled) + '\n\nТЕКСТ:\n' + input +
         (snippet ? '\n\nИНФОРМАЦИЯ ИЗ ИНТЕРНЕТА:\n' + String(snippet).slice(0, 600) : '')
     }]
   });
@@ -204,7 +212,7 @@ function parseJson(text) {
   try { return JSON.parse(s.slice(start, end + 1)); } catch { return null; }
 }
 
-async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg') {
+async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg', disabled = []) {
   const images = files.map(f => ({
     type: 'image_url',
     image_url: { url: 'data:' + mime + ';base64,' + fs.readFileSync(path.join(dir, f)).toString('base64') }
@@ -213,7 +221,7 @@ async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg') {
     model: VLM,
     max_tokens: 1500,
     temperature: 0,
-    messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT }, ...images] }]
+    messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT + disabledNote(disabled) }, ...images] }]
   });
   const j = parseJson(text);
   const out = [];
@@ -232,7 +240,7 @@ async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg') {
 }
 
 // Возвращает {hits: {cat:[{t}]}, frames: N, model: 'nvidia', error?}
-async function look(framesDir, allFiles, interval, onFrame = () => {}) {
+async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled = []) {
   if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
   const files = Array.isArray(allFiles) ? allFiles : [];
   if (!files.length) return { hits: {}, frames: 0, model: 'nvidia' };
@@ -257,7 +265,7 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
       const b = queue.shift();
       if (!b) return;
       let rows = [];
-      try { rows = await lookBatch(framesDir, b.files, b.offset, interval); } catch (e) {
+      try { rows = await lookBatch(framesDir, b.files, b.offset, interval, 'image/jpeg', disabled); } catch (e) {
         rows = [];
         errors.push(String(e && e.message || e).slice(0, 200));
       }

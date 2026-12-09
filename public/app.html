@@ -173,6 +173,27 @@
               <div class="hint">Бот проверяет заказы в твоём канале: пропускает чистые, отклоняет нарушения. Выключишь — заказы будут ждать твоего ручного одобрения. Другие каналы это не затрагивает.</div>
               <div class="mt"><button class="sm" id="btnBotToggle">Включить бота</button></div>
             </div>
+            <div class="admin-block" id="modFiltersBlock">
+              <div class="admin-title">Что бот считает нарушением</div>
+              <div class="hint">Галочка = бот блокирует такую тему и спрашивает про неё ИИ. Сними галочку — бот такую тему пропустит и не побежит жаловаться. Настройка личная: у других стримеров она своя.</div>
+              <form id="modFiltersForm" class="form-grid mt">
+                <label class="field check"><input type="checkbox" data-mod-cat="adult" checked><span class="check-txt">18+ / сексуальный контент</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="violence" checked><span class="check-txt">Насилие и кровь</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="smoking" checked><span class="check-txt">Курение и вейпы</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="alcohol" checked><span class="check-txt">Алкоголь</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="drugs" checked><span class="check-txt">Наркотики</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="gambling" checked><span class="check-txt">Казино и ставки</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="politics" checked><span class="check-txt">Политика</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="extremism" checked><span class="check-txt">Экстремизм</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="profanity" checked><span class="check-txt">Грубая брань</span></label>
+                <label class="field check"><input type="checkbox" data-mod-cat="hate" checked><span class="check-txt">Оскорбления и ненависть</span></label>
+                <div class="row" style="grid-column:1/-1">
+                  <button class="sm" type="button" id="modFiltersStrict">Проверять всё</button>
+                  <button class="sm" type="button" id="modFiltersSoft">Только 18+ и экстремизм</button>
+                </div>
+                <div style="grid-column:1/-1"><button class="primary" type="submit">Сохранить фильтры</button></div>
+              </form>
+            </div>
           </div>
         </div>
 

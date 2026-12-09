@@ -11,6 +11,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const ytdlp = require('yt-dlp-exec');
 const nv = require('./nvidia.cjs');
+const modCats = require('../lib/moderation-cats.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const WORK = path.join(ROOT, 'data', 'deep');
@@ -184,7 +185,7 @@ const SEVERE_PROFANITY = new Set([
 // или метаданные, остаётся блокирующим. Одиночная брань из расшифровки —
 // только информация для отчёта, если её не подтвердил второй независимый
 // источник или она не повторяется.
-function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = {}, frameFlags = {}, net = null, heardText = '' } = {}) {
+function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = {}, frameFlags = {}, net = null, heardText = '', disabled = [] } = {}) {
   const flags = {};
   const add = (cat, v) => {
     if (!v || (Array.isArray(v) && !v.length)) return;
@@ -219,6 +220,8 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
   }
 
   const reasons = [];
+  // Категории, разрешённые владельцем канала, в вердикт не попадают.
+  for (const cat of modCats.normalizeDisabled(disabled)) delete flags[cat];
   for (const [cat, list] of Object.entries(flags)) {
     if (!list.length) continue;
     const times = list.filter(x => x && typeof x === 'object' && 't' in x).map(x => `${x.t}s`).slice(0, 5);
@@ -458,8 +461,10 @@ async function internet(meta, name) {
   } catch { return null; }
 }
 
-async function check(id, onProgress = () => {}, force = false, workDir = null) {
+async function check(id, onProgress = () => {}, force = false, workDir = null, options = {}) {
   const started = Date.now();
+  // Фильтры владельца канала: что бот не считает нарушением.
+  const disabled = modCats.normalizeDisabled(options.disabled);
   // Уже проверяли этот ролик недавно — отдаём готовый вердикт мгновенно.
   // При явной перепроверке кэш игнорируем.
   try {
@@ -473,7 +478,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
         textFlags: prev.textFlags || {}, audioFlags: prev.audioFlags || {},
         webFlags: clean.webFlags, aiFlags: prev.aiFlags || {},
         frameFlags: prev.frameFlags || {}, net: prev.internet || null,
-        heardText: prev.heard || ''
+        heardText: prev.heard || '', disabled
       });
       if (re.verdict !== prev.verdict ||
           JSON.stringify(re.reasons) !== JSON.stringify(prev.reasons) ||
@@ -510,7 +515,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
       try {
         if (!nv.enabled()) throw new Error('нет ключа');
         seen = await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
-          (i, total) => onProgress('eyes', i, total));
+          (i, total) => onProgress('eyes', i, total), disabled);
         // Облако могло вернуть ошибку по части batch-ей — раньше она молча
         // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
         if (seen.error) throw new Error(seen.error);
@@ -525,6 +530,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
       }
     })
   ]);
+  // Разрешённые владельцем категории выкидываем из кадров в любом случае.
+  for (const cat of disabled) if (seen && seen.hits) delete seen.hits[cat];
   onProgress('internet');
   // Раньше смотрели только канал, и то один раз. Теперь параллельно
   // проверяем канал и название, плюс исполнителя, найденного по тексту песни.
@@ -562,12 +569,14 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     aiFlags = await nv.checkText(
       `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
       `Речь из аудио (это может быть песня — одиночная брань в песне не нарушение): ${heard.text}`,
-      net && (net.snippet || '')
+      net && (net.snippet || ''),
+      disabled
     );
   } catch {}
+  for (const cat of disabled) delete aiFlags[cat];
   const merged = mergeFlags({
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
-    net, heardText: heard.text
+    net, heardText: heard.text, disabled
   });
   const { flags, reasons, verdict, demoted } = merged;
 

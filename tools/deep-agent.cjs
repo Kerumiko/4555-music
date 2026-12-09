@@ -98,7 +98,8 @@ async function worker(n) {
     try {
       let timer;
       const res = await Promise.race([
-        check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`)),
+        check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`),
+          { disabled: job.modDisabled || [] }),
         new Promise((_, rej) => {
           timer = setTimeout(() => rej(new Error('досмотр занял больше 5 минут')), 300000);
         })
