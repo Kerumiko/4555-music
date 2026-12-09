@@ -13,6 +13,7 @@ const { LoginLimiter, createStoreBackend } = require('./lib/login-limiter');
 const assets = require('./lib/assets.cjs');
 const instance = require('./lib/instance.cjs');
 const mfa = require('./lib/mfa.cjs');
+const frameStorage = require('./lib/frame-storage.cjs');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = require('./lib/public-url.cjs').resolvePublicUrl(process.env, PORT);
@@ -394,6 +395,22 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
+
+// Загруженные рамки лежат в KV, но отдаются с нашего домена: workers.dev в РФ
+// режется, а регистрироваться в Supabase для этой функции не нужно.
+app.get('/frames/custom/:file', async (req, res) => {
+  const m = /^([a-f0-9]{64})\.(png|jpe?g|webp|gif|svg|avif)$/i.exec(req.params.file || '');
+  if (!m) return res.status(404).end();
+  try {
+    const buf = await frameStorage.fetchFrame(m[1], m[2]);
+    if (!buf) return res.status(404).end();
+    res.set('Content-Type', frameStorage.mimeForExt(m[2]));
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(buf);
+  } catch {
+    res.status(502).end();
+  }
+});
 
 // страницы. Версия подставляется из хеша содержимого JS/CSS — старый HTML
 // физически не может сослаться на новую версию ассетов.

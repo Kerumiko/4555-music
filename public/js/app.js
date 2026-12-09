@@ -66,6 +66,7 @@ const FRAME_PRESETS = Object.freeze({
 function safeCustomFrame(raw) {
   const s = String(raw || '').trim();
   if (!s || s.length > 600) return '';
+  if (/^\/frames\/custom\/[a-f0-9]{64}\.(png|jpe?g|webp|gif|svg|avif)$/i.test(s)) return s;
   try {
     const u = new URL(s);
     if (u.protocol !== 'https:' || u.username || u.password) return '';

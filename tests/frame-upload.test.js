@@ -50,16 +50,57 @@ test('public URL is direct https and never contains the key', () => {
   }
 });
 
-test('upload stays disabled until Supabase is configured', () => {
-  const keys = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY'];
+test('upload stays disabled until a storage provider is configured', () => {
+  const keys = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY', 'STATE_URL', 'STATE_KEY'];
   const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
-  delete process.env.SUPABASE_URL;
-  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
-  delete process.env.SUPABASE_ANON_KEY;
+  for (const k of keys) delete process.env[k];
   try {
     assert.equal(storage.enabled(), false);
-    assert.equal(storage.diagnostics().keySet, false);
+    assert.equal(storage.diagnostics().provider, 'none');
   } finally {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+});
+
+test('existing Cloudflare KV works without any Supabase account', async () => {
+  const keys = ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY',
+    'STATE_URL', 'STATE_KEY', 'PUBLIC_URL', 'PORT'];
+  const saved = Object.fromEntries(keys.map(k => [k, process.env[k]]));
+  for (const k of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_ANON_KEY']) delete process.env[k];
+  process.env.STATE_URL = 'https://worker.example/state';
+  process.env.STATE_KEY = 'state-secret';
+  process.env.PUBLIC_URL = 'https://four555.onrender.com';
+  process.env.PORT = '3000';
+
+  const calls = [];
+  const originalFetch = global.fetch;
+  global.fetch = async (url, opts) => {
+    calls.push({ url, opts });
+    return { ok: true, text: async () => opts.method === 'GET' ? png.toString('base64') : '' };
+  };
+  try {
+    assert.equal(storage.diagnostics().provider, 'kv');
+    const out = await storage.uploadFrame({ userId: 'u1', buffer: png, mime: 'image/png' });
+    assert.match(out.url, /^\/frames\/custom\/[a-f0-9]{64}\.png$/);
+    assert.equal(out.absoluteUrl, 'https://four555.onrender.com' + out.url);
+    assert.equal(out.provider, 'kv');
+    assert.equal(normalizeFrame(out.url), out.url, 'saved relative frame must be accepted');
+
+    assert.equal(calls[0].url, 'https://worker.example/state');
+    assert.equal(calls[0].opts.method, 'PUT');
+    assert.equal(calls[0].opts.headers['x-state-key'], 'state-secret');
+    assert.match(calls[0].opts.headers['x-state-ns'], /^f[a-f0-9]{30}$/);
+    assert.equal(calls[0].opts.body.toString(), png.toString('base64'));
+
+    const hash = out.path.split('.')[0];
+    const loaded = await storage.fetchFrame(hash, 'png');
+    assert.equal(loaded.toString('hex'), png.toString('hex'));
+    assert.equal(calls[1].opts.method, 'GET');
+  } finally {
+    global.fetch = originalFetch;
     for (const [k, v] of Object.entries(saved)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
