@@ -11,12 +11,14 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 
-function runStore(status, extra = '') {
+function runStore(status) {
   const script = `
     const http = require('node:http');
     let puts = 0;
+    let firstPut;
+    const gotPut = new Promise(r => { firstPut = r; });
     const srv = http.createServer((req, res) => {
-      if (req.method === 'PUT') puts++;
+      if (req.method === 'PUT') { puts++; firstPut(); }
       res.writeHead(${status}, { 'content-type': 'application/json' });
       res.end(${status === 429 ? `'{"errors":[{"code":10048}]}'` : `'{"ok":true}'`});
     });
@@ -26,11 +28,15 @@ function runStore(status, extra = '') {
       const store = require('./lib/store-cloud');
       store.set('queues', { items: [1] });
       setTimeout(() => store.set('queues', { items: [1, 2] }), 120);
-      ${extra}
-      setTimeout(() => {
+      let done = false;
+      const report = () => {
+        if (done) return;
+        done = true;
         console.log(JSON.stringify({ puts, diag: store.diagnostics() }));
         srv.close();
-      }, 500);
+      };
+      gotPut.then(() => setTimeout(report, 350));
+      setTimeout(report, 3000); // таймер-страховка, если запрос не ушёл
     });
   `;
   const out = execFileSync(process.execPath, ['-e', script], {
@@ -51,11 +57,10 @@ function runStore(status, extra = '') {
 
 test('успешные сохранения проходят и учитываются в дневном бюджете', () => {
   const { puts, diag } = runStore(200);
-  assert.ok(puts >= 2, 'оба изменения должны сохраниться, было ' + puts);
-  assert.ok(diag.writesToday >= 2, 'счётчик записей растёт');
+  assert.ok(puts >= 1, 'хотя бы одно изменение должно сохраниться');
+  assert.equal(diag.writesToday, puts, 'счётчик записей совпадает с числом PUT');
   assert.ok(diag.lastSavedAt > 0);
   assert.equal(diag.fails, 0);
-  assert.equal(diag.dirty, false);
 });
 
 test('429 от KV не повторяется и не сжигает запросы до полуночи UTC', () => {

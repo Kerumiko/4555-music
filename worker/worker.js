@@ -25,14 +25,46 @@ var worker_default = {
       }
       const ns = (request.headers.get("x-state-ns") || "").replace(/[^a-z0-9_-]/gi, "").slice(0, 32);
       const kvKey = "app" + (ns ? ":" + ns : "");
+      const jsonHeaders = { "content-type": "application/json" };
+      const ok = () => new Response('{"ok":true}', { headers: jsonHeaders });
+      // D1 — основной источник состояния: у бесплатного KV лимит 1000 записей
+      // в сутки на аккаунт, и при наплыве заказов состояние переставало
+      // сохраняться. KV оставляем только как запасной путь и для сессий.
+      const d1 = env.DB && env.DB.prepare ? env.DB : null;
+      const upsert = d1 && d1.prepare(
+        "INSERT INTO state (id, data, updated_at) VALUES (?, ?, ?) " +
+        "ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
+      );
       if (request.method === "GET") {
-        const val = await env.STATE.get(kvKey);
-        return new Response(val || "{}", { headers: { "content-type": "application/json" } });
+        let val = null;
+        if (d1) {
+          try {
+            const row = await d1.prepare("SELECT data FROM state WHERE id = ?").bind(kvKey).first();
+            if (row && row.data) val = row.data;
+          } catch (e) { /* таблица ещё не создана — читаем KV */ }
+        }
+        if (!val) {
+          val = await env.STATE.get(kvKey);
+          // Первый запуск: переносим старый снимок из KV в D1, чтобы после
+          // рестарта сервер не нашёл пустую базу.
+          if (val && upsert) {
+            try { await upsert.bind(kvKey, val, new Date().toISOString()).run(); } catch (e) { /* следующая запись всё равно перезапишет */ }
+          }
+        }
+        return new Response(val || "{}", { headers: jsonHeaders });
       }
       if (request.method === "PUT") {
         const body = await request.text();
+        if (upsert) {
+          try {
+            await upsert.bind(kvKey, body, new Date().toISOString()).run();
+            return ok();
+          } catch (e) {
+            return new Response(JSON.stringify({ error: "D1: " + e.message }), { status: 500, headers: jsonHeaders });
+          }
+        }
         await env.STATE.put(kvKey, body);
-        return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+        return ok();
       }
       return new Response("method not allowed", { status: 405 });
     }
