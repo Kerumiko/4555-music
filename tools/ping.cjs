@@ -8,13 +8,14 @@ const STATE = 'https://my-site.erikassov00.workers.dev/state';
 const ROOT = path.join(__dirname, '..');
 const FILE = path.join(ROOT, 'data', 'state.json');
 
-function stateKey() {
+function envValue(name) {
   try {
     const env = fs.readFileSync(path.join(ROOT, '.env'), 'utf8');
-    const m = env.match(/^\s*STATE_KEY\s*=\s*(.+)$/m);
+    const m = env.match(new RegExp('^\\s*' + name + '\\s*=\\s*(.+)$', 'm'));
     return m ? m[1].trim().replace(/^["']|["']$/g, '') : '';
   } catch { return ''; }
 }
+function stateKey() { return envValue('STATE_KEY'); }
 
 function readLocalTs() {
   try { return (JSON.parse(fs.readFileSync(FILE, 'utf8'))._meta || {}).savedAt || 0; }
@@ -26,8 +27,11 @@ async function tick() {
   const key = stateKey();
   if (!key) return;
   try {
+    // Без x-state-ns Worker отдаёт документ другого пространства имён, и
+    // зеркало молча не обновлялось (STATE_NS=home в проде).
+    const ns = envValue('STATE_NS');
     const r = await fetch(STATE, {
-      headers: { 'x-state-key': key },
+      headers: { 'x-state-key': key, ...(ns ? { 'x-state-ns': ns } : {}) },
       signal: AbortSignal.timeout(12000)
     });
     if (!r.ok) return;
