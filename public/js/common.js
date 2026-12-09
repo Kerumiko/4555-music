@@ -29,14 +29,27 @@ function redirectToLogin() {
 }
 
 /* Every authenticated API call goes through here: 401 means one redirect,
-   errors always carry their HTTP status for callers that need to react. */
+   errors always carry their HTTP status for callers that need to react.
+   A dropped connection (Render cold start, unstable mobile/VPN-less network)
+   is retried once for idempotent GETs: without this the panel waits a whole
+   poll tick and logs a red network error for a request that would succeed
+   a second later. Writes are never retried — they must not be duplicated. */
 async function api(url, opts = {}) {
   const { noRedirect = false, ...fetchOpts } = opts;
-  const r = await fetch(url, {
+  const idempotent = !fetchOpts.method || String(fetchOpts.method).toUpperCase() === 'GET';
+  const request = () => fetch(url, {
     cache: 'no-store',
     headers: fetchOpts.body ? { 'Content-Type': 'application/json' } : undefined,
     ...fetchOpts
   });
+  let r;
+  try {
+    r = await request();
+  } catch (e) {
+    if (!idempotent) throw e;
+    await new Promise(resolve => setTimeout(resolve, 350));
+    r = await request();
+  }
   let d = {};
   try { d = await r.json(); } catch { /* empty or non-JSON response */ }
   const publicRoute = /^\/api\/(?:auth\/(?:login|register)|public\/|player\/)/.test(url);

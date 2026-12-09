@@ -109,6 +109,15 @@ test('spoofed CF headers are ignored when ORIGIN_SECRET is configured', () => {
     'unsigned requests must fall back to the socket IP, not cf-connecting-ip');
 });
 
+test('a dropped GET is retried, a write is never duplicated', () => {
+  const c = fs.readFileSync(path.join(ROOT, 'public', 'js', 'common.js'), 'utf8');
+  assert.match(c, /const idempotent = !fetchOpts\.method \|\| String\(fetchOpts\.method\)\.toUpperCase\(\) === 'GET'/,
+    'only idempotent calls may be retried');
+  assert.match(c, /catch \(e\) \{\s*if \(!idempotent\) throw e;[\s\S]{0,160}r = await request\(\);/,
+    'network failure must retry the GET once');
+  assert.match(c, /setTimeout\(resolve, 350\)/, 'retry should be quick, not a full poll tick');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');
