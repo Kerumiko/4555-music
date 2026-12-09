@@ -268,6 +268,7 @@ function beep(kind) {
 }
 
 let reviewTimer = null;
+const VERDICT_ALERT_TTL_MS = 5 * 60 * 1000;
 function hideReviewBanner() {
   clearTimeout(reviewTimer);
   reviewTimer = null;
@@ -290,10 +291,18 @@ function reviewBanner(html, kind) {
   box.hidden = false;
   const btn = box.querySelector('#muteAlert');
   if (btn) btn.onclick = () => { soundOn = !soundOn; if (soundOn) beep('ok'); reviewBanner(html, kind); };
-  box.querySelector('#closeAlert').onclick = hideReviewBanner;
+  // Закрытый вручную баннер не должен воскресать после F5: сервер продолжает
+  // отдавать последний вердикт из истории очереди ещё долго после заказа.
+  box.querySelector('#closeAlert').onclick = () => {
+    try { sessionStorage.setItem('verdictDismissed', lastAlertKey); } catch {}
+    hideReviewBanner();
+  };
   // Отклонение и «прошло» не требуют действия — убираем сами через минуту.
   // Баннер «нужно твоё решение» оставляем: там ждёт ответ модератора.
-  if (kind !== 'review') reviewTimer = setTimeout(hideReviewBanner, 60 * 1000);
+  if (kind !== 'review') reviewTimer = setTimeout(() => {
+    try { sessionStorage.setItem('verdictDismissed', lastAlertKey); } catch {}
+    hideReviewBanner();
+  }, 60 * 1000);
 }
 
 function alertsFromState(s) {
@@ -303,13 +312,16 @@ function alertsFromState(s) {
   const key = pending.map(i => i.id).join(',') + '|' + (v && v.at ? v.at : '') + '|' + (v && v.state);
   if (key === lastAlertKey) return;
   lastAlertKey = key;
-  if (pending.length) {
+  const freshVerdict = v && v.at && (num(s.serverNow) - num(v.at)) < VERDICT_ALERT_TTL_MS;
+  let dismissed = '';
+  try { dismissed = sessionStorage.getItem('verdictDismissed') || ''; } catch {}
+  if (pending.length && dismissed !== key) {
     const i = pending[0];
     const why = i.deep ? ruReason((i.deep.reasons || []).join(', ')) : 'нужна ручная проверка';
     const risk = i.deep ? riskText(i.deep) : '';
     reviewBanner(`<b>Нужно твоё решение</b><br>${esc(i.title || i.youtubeId)}<br>${esc(why)}${risk}`, 'review');
     beep('review');
-  } else if (v && v.state === 'flagged') {
+  } else if (freshVerdict && v.state === 'flagged' && dismissed !== key) {
     reviewBanner(`<b>Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
     beep('reject');
   } else {

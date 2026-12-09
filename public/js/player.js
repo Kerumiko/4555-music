@@ -386,7 +386,11 @@ function stateSignature(now, next) {
 function applyState(s) {
   if (!s) return;
   if (s.settings) applyFrame(s.settings.frameUrl);
-  if (s.verdict && s.verdict.at && s.verdict.at !== lastVerdictAt) {
+  // Вердикт живёт в истории очереди часами. При перезагрузке плеера (OBS
+  // переподключил источник) старый «отклонён» всплывал бы снова — показываем
+  // только свежие проверки.
+  if (s.verdict && s.verdict.at && s.verdict.at !== lastVerdictAt &&
+      (n(s.serverNow) - n(s.verdict.at)) < 5 * 60 * 1000) {
     lastVerdictAt = s.verdict.at;
     showVerdict(s.verdict);
   }

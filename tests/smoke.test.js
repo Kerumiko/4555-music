@@ -109,6 +109,20 @@ test('spoofed CF headers are ignored when ORIGIN_SECRET is configured', () => {
     'unsigned requests must fall back to the socket IP, not cf-connecting-ip');
 });
 
+test('stale verdict does not resurrect after a page reload', () => {
+  const a = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(a, /VERDICT_ALERT_TTL_MS = 5 \* 60 \* 1000/, 'verdict alert must have a freshness window');
+  assert.match(a, /const freshVerdict = v && v\.at && \(num\(s\.serverNow\) - num\(v\.at\)\) < VERDICT_ALERT_TTL_MS/,
+    'panel must ignore old verdicts from queue history');
+  assert.match(a, /sessionStorage\.setItem\('verdictDismissed', lastAlertKey\)/,
+    'manually closed banner must not reappear after F5');
+  assert.match(a, /freshVerdict && v\.state === 'flagged' && dismissed !== key/,
+    'stale or dismissed rejection must be skipped');
+  const p = fs.readFileSync(path.join(ROOT, 'public', 'js', 'player.js'), 'utf8');
+  assert.match(p, /\(n\(s\.serverNow\) - n\(s\.verdict\.at\)\) < 5 \* 60 \* 1000/,
+    'player overlay must ignore old verdicts on OBS source reload');
+});
+
 test('a dropped GET is retried, a write is never duplicated', () => {
   const c = fs.readFileSync(path.join(ROOT, 'public', 'js', 'common.js'), 'utf8');
   assert.match(c, /const idempotent = !fetchOpts\.method \|\| String\(fetchOpts\.method\)\.toUpperCase\(\) === 'GET'/,
