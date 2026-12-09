@@ -116,6 +116,37 @@ function notice(text) {
   noticeTimer = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
+/* Рамка приходит из настроек канала. Свои картинки — только по https,
+   встроенные — свои же файлы /frames/. Всё остальное игнорируем: в <img>
+   нельзя подсунуть script: или data: со встроенным HTML. */
+const DEFAULT_FRAME = '/frames/raccoon_player_frame_1920x1080.png';
+let appliedFrame = null;
+function safeFrameUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\/frames\/[A-Za-z0-9._-]+$/.test(s)) return s;
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' && u.username === '' && u.password === '') return s;
+  } catch {}
+  return '';
+}
+function applyFrame(raw) {
+  if (raw === undefined) return;                 // старый снимок без рамки — не трогаем
+  const url = safeFrameUrl(raw);
+  if (url === appliedFrame) return;
+  appliedFrame = url;
+  const img = $('#raccoon');
+  document.body.classList.toggle('frame-off', !url);
+  if (!url) { img.removeAttribute('src'); return; }
+  img.onerror = () => {
+    if (img.src.endsWith(DEFAULT_FRAME)) return;
+    img.onerror = null;
+    img.src = DEFAULT_FRAME;                     // битая ссылка не ломает эфир
+  };
+  img.src = url;
+}
+
 /* ---------- YouTube ---------- */
 // Скрипт iframe_api подключён с defer ПОСЛЕ player.js — колбэк уже объявлен.
 window.onYouTubeIframeAPIReady = () => {
@@ -354,6 +385,7 @@ function stateSignature(now, next) {
 }
 function applyState(s) {
   if (!s) return;
+  if (s.settings) applyFrame(s.settings.frameUrl);
   if (s.verdict && s.verdict.at && s.verdict.at !== lastVerdictAt) {
     lastVerdictAt = s.verdict.at;
     showVerdict(s.verdict);

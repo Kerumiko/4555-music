@@ -211,6 +211,37 @@
           </div>
         </div>
 
+        <div class="settings-block" id="sp-frame">
+          <div class="subpage-head"><h3>Рамка плеера</h3></div>
+          <div class="panel">
+            <div class="hint" style="margin-top:0">Рамка твоя, а не общая: у каждого стримера она своя, зрителям и другим каналам ничего настраивать не нужно.</div>
+            <form id="frameSettingsForm" class="mt">
+              <label class="field">Готовая рамка
+                <select id="setPlayerFrame">
+                  <option value="">Енот (по умолчанию)</option>
+                  <option value="neon">Неон</option>
+                  <option value="gold">Золото</option>
+                  <option value="ice">Лёд</option>
+                  <option value="none">Без рамки</option>
+                  <option value="custom">Своя картинка по ссылке</option>
+                </select>
+              </label>
+              <label class="field" id="frameCustomWrap" hidden style="margin-top:12px">Прямая ссылка на картинку
+                <input id="setFrameUrl" type="url" inputmode="url" maxlength="600" spellcheck="false" autocomplete="off" placeholder="https://example.com/frame.png">
+              </label>
+              <div class="frame-preview mt" id="framePreview" aria-label="Предпросмотр рамки плеера">
+                <img id="framePreviewImg" alt="Предпросмотр рамки" hidden>
+                <span class="fp-empty" id="framePreviewEmpty">Выбери рамку — здесь будет предпросмотр</span>
+              </div>
+              <div class="frame-help">
+                <b>Какая картинка подойдёт:</b> PNG, WebP, JPG или SVG по прямой <b>https</b>-ссылке, желательно 1920×1080 (16:9). Середина должна быть прозрачной или чёрной — там видно видео. Можно взять готовую рамку енота и заменить рисунок, сохранив прозрачный центр.<br>
+                Ссылка должна вести сразу на файл, а не на страницу сайта. Если картинка не откроется, плеер сам покажет рамку енота и эфир не прервётся.
+              </div>
+              <div class="mt"><button class="primary" type="submit">Сохранить рамку</button></div>
+            </form>
+          </div>
+        </div>
+
         <div class="settings-block" id="sp-chat">
           <div class="subpage-head"><h3>Чат-бот</h3></div>
           <div class="panel">

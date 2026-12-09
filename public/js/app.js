@@ -14,6 +14,8 @@ let prevNowId = null;
 let wsStopped = false;
 let wsRetries = 0;
 let pollTimer = null;
+let frameDirty = false;          // пользователь правит рамку — опрос не должен её перезаписать
+let lastFramePreviewUrl = undefined; // не дёргаем картинку повторно на каждом опросе
 
 // Опрос — страховка на случай, если WebSocket молчит. Функция живёт на верхнем
 // уровне: её вызывают и connectApp(), и обработчик onclose, и init().
@@ -50,6 +52,62 @@ function setCheck(sel, checked) {
 function setSelect(sel, value) {
   const el = $(sel);
   if (el && document.activeElement !== el) el.value = value ?? '';
+}
+
+/* Рамка плеера: встроенные файлы и своя https-картинка. Сервер хранит только
+   идентификатор/ссылку, поэтому здесь повторяем ту же проверку для предпросмотра. */
+const FRAME_PRESETS = Object.freeze({
+  '': '/frames/raccoon_player_frame_1920x1080.png',
+  neon: '/frames/frame-neon.svg',
+  gold: '/frames/frame-gold.svg',
+  ice: '/frames/frame-ice.svg',
+  none: ''
+});
+function safeCustomFrame(raw) {
+  const s = String(raw || '').trim();
+  if (!s || s.length > 600) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol !== 'https:' || u.username || u.password) return '';
+    if (!/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(u.pathname)) return '';
+    return s;
+  } catch { return ''; }
+}
+function paintFramePreview() {
+  const sel = $('#setPlayerFrame') ? $('#setPlayerFrame').value : '';
+  const wrap = $('#frameCustomWrap');
+  if (wrap) wrap.hidden = sel !== 'custom';
+  const raw = sel === 'custom' ? ($('#setFrameUrl') ? $('#setFrameUrl').value : '') : sel;
+  const url = sel === 'custom' ? safeCustomFrame(raw) : (FRAME_PRESETS[sel] || '');
+  const img = $('#framePreviewImg');
+  const empty = $('#framePreviewEmpty');
+  if (!img || !empty) return;
+  if (!url) {
+    if (lastFramePreviewUrl !== '') {
+      img.onerror = null;
+      img.hidden = true;
+      img.removeAttribute('src');
+      empty.hidden = false;
+      lastFramePreviewUrl = '';
+    }
+    return;
+  }
+  if (lastFramePreviewUrl === url && !img.hidden && empty.hidden) return;
+  lastFramePreviewUrl = url;
+  empty.hidden = true;
+  img.hidden = false;
+  img.onerror = () => { img.onerror = null; img.src = FRAME_PRESETS['']; };
+  img.src = url;
+}
+function applyFrameFields(raw) {
+  const value = String(raw || '');
+  const sel = Object.prototype.hasOwnProperty.call(FRAME_PRESETS, value) ? value : 'custom';
+  setSelect('#setPlayerFrame', sel);
+  setField('#setFrameUrl', sel === 'custom' ? value : '');
+  const wrap = $('#frameCustomWrap');
+  if (wrap) wrap.hidden = sel !== 'custom';
+  paintFramePreview();
+  frameDirty = false;
 }
 
 /* One busy flag per clicked button prevents double submits. */
@@ -389,6 +447,7 @@ function render(s) {
     setField('#setEarn', s.settings.earnPerTrack ?? 5);
     setField('#setPriorityCost', s.settings.priorityCost ?? 50);
     setField('#setDaily', s.settings.dailyBonus ?? 50);
+    if (!frameDirty) applyFrameFields(s.settings.playerFrame || '');
     $('#publicLinkHint').textContent = s.settings.publicOrders && me
       ? 'Ссылка для зрителей: ' + location.origin + '/u/' + encodeURIComponent(me.username)
       : '';
@@ -785,6 +844,27 @@ $('#banForm').addEventListener('submit', e => {
       bannedUsers: lines('banUsers'), bannedArtists: lines('banArtists')
     }) });
     toast('Баны сохранены');
+    scheduleLoad();
+  });
+});
+
+$('#setPlayerFrame').addEventListener('change', () => { frameDirty = true; paintFramePreview(); });
+$('#setFrameUrl').addEventListener('input', () => { frameDirty = true; paintFramePreview(); });
+
+$('#frameSettingsForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const sel = $('#setPlayerFrame').value;
+  const custom = $('#setFrameUrl').value.trim();
+  if (sel === 'custom' && !safeCustomFrame(custom)) {
+    toast('Нужна прямая https-ссылка на png/jpg/webp/svg', true);
+    return;
+  }
+  withButton(submitButton(e), async () => {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify({
+      playerFrame: sel === 'custom' ? custom : sel
+    }) });
+    toast('Рамка сохранена — плеер подхватит её при следующем обновлении');
+    frameDirty = false;
     scheduleLoad();
   });
 });

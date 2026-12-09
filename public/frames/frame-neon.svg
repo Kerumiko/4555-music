@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+  <g fill="none" stroke="#8774e1" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M70 230V110q0-40 40-40h180M1630 70h180q40 0 40 40v120M1850 850v120q0 40-40 40h-180M290 1010H110q-40 0-40-40V850"/>
+    <path d="M115 300V180q0-65 65-65h210M1740 115h210q65 0 65 65v120M1805 780v120q0 65-65 65h-210M475 965H180q-65 0-65-65V780" stroke="#65e3ff" stroke-width="4" opacity=".85"/>
+  </g>
+  <g fill="#8774e1">
+    <circle cx="70" cy="70" r="13"/><circle cx="1850" cy="70" r="13"/>
+    <circle cx="70" cy="1010" r="13"/><circle cx="1850" cy="1010" r="13"/>
+  </g>
+  <g fill="#65e3ff" opacity=".8">
+    <path d="M940 36l14 30 32 5-23 22 6 32-29-15-29 15 6-32-23-22 32-5z"/>
+    <path d="M940 1044l14-30 32-5-23-22 6-32-29 15-29-15 6 32-23 22 32 5z"/>
+  </g>
+</svg>
