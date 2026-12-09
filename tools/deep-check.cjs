@@ -475,13 +475,22 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
     // облако недоступно — локальный CLIP как запасной вариант.
     timed('eyes', async () => {
+      let seen = null;
       try {
         if (!nv.enabled()) throw new Error('нет ключа');
-        return await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
+        seen = await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
           (i, total) => onProgress('eyes', i, total));
+        // Облако могло вернуть ошибку по части batch-ей — раньше она молча
+        // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
+        if (seen.error) throw new Error(seen.error);
+        if (!seen.frames) throw new Error('облако не вернуло кадры');
+        return seen;
       } catch (e) {
-        return await look(path.join(pre.dir, 'frames'), pre.frames,
+        const msg = String(e && e.message || e).slice(0, 300);
+        console.error('[eyes] NVIDIA недоступен: ' + msg + ' — локальный CLIP');
+        seen = await look(path.join(pre.dir, 'frames'), pre.frames,
           (i, total) => onProgress('eyes', i, total), pre.interval);
+        return { ...seen, fallback: 'clip', visionError: msg };
       }
     })
   ]);
@@ -537,7 +546,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     heard: heard.text.slice(0, 600),
     transcriptChunks: heard.chunks.length,
     frames: seen.frames,
-    eyes: seen.model || 'clip',
+    eyes: seen.model || 'clip', fallback: seen.fallback || '', visionError: seen.visionError || '',
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
     demoted, policy: 2,
     internet: net, web,

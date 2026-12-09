@@ -38,7 +38,9 @@ function ytButton(id) {
 }
 
 const ic = name => `<svg class="ic"><use href="#i-${name}"/></svg>`;
-const thumbUrl = id => YT_ID.test(String(id || '')) ? 'https://i.ytimg.com/vi/' + String(id) + '/mqdefault.jpg' : '';
+// Превью берём со своего сервера: прямое i.ytimg.com часто висит без ВПН
+// даже при включённой запретке, и в консоли сыплются ERR_TIMED_OUT.
+const thumbUrl = id => YT_ID.test(String(id || '')) ? '/api/thumb/' + String(id) + '.jpg' : '';
 
 /* Never let a render overwrite a control the user is currently editing. */
 function setField(sel, value) {
@@ -212,15 +214,25 @@ function card(item, statusText, tagClass, acts, now = false) {
 }
 
 // Звук и заметный баннер: стример занят игрой и не смотрит в OBS.
-let audioCtx = null, soundOn = true, lastAlertKey = '';
-document.addEventListener('click', () => {
-  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); } catch {}
-}, { once: true });
-
-function beep(kind) {
-  if (!soundOn) return;
+let audioCtx = null, soundOn = true, audioAllowed = false, lastAlertKey = '';
+// Браузер запрещает звук до действия пользователя. Создаём AudioContext только
+// после первого клика/нажатия — иначе при загрузке панели в консоли висят
+// предупреждения «The AudioContext was not allowed to start».
+function unlockAudio() {
+  audioAllowed = true;
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  } catch {}
+}
+['click', 'keydown', 'touchstart'].forEach(ev =>
+  document.addEventListener(ev, unlockAudio, { once: true, passive: true }));
+
+function beep(kind) {
+  if (!soundOn || !audioAllowed) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') return;
     const now = audioCtx.currentTime;
     const notes = kind === 'reject' ? [220, 165] : [660, 880, 660];
     notes.forEach((f, i) => {

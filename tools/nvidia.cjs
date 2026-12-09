@@ -247,6 +247,7 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
     batches.push({ files: picked.slice(i, i + batchSize), offset: i });
 
   const hits = {};
+  const errors = [];
   let done = 0;
   const total = picked.length;
   // 3 запроса одновременно — быстро, но не упираемся в лимиты.
@@ -258,7 +259,7 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
       let rows = [];
       try { rows = await lookBatch(framesDir, b.files, b.offset, interval); } catch (e) {
         rows = [];
-        hits.__error = hits.__error || e.message;
+        errors.push(String(e && e.message || e).slice(0, 200));
       }
       for (const row of rows)
         for (const f of row.flags) (hits[f] = hits[f] || []).push({ t: row.t, why: row.why });
@@ -267,8 +268,12 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}) {
     }
   });
   await Promise.all(workers);
-  delete hits.__error;
-  return { hits, frames: total, model: 'nvidia' };
+  // Раньше ошибки(batch) молча удалялись, и ролик с «не посмотревшимися»
+  // кадрами получал CLEAN. Теперь ошибка видна вызывающему коду.
+  return {
+    hits, frames: total, model: 'nvidia',
+    ...(errors.length ? { error: errors.slice(0, 3).join(' | ') } : {})
+  };
 }
 
 module.exports = { look, transcribe, checkText, identifyArtist, enabled, KEY };

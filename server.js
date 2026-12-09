@@ -396,6 +396,47 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(__dirname, 'public'), { index: false }));
 
+// Превью YouTube: браузер без ВПН часто не достукивается до i.ytimg.com,
+// поэтому картинку тянет сервер и кэширует в памяти на час. Если YouTube
+// недоступен и с сервера, отдаём заглушку — консоль остаётся чистой.
+const thumbCache = new Map();
+function thumbPlaceholder() {
+  return '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180" viewBox="0 0 320 180">' +
+    '<rect width="320" height="180" fill="#1b1b22"/>' +
+    '<circle cx="160" cy="90" r="28" fill="#8774e1"/>' +
+    '<path d="M151 77l24 13-24 13z" fill="#fff"/></svg>';
+}
+app.get('/api/thumb/:file', async (req, res) => {
+  const m = /^([A-Za-z0-9_-]{11})\.jpg$/.exec(req.params.file || '');
+  if (!m) return res.status(404).end();
+  const id = m[1];
+  const hit = thumbCache.get(id);
+  if (hit && Date.now() - hit.at < 3600e3) {
+    res.set('Content-Type', hit.type);
+    res.set('Cache-Control', 'public, max-age=3600');
+    return res.send(hit.buf);
+  }
+  try {
+    const r = await fetch(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const buf = Buffer.from(await r.arrayBuffer());
+    if (!buf.length) throw new Error('empty');
+    const type = r.headers.get('content-type') || 'image/jpeg';
+    thumbCache.set(id, { at: Date.now(), buf, type });
+    if (thumbCache.size > 300) thumbCache.delete(thumbCache.keys().next().value);
+    res.set('Content-Type', type);
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.send(buf);
+  } catch {
+    res.set('Content-Type', 'image/svg+xml');
+    res.set('Cache-Control', 'public, max-age=300');
+    res.send(thumbPlaceholder());
+  }
+});
+
 // Загруженные рамки лежат в KV, но отдаются с нашего домена: workers.dev в РФ
 // режется, а регистрироваться в Supabase для этой функции не нужно.
 app.get('/frames/custom/:file', async (req, res) => {
