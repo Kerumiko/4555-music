@@ -631,7 +631,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
 // healthcheck Render.
-app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261208-5' }));
+app.get('/api/health', (req, res) => res.json({ ok: true, now: Date.now(), v: '20261209-1' }));
 
 // кто я
 app.get('/api/auth/me', (req, res) => {
@@ -751,7 +751,9 @@ async function twitchCallback(req, res) {
     t.login = profile.login || '';
     require('./lib/queue').saveUsettings();
     // broadcasterId подтянется в ensureBroadcaster при settingsChanged.
-    twitchRewards.settingsChanged(owner.id).catch(() => {});
+    // Награду НЕ создаём и НЕ включаем: иначе она «сама» появляется в эфире.
+    // Стример включит её явно кнопкой «Синхр.».
+    twitchRewards.settingsChanged(owner.id, { reward: false }).catch(() => {});
     console.log(`[twitch] канал подключён: ${profile.login} -> user ${owner.username}`);
     return res.redirect('/app?twitch=linked');
   }
