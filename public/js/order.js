@@ -51,3 +51,43 @@ go.addEventListener('click', async () => {
 });
 
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+
+/* Публичный рейтинг заказов: тот же блок, что и у стримера, но доступен всем. */
+let lbTab = 'requesters';
+let lbData = null;
+const lbList = $('#lbList');
+const bnum = v => Number(v) || 0;
+const lbRow = (rank, name, value) =>
+  `<div class="lb-row"><span class="lb-rank">${rank + 1}</span>` +
+  `<span class="lb-name">${esc(name)}</span><span class="lb-val">${esc(value)}</span></div>`;
+
+function renderBoard() {
+  if (!lbData) return;
+  const list = Array.isArray(lbData[lbTab]) ? lbData[lbTab] : [];
+  lbList.innerHTML = list.length ? list.map((x, i) => {
+    if (lbTab === 'tracks') return lbRow(i, x.title || x.youtubeId, bnum(x.count) + ' раз');
+    if (lbTab === 'spenders') return lbRow(i, x.name, bnum(x.points) + ' б.');
+    return lbRow(i, x.name, bnum(x.orders) + ' зак.');
+  }).join('') : '<div class="lb-empty">Пока нет данных</div>';
+  $('#lbSub').textContent = `всего заказов: ${bnum(lbData.total)} · обновляется каждые 5 с`;
+}
+
+$('#lbTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  lbTab = b.dataset.tab;
+  $('#lbTabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  renderBoard();
+});
+
+async function loadBoard() {
+  if (!validChan) return;
+  try {
+    const r = await fetch('/api/public/leaderboard/' + encodeURIComponent(chan), { cache: 'no-store' });
+    if (!r.ok) return;
+    lbData = await r.json();
+    renderBoard();
+  } catch { /* следующий опрос попробует ещё раз */ }
+}
+loadBoard();
+setInterval(loadBoard, 5000);

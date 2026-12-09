@@ -21,5 +21,17 @@
   <div class="msg" id="msg" role="alert" aria-live="polite"></div>
   <div class="hint">Трек попадёт в очередь стримера.<br>Правила и баны определяет автор канала.</div>
 </div>
+<div class="card board-card">
+  <h1>Рейтинг заказов</h1>
+  <div class="sub" id="lbSub">Обновляется каждые 5 секунд</div>
+  <div class="lb-tabs" id="lbTabs">
+    <button type="button" class="on" data-tab="requesters">Заказы</button>
+    <button type="button" data-tab="tracks">Треки</button>
+    <button type="button" data-tab="spenders">Баллы</button>
+    <button type="button" data-tab="viewers">Зрители</button>
+    <button type="button" data-tab="streamers">Стримеры</button>
+  </div>
+  <div id="lbList" class="lb-list"><div class="lb-empty">Загрузка…</div></div>
+</div>
 </body>
 </html>

@@ -785,6 +785,30 @@ body.page-player .v-who { font-size: 14px; color: #cccccc; }
   body.page-player .qi:nth-child(n+4) { display: none; }
 }
 
+/* Публичный рейтинг заказов на странице /u/<канал> */
+body.page-order .board-card { margin-top: 14px; padding: 22px; }
+body.page-order .board-card h1 { font-size: 19px; text-align: center; }
+body.page-order .board-card .sub { text-align: center; margin-bottom: 12px; }
+body.page-order .lb-tabs { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; margin: 0 0 14px; }
+body.page-order .lb-tabs button {
+  margin: 0; padding: 6px 10px; border-radius: 999px;
+  background: var(--surface-2); color: var(--mut);
+  border: 1px solid var(--line); font-size: 12px;
+}
+body.page-order .lb-tabs button.on { background: var(--acc-soft); color: var(--acc); border-color: transparent; }
+body.page-order .lb-row { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+body.page-order .lb-rank {
+  width: 26px; height: 26px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; background: var(--surface-2); color: var(--mut);
+  font-size: 12px; font-weight: 700;
+}
+body.page-order .lb-row:nth-child(-n+3) .lb-rank {
+  background: linear-gradient(135deg, #ffd76a, #b57b13); color: #2a1b00;
+}
+body.page-order .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+body.page-order .lb-val { color: var(--acc); font-weight: 600; }
+body.page-order .lb-empty { color: var(--mut); text-align: center; padding: 16px 0; font-size: 13px; }
+
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
