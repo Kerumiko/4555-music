@@ -60,11 +60,19 @@ async function api(method, url, body) {
   // Секрет шифрования токенов восстанавливаем после загрузки скрипта.
   const key = tokenOf('TOKEN_KEY');
   if (!key) { console.error('TOKEN_KEY не найден в .env'); process.exit(1); }
-  for (const name of targets) {
-    const s = await api('PUT', `${base}/${name}/secrets`, {
-      name: 'TOKEN_KEY', text: key, type: 'secret_text'
-    });
-    console.log(`[${name}] TOKEN_KEY: HTTP ${s.status}${s.json.success ? '' : ' ' + JSON.stringify(s.json.errors || [])}`);
+  const secrets = [{ name: 'TOKEN_KEY', text: key }];
+  for (const name of ['SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY']) {
+    const value = tokenOf(name);
+    if (!value) { console.error(name + ' не найден в .env'); process.exit(1); }
+    secrets.push({ name, text: value });
+  }
+  for (const worker of targets) {
+    for (const secret of secrets) {
+      const s = await api('PUT', `${base}/${worker}/secrets`, {
+        name: secret.name, text: secret.text, type: 'secret_text'
+      });
+      console.log(`[${worker}] ${secret.name}: HTTP ${s.status}${s.json.success ? '' : ' ' + JSON.stringify(s.json.errors || [])}`);
+    }
   }
   for (const name of targets) {
     const s = await api('GET', `${base}/${name}/settings`);

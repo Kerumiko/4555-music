@@ -27,7 +27,39 @@ var worker_default = {
       const kvKey = "app" + (ns ? ":" + ns : "");
       const jsonHeaders = { "content-type": "application/json" };
       const ok = () => new Response('{"ok":true}', { headers: jsonHeaders });
-      // D1 — основной источник состояния: у бесплатного KV лимит 1000 записей
+      // Supabase (Postgres) — основной источник. У бесплатного KV лимит 1000
+      // записей в сутки на аккаунт, его хватало на несколько часов работы.
+      const supaUrl = String(env.SUPABASE_URL || "").replace(/\/$/, "");
+      const supaKey = String(env.SUPABASE_SERVICE_ROLE_KEY || "");
+      const supaH = () => ({ apikey: supaKey, authorization: "Bearer " + supaKey, "content-type": "application/json" });
+      if (supaUrl && supaKey) {
+        if (request.method === "GET") {
+          try {
+            const r = await fetch(`${supaUrl}/rest/v1/state?select=data&id=eq.${encodeURIComponent(kvKey)}`, { headers: supaH() });
+            if (r.ok) {
+              const rows = await r.json();
+              if (rows.length && rows[0].data != null) {
+                const data = rows[0].data;
+                return new Response(typeof data === "string" ? data : JSON.stringify(data), { headers: jsonHeaders });
+              }
+              return new Response("{}", { headers: jsonHeaders });
+            }
+          } catch (e) { /* ниже запасной путь через D1/KV */ }
+        }
+        if (request.method === "PUT") {
+          const body = await request.text();
+          let data;
+          try { data = JSON.parse(body); } catch (e) { data = body; }
+          const r = await fetch(`${supaUrl}/rest/v1/state`, {
+            method: "POST",
+            headers: { ...supaH(), Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify([{ id: kvKey, data, updated_at: new Date().toISOString() }])
+          });
+          if (!r.ok) return new Response(JSON.stringify({ error: "supabase HTTP " + r.status }), { status: 500, headers: jsonHeaders });
+          return ok();
+        }
+      }
+      // D1 — запасной путь, если секреты Supabase не заданы.
       // в сутки на аккаунт, и при наплыве заказов состояние переставало
       // сохраняться. KV оставляем только как запасной путь и для сессий.
       const d1 = env.DB && env.DB.prepare ? env.DB : null;
@@ -108,6 +140,39 @@ var worker_default = {
       // Только сессии: этот маршрут не должен давать доступ к произвольным ключам KV.
       if (!/^(sess:[a-f0-9]{64}|sessidx:[A-Za-z0-9_-]{1,64})$/.test(key)) {
         return new Response("bad key", { status: 400 });
+      }
+      const sUrl = String(env.SUPABASE_URL || "").replace(/\/$/, "");
+      const sKey = String(env.SUPABASE_SERVICE_ROLE_KEY || "");
+      const sH = () => ({ apikey: sKey, authorization: "Bearer " + sKey, "content-type": "application/json" });
+      if (sUrl && sKey) {
+        if (request.method === "GET") {
+          const r = await fetch(`${sUrl}/rest/v1/kv?select=value,exp&key=eq.${encodeURIComponent(key)}`, { headers: sH() });
+          if (!r.ok) return new Response("supabase HTTP " + r.status, { status: 500 });
+          const rows = await r.json();
+          if (!rows.length) return new Response("null", { status: 404, headers: { "content-type": "application/json" } });
+          const value = rows[0].value;
+          return new Response(typeof value === "string" ? value : JSON.stringify(value), { headers: { "content-type": "application/json" } });
+        }
+        if (request.method === "PUT") {
+          const body = await request.text();
+          let value;
+          try { value = JSON.parse(body); } catch (e) { value = body; }
+          const ttl = Number(u.searchParams.get("ttl") || 0);
+          const exp = ttl > 0 ? Date.now() + Math.max(60, Math.round(ttl)) * 1000 : 0;
+          const r = await fetch(`${sUrl}/rest/v1/kv`, {
+            method: "POST",
+            headers: { ...sH(), Prefer: "resolution=merge-duplicates,return=minimal" },
+            body: JSON.stringify([{ key, value, exp }])
+          });
+          if (!r.ok) return new Response("supabase HTTP " + r.status, { status: 500 });
+          return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+        }
+        if (request.method === "DELETE") {
+          const r = await fetch(`${sUrl}/rest/v1/kv?key=eq.${encodeURIComponent(key)}`, { method: "DELETE", headers: sH() });
+          if (!r.ok) return new Response("supabase HTTP " + r.status, { status: 500 });
+          return new Response('{"ok":true}', { headers: { "content-type": "application/json" } });
+        }
+        return new Response("method not allowed", { status: 405 });
       }
       if (request.method === "GET") {
         const val = await env.STATE.get(key);
