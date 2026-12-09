@@ -23,9 +23,12 @@ function env() {
 }
 const E = env();
 const BASE = (E.PUBLIC_URL || 'https://my-site.erikassov00.workers.dev').replace(/\/+$/, '');
-// Если Cloudflare с этого ПК не виден, работаем напрямую с Render.
-const FALLBACK = 'https://four555-music.onrender.com';
-const BASES = [...new Set([BASE, FALLBACK])];
+// Два независимых входа в одну очередь: Render напрямую и Worker через
+// Cloudflare. Один из них периодически недоступен с домашнего VPN, поэтому
+// агент пробует оба, а не только PUBLIC_URL из .env.
+const RENDER = 'https://four555-music.onrender.com';
+const WORKER = 'https://my-site.erikassov00.workers.dev';
+const BASES = [...new Set([BASE, RENDER, WORKER])];
 const KEY = E.BOT_KEY || '';
 
 // Один агент на машину: второй экземпляр только жрёт память.
