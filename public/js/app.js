@@ -604,6 +604,12 @@ function showTab(id) {
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
 }
+// Магазин инструментов: кнопка уже на месте, раздел ещё в разработке.
+const navShop = $('#navShop');
+if (navShop) navShop.addEventListener('click', () => {
+  document.body.classList.remove('menu-open');
+  toast('Магазин инструментов ещё в разработке — скоро открытие');
+});
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
 
