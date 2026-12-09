@@ -46,8 +46,13 @@ const TEXT_PROMPT =
   'extremism (нацизм/терроризм), profanity (грубая брань/мат), hate (ненависть/оскорбления).\n' +
   TWITCH_POLICY + '\n' +
   'Обычная музыка, танцы, еда, природа, мультфильмы, кино/сериалы и упоминание ' +
-  'в названии без призыва — НЕ опасность. Брань, оскорбления, угрозы и сексуальные намёки — flag. ' +
-  'При сомнении ставь флаг. Максимум 6 флагов. Без пояснений вне JSON.';
+  'в названии без призыва — НЕ опасность. Одиночные бранные слова в песне на ЛЮБОМ языке ' +
+  '(fuck, shit, мат и аналоги) — НЕ флаг: редкая брань в музыке допустима. Флаг profanity ' +
+  'только при частой/навязчивой брани, прямом оскорблении или угрозе. ' +
+  'Оценивай текст на любом языке: русский, английский, немецкий, испанский, французский, ' +
+  'турецкий, японский и другие. Угрозы, ненависть, сексуальные намёки — flag. ' +
+  'При сомнении в опасной теме ставь флаг, но НЕ за одиночную брань. ' +
+  'Максимум 6 флагов. Без пояснений вне JSON.';
 
 async function identifyArtist(title, channel, transcript) {
   if (!enabled()) return '';
@@ -75,6 +80,23 @@ function extractSpeech(m) {
   if (quoted.length) return [...new Set(quoted)].join(' ');
   const line = src.lastIndexOf('TRANSCRIPT=');
   return line >= 0 ? src.slice(line + 11).replace(/^"|"$/g, '').trim() : src.slice(-600).trim();
+}
+
+// Два прохода расшифровки часто дают один и тот же текст. Если просто
+// склеить их, одно слово из песни превращается в два hit-а и локальный
+// словарь ошибочно решил, что брань «повторяется».
+function mergeTranscripts(a, b) {
+  const first = String(a || '').trim();
+  const second = String(b || '').trim();
+  if (!first) return second;
+  if (!second) return first;
+  const words = s => new Set(String(s).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ')
+    .split(/\s+/).filter(w => w.length > 2));
+  const A = words(first), B = words(second);
+  if (!A.size) return second;
+  if (!B.size) return first;
+  const shared = [...B].filter(w => A.has(w)).length / Math.min(A.size, B.size);
+  return shared >= 0.75 ? first : first + ' ' + second;
 }
 
 async function transcribe(wavFiles) {
@@ -105,7 +127,7 @@ async function transcribe(wavFiles) {
         ] }]
       }, 100000).catch(() => ({}))
     ]);
-    const text = [String(clean.content || '').trim(), extractSpeech(alt)].filter(Boolean).join(' ');
+    const text = mergeTranscripts(clean.content, extractSpeech(alt));
     if (text) {
       parts.push(text);
       chunks.push({ from: Math.round(i * 45), to: Math.round((i + 1) * 45), text: text.slice(0, 300) });
@@ -116,7 +138,7 @@ async function transcribe(wavFiles) {
 
 async function checkText(text, snippet = '') {
   if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
-  const input = String(text || '').slice(0, 1800);
+  const input = String(text || '').slice(0, 3000);
   if (!input.trim()) return {};
   const content = await chat({
     model: VLM,

@@ -344,7 +344,12 @@ async function migrateLegacySessions() {
 const app = express();
 const server = http.createServer(app);
 app.set('trust proxy', 1);
-app.use(express.json({ limit: '4kb' }));
+// Обычные API остаются на 4 КБ. Только загрузка рамки получает 3 МБ:
+// картинка до 2 МБ в base64 занимает чуть больше, чем в бинарном виде.
+const jsonSmall = express.json({ limit: '4kb' });
+const jsonUpload = express.json({ limit: '3mb' });
+app.use((req, res, next) =>
+  (req.path === '/api/frame/upload' ? jsonUpload : jsonSmall)(req, res, next));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });

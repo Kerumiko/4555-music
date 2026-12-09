@@ -229,6 +229,11 @@
               <label class="field" id="frameCustomWrap" hidden style="margin-top:12px">Прямая ссылка на картинку
                 <input id="setFrameUrl" type="url" inputmode="url" maxlength="600" spellcheck="false" autocomplete="off" placeholder="https://example.com/frame.png">
               </label>
+              <label class="field" style="margin-top:12px">Или загрузи файл с компьютера / телефона
+                <input id="frameFile" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.avif,image/png,image/jpeg,image/webp,image/gif,image/svg+xml,image/avif">
+              </label>
+              <div class="mt"><button type="button" id="btnUploadFrame">Загрузить рамку</button></div>
+              <div class="frame-help">Файл до 2 МБ. После загрузки ссылка подставится сама — нажми «Сохранить рамку». Файл хранится в облаке, а не на ПК, поэтому рамка не пропадёт при перезапуске сайта.</div>
               <div class="frame-preview mt" id="framePreview" aria-label="Предпросмотр рамки плеера">
                 <img id="framePreviewImg" alt="Предпросмотр рамки" hidden>
                 <span class="fp-empty" id="framePreviewEmpty">Выбери рамку — здесь будет предпросмотр</span>

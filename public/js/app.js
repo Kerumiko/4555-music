@@ -869,6 +869,29 @@ $('#frameSettingsForm').addEventListener('submit', e => {
   });
 });
 
+// Загрузка с ПК или из галереи телефона: сервер кладёт файл в облако и
+// возвращает прямую https-ссылку, которую сохраняем как обычную свою рамку.
+$('#btnUploadFrame').addEventListener('click', () => withButton($('#btnUploadFrame'), async () => {
+  const input = $('#frameFile');
+  const file = input && input.files && input.files[0];
+  if (!file) { toast('Сначала выбери файл рамки', true); return; }
+  if (file.size > 2 * 1024 * 1024) { toast('Файл больше 2 МБ — уменьши картинку', true); return; }
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    reader.readAsDataURL(file);
+  });
+  const res = await api('/api/frame/upload', {
+    method: 'POST', body: JSON.stringify({ data: dataUrl })
+  });
+  $('#setPlayerFrame').value = 'custom';
+  $('#setFrameUrl').value = res.url;
+  frameDirty = true;
+  paintFramePreview();
+  toast('Рамка загружена — нажми «Сохранить рамку»');
+}));
+
 $('#btnAddTrack').addEventListener('click', () => {
   showTab('sec-queue');
   setTimeout(() => $('#url').focus(), 350);

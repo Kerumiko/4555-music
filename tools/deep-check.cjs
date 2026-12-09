@@ -105,7 +105,13 @@ function run(args, { timeout = 300000 } = {}) {
 
 // ---------- правила текста ----------
 const CATS = {
-  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'ахрен', 'охрен', 'жоп', 'ляжк', 'ляшечк', 'мелошк', 'лоляшк', 'сас', 'залуп', 'пипец', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида', 'сучк', 'распут', 'идиот', 'дебил', 'тупой', 'урод'],
+  profanity: ['хуй', 'хуя', 'хуё', 'хуе', 'пизд', 'ебат', 'ебан', 'ебать', 'заеба', 'ёбан', 'ёбаный', 'бляд', 'блять', 'сука', 'сукин', 'мудак', 'хуесос', 'пидор', 'педик', 'ахрен', 'охрен', 'жоп', 'ляжк', 'ляшечк', 'мелошк', 'лоляшк', 'сас', 'залуп', 'пипец', 'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'cunt', 'asshole', 'bastard', 'придурок', 'чмо', 'гнида', 'сучк', 'распут', 'идиот', 'дебил', 'тупой', 'урод',
+    // Музыка бывает на любом языке. Эти слова добавляем точечно и только с
+    // границей слова: одиночное попадание всё равно не блокирует трек (см.
+    // mergeFlags), но повтор или подтверждение ИИ уже уйдёт на проверку.
+    'puta', 'putain', 'cabrón', 'cabron', 'coño', 'cono', 'merde', 'connard',
+    'scheiße', 'scheisse', 'arschloch', 'hure', 'fotze', 'siktir', 'orospu',
+    'amcık', 'amcik', 'wanker', 'dickhead', 'nigger', 'faggot'],
   adult: ['порно', 'порн', 'xxx', 'nsfw', '18+', 'hentai', 'хентай', 'эротик', 'nude', 'naked', 'onlyfans', 'fansly', 'секс', 'sex', 'орал', 'anal', 'лоли', 'loli', 'ахегао', 'ahegao', 'шотa', 'shota'],
   gambling: ['казино', 'casino', 'покер', 'poker', 'ставк', 'betting', 'букмекер', 'jackpot', 'рулетк', 'слот', 'лотере'],
   drugs: ['нарко', 'кокаин', 'героин', 'марихуан', 'каннабис', 'meth', 'экстази', 'lsd', 'мефедрон', 'спайс', 'drug'],
@@ -148,6 +154,78 @@ function scan(text) {
     if (hits.length) out[cat] = [...new Set(hits)];
   }
   return out;
+}
+
+// Сколько раз брань реально встретилась в тексте. Слово из расшифровки
+// считается по основе: «fucking» и «fucker» — это «fuck». Раньше любой один
+// такой хит уводил трек на ручную проверку, из-за чего песни с одной матом
+// в припеве вечно висели в REVIEW.
+function profanityHits(text) {
+  const source = String(text || '').toLowerCase();
+  const low = source + ' ' + translit(source);
+  const hits = [];
+  for (const w of CATS.profanity) {
+    const stem = w.length >= 3;
+    const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (stem ? '' : '(?![\\p{L}])'), 'gu');
+    let m;
+    while ((m = re.exec(low))) hits.push(w);
+  }
+  return hits;
+}
+
+// Брань, которая почти всегда является оскорблением, а не словом из песни.
+// Такое слово достаточно даже без подтверждения ИИ.
+const SEVERE_PROFANITY = new Set([
+  'хуесос', 'пидор', 'педик', 'cunt', 'bitch', 'asshole', 'bastard',
+  'гнида', 'чмо', 'nigger', 'faggot', 'hure', 'fotze', 'orospu'
+]);
+
+// Собирает итоговый вердикт. Правило простое: всё, что нашли ИИ/глаза/интернет
+// или метаданные, остаётся блокирующим. Одиночная брань из расшифровки —
+// только информация для отчёта, если её не подтвердил второй независимый
+// источник или она не повторяется.
+function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = {}, frameFlags = {}, net = null, heardText = '' } = {}) {
+  const flags = {};
+  const add = (cat, v) => {
+    if (!v || (Array.isArray(v) && !v.length)) return;
+    (flags[cat] = flags[cat] || []).push(...(Array.isArray(v) ? v : [v]));
+  };
+  const addAll = src => {
+    for (const [cat, v] of Object.entries(src || {})) add(cat, v);
+  };
+
+  if (net && net.risky) add('adult', { why: `статья Википедии: ${net.title}` });
+  // Метаданные, интернет, ИИ и кадры — сильные сигналы, оставляем как есть.
+  for (const src of [textFlags, webFlags, aiFlags, frameFlags]) addAll(src);
+  // Из расшифровки берём всё, кроме брани: брань решаем отдельно ниже.
+  for (const [cat, v] of Object.entries(audioFlags || {})) {
+    if (cat !== 'profanity') add(cat, v);
+  }
+
+  const demoted = [];
+  const audioProf = audioFlags && audioFlags.profanity ? audioFlags.profanity : [];
+  if (audioProf.length) {
+    const hits = profanityHits(heardText);
+    const distinct = new Set(hits).size;
+    const confirmed = !!(textFlags.profanity || aiFlags.profanity || aiFlags.hate ||
+      webFlags.adult || webFlags.extremism || (net && net.risky));
+    const repeated = hits.length >= 3 || distinct >= 2;
+    const severe = audioProf.some(w => SEVERE_PROFANITY.has(w));
+    if (confirmed || repeated || severe) add('profanity', audioProf);
+    else demoted.push({
+      cat: 'profanity', words: audioProf,
+      why: 'одиночная брань в песне без подтверждения ИИ/интернета/кадров — не нарушение'
+    });
+  }
+
+  const reasons = [];
+  for (const [cat, list] of Object.entries(flags)) {
+    if (!list.length) continue;
+    const times = list.filter(x => x && typeof x === 'object' && 't' in x).map(x => `${x.t}s`).slice(0, 5);
+    const why = list.filter(x => x && x.why).map(x => x.why).filter(Boolean).slice(0, 2);
+    reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}${why.length ? ' — ' + why.join(', ') : ''}`);
+  }
+  return { flags, reasons, verdict: reasons.length ? 'REVIEW' : 'CLEAN', demoted };
 }
 
 // ---------- кадры и звук ----------
@@ -286,25 +364,31 @@ async function look(framesDir, files, onFrame = () => {}, interval = 3) {
 }
 
 // ---------- интернет: реальный поиск по названию/каналу/словам из песни ----------
-async function webSearch(meta, heard) {
+async function webSearch(meta, heard, artist = '') {
   const clean = s => String(s || '').replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&[a-z#0-9]+;/gi, ' ')
     .replace(/\s+/g, ' ').trim();
-  const risky = /(18\s*\+|лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест)/i;
+  const risky = /(18\s*\+|лолит|лол[ьи]ш|лоли|lolita|hentai|хентай|порно|несовершеннолет|underage|shota|шот[аи]|инцест|banned in russia|запрещ[её]н в россии|extremis|террор|нацист|nazi)/i;
+  const lyric = String(heard || '').split(/[.!?]/).map(s => s.trim()).filter(s => s.length > 12);
+  // Раньше было два запроса подряд. Теперь пять параллельных, и время
+  // проверки почти не выросло, а шанс найти скандал/about ban выше.
   const queries = [
     `${meta.title || ''} ${meta.channel || ''}`.trim(),
-    String(heard || '').split(/[.!?]/).slice(0, 2).join(' ').trim()
-  ].filter(q => q.length > 4).slice(0, 2);
+    String(meta.title || '').trim(),
+    String(meta.channel || '').trim(),
+    lyric.slice(0, 2).join(' '),
+    artist ? `${artist} banned in Russia` : ''
+  ].filter(q => q && q.length > 4).slice(0, 5);
   const found = [];
-  for (const q of queries) {
+  await Promise.all(queries.map(async q => {
     try {
       const r = await fetch('https://www.bing.com/search?q=' + encodeURIComponent(q), {
         headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126 Safari/537.36' },
         signal: AbortSignal.timeout(8000)
       });
-      if (!r.ok) continue;
+      if (!r.ok) return;
       let text = clean(await r.text());
       // Bing эхо-повторяет сам запрос в строке поиска — убираем его, иначе
       // слово «18+» из названия ложно сработает как находка.
@@ -312,14 +396,24 @@ async function webSearch(meta, heard) {
       text = text.replace(new RegExp(qn, 'gi'), ' ');
       const m = text.match(risky);
       // Bing повторяет запрос в шапке — это не находка.
-      if (m && text.indexOf(m[0]) < 150) continue;
+      if (m && text.indexOf(m[0]) < 150) return;
       if (m) {
         const at = text.toLowerCase().indexOf(m[0].toLowerCase());
-        found.push({ query: q.slice(0, 90), match: m[0], snippet: text.slice(Math.max(0, at - 90), at + 130).slice(0, 240) });
+        const cat = /(banned|запрещ|extremis|террор|нацист|nazi)/i.test(m[0]) ? 'extremism' : 'adult';
+        found.push({
+          query: q.slice(0, 90), match: m[0], cat,
+          snippet: text.slice(Math.max(0, at - 90), at + 130).slice(0, 240)
+        });
       }
     } catch {}
-  }
-  return found;
+  }));
+  const seen = new Set();
+  return found.filter(x => {
+    const k = (x.match + '|' + x.snippet).slice(0, 60);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  }).slice(0, 3);
 }
 
 // ---------- интернет ----------
@@ -347,6 +441,20 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     const prev = JSON.parse(fs.readFileSync(path.join(WORK, id, 'result.json'), 'utf8'));
     const age = Date.now() - fs.statSync(path.join(WORK, id, 'result.json')).mtimeMs;
     if (!force && prev && prev.verdict && age < 12 * 3600e3) {
+      // Правила модерации меняются. Пересчитываем вердикт по свежим правилам
+      // из уже сохранённых флагов — без повторной семиминутной проверки.
+      const re = mergeFlags({
+        textFlags: prev.textFlags || {}, audioFlags: prev.audioFlags || {},
+        webFlags: prev.webFlags || {}, aiFlags: prev.aiFlags || {},
+        frameFlags: prev.frameFlags || {}, net: prev.internet || null,
+        heardText: prev.heard || ''
+      });
+      if (re.verdict !== prev.verdict ||
+          JSON.stringify(re.reasons) !== JSON.stringify(prev.reasons) ||
+          JSON.stringify(re.demoted || []) !== JSON.stringify(prev.demoted || [])) {
+        Object.assign(prev, { verdict: re.verdict, reasons: re.reasons, demoted: re.demoted, policy: 2 });
+        fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(prev, null, 2));
+      }
       onProgress('cached');
       return { ...prev, cached: true, tookSec: 0 };
     }
@@ -378,53 +486,50 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     })
   ]);
   onProgress('internet');
-  let net = await timed('internet', () => internet(meta));
-  // Если канал не говорит, кто поёт, спрашиваем ИИ по тексту песни и ищем
-  // уже по найденному исполнителю. Это дополнительная проверка, не блокер.
-  if (!net && String(heard.text || '').length > 40) {
-    try {
-      const guess = await nv.identifyArtist(meta.title, meta.channel, heard.text);
-      if (guess) {
-        const byArtist = await internet(meta, guess);
-        if (byArtist) net = { ...byArtist, guessedArtist: guess };
-      }
-    } catch {}
+  // Раньше смотрели только канал, и то один раз. Теперь параллельно
+  // проверяем канал и название, плюс исполнителя, найденного по тексту песни.
+  const [netAuthor, netTitle] = await timed('internet', () => Promise.all([
+    internet(meta),
+    meta.title && meta.title.length > 6 ? internet(meta, meta.title) : Promise.resolve(null)
+  ]));
+  let guessedArtist = '';
+  if (String(heard.text || '').length > 40) {
+    try { guessedArtist = await nv.identifyArtist(meta.title, meta.channel, heard.text) || ''; } catch {}
   }
+  const netArtist = guessedArtist
+    ? await timed('internetArtist', () => internet(meta, guessedArtist)) : null;
+  const checks = [netAuthor, netTitle, netArtist].filter(Boolean);
+  let net = checks.length ? {
+    ...(netAuthor || netTitle || netArtist),
+    risky: checks.some(c => c.risky),
+    snippet: (checks.find(c => c.risky) || checks[0]).snippet,
+    crossChecks: checks.map(c => ({ title: c.title, risky: c.risky })).slice(0, 3),
+    ...(guessedArtist ? { guessedArtist } : {})
+  } : null;
 
-  const web = await timed('web', () => webSearch(meta, heard.text));
+  const web = await timed('web', () => webSearch(meta, heard.text, guessedArtist));
   const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
   const audioFlags = scan(heard.text);
-  const webFlags = web.length ? { adult: web.slice(0, 3).map(w => `интернет: ${w.match} — «${w.snippet}»`) } : {};
+  const webFlags = {};
+  for (const w of web) {
+    const cat = w.cat === 'extremism' ? 'extremism' : 'adult';
+    (webFlags[cat] = webFlags[cat] || []).push(`интернет: ${w.match} — «${w.snippet}»`);
+  }
   // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
   // слова, модель — смысловые нарушения и скандалы в статье об авторе.
   let aiFlags = {};
   try {
     aiFlags = await nv.checkText(
-      `${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}. Речь: ${heard.text}`,
-      net && net.snippet
+      `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
+      `Речь из аудио (это может быть песня — одиночная брань в песне не нарушение): ${heard.text}`,
+      net && (net.snippet || '')
     );
   } catch {}
-  // Раньше блокировали только флаги облачного ИИ. Локальный словарь и
-  // transcribed-мат были «информацией» — и пропускали «tupoy/suchka», потому
-  // что Whisper пишет русский латиницей. Теперь ЛЮБОЙ сигнал уводит трек на
-  // ручную проверку: лучше лишний раз посмотреть, чем пропустить бан.
-  const flags = {};
-  if (net && net.risky)
-    (flags.adult = flags.adult || []).push({ why: `статья Википедии: ${net.title}` });
-  for (const src of [textFlags, audioFlags, webFlags, aiFlags, seen.hits]) {
-    for (const [cat, v] of Object.entries(src)) {
-      flags[cat] = flags[cat] || [];
-      flags[cat].push(...(Array.isArray(v) ? v : [v]));
-    }
-  }
-  const reasons = [];
-  for (const [cat, list] of Object.entries(flags)) {
-    if (!list.length) continue;
-    const times = list.filter(x => x && typeof x === 'object' && 't' in x).map(x => `${x.t}s`).slice(0, 5);
-    const why = list.filter(x => x && x.why).map(x => x.why).filter(Boolean).slice(0, 2);
-    reasons.push(`${cat}${times.length ? ' @ ' + times.join(', ') : ''}${why.length ? ' — ' + why.join(', ') : ''}`);
-  }
-  const verdict = reasons.length ? 'REVIEW' : 'CLEAN';
+  const merged = mergeFlags({
+    textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
+    net, heardText: heard.text
+  });
+  const { flags, reasons, verdict, demoted } = merged;
 
   const out = {
     id, title: meta.title, channel: meta.channel, duration: meta.duration,
@@ -434,6 +539,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null) {
     frames: seen.frames,
     eyes: seen.model || 'clip',
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
+    demoted, policy: 2,
     internet: net, web,
     reasons, verdict,
     timings,
@@ -460,7 +566,7 @@ async function warm() {
   if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
 }
 
-module.exports = { check, warm, webSearch, scan, translit };
+module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags };
 
 if (require.main === module) {
   const id = process.argv[2];
