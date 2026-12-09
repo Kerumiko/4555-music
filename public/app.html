@@ -367,6 +367,16 @@
           <div class="mt"><button class="sm bad" id="btnBotGlobal">Выключить бота для всех</button></div>
         </div>
         <div class="panel">
+          <div class="panel-title">Монитор зрителей</div>
+          <div class="hint" style="margin-top:0">Кто заходил в чат каналов: логин Twitch, время первого и последнего появления. Видно только тебе. Для сбора списка канал нужно один раз переподключить заново — у него появится право <code>moderator:read:chatters</code>.</div>
+          <div class="row end mt">
+            <label class="field">Канал<select id="cwChannel"><option value="">— выбери канал —</option></select></label>
+            <button class="sm bad" id="cwClear" type="button">Очистить</button>
+          </div>
+          <div class="muted mt" id="cwStatus">Загрузка…</div>
+          <div class="list mt" id="cwList"></div>
+        </div>
+        <div class="panel">
           <div class="panel-title">Пользователи</div>
           <div class="hint" style="margin-top:0">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
           <form id="adminCoinsForm" class="row end mt">

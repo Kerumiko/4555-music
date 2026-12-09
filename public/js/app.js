@@ -1175,10 +1175,58 @@ document.addEventListener('click', async e => {
     if (b.isConnected) b.disabled = false;
   }
 });
+let cwChannel = '';
+const cwTime = ts => {
+  const n = Number(ts);
+  if (!n) return '—';
+  return new Date(n).toLocaleString('ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+  });
+};
+async function loadChatWatch() {
+  try {
+    const s = await api('/api/admin/chatwatch');
+    const channels = Array.isArray(s.channels) ? s.channels : [];
+    if (!channels.some(c => c.login === cwChannel)) cwChannel = channels.length ? channels[0].login : '';
+    const sel = $('#cwChannel');
+    sel.innerHTML = '<option value="">— выбери канал —</option>' + channels.map(c =>
+      `<option value="${esc(c.login)}">@${esc(c.login)} · ${num(c.total)} зрителей${c.error ? ' ⚠' : ''}</option>`).join('');
+    sel.value = cwChannel;
+    if (!cwChannel) {
+      $('#cwStatus').textContent = channels.length ? 'Нет данных по каналам' : 'Нет подключённых каналов';
+      $('#cwList').innerHTML = '';
+      return;
+    }
+    const d = await api('/api/admin/chatwatch/detail?channel=' + encodeURIComponent(cwChannel) + '&limit=500');
+    const meta = channels.find(c => c.login === cwChannel) || {};
+    $('#cwStatus').textContent =
+      `${num(d.viewers && d.viewers.length)} в списке · ${num(meta.present)} сейчас в чате · опрос раз в ${num(s.pollMs / 1000)} с`
+      + (d.error ? ` · ${d.error} — переподключи канал с новым правом` : '');
+    const viewers = Array.isArray(d.viewers) ? d.viewers : [];
+    $('#cwList').innerHTML = viewers.length ? viewers.map(v => `
+      <div class="li">
+        <span class="li-t">
+          <span class="li-n">@${esc(v.name || v.login)}</span>
+          <span class="li-s">зашёл ${esc(cwTime(v.first))} · последний раз ${esc(cwTime(v.last))}</span>
+        </span>
+        ${v.here ? '<span class="pill on">в чате</span>' : ''}
+      </div>`).join('') : '<div class="empty">Пока никто не заходил в чат</div>';
+  } catch (e) { $('#cwStatus').textContent = e.message; }
+}
+$('#cwChannel').addEventListener('change', e => { cwChannel = e.target.value; loadChatWatch(); });
+$('#cwClear').addEventListener('click', () => withButton($('#cwClear'), async () => {
+  await api('/api/admin/chatwatch/clear', {
+    method: 'POST', body: JSON.stringify({ channel: cwChannel })
+  });
+  toast('Список зрителей очищен');
+  loadChatWatch();
+}));
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
   loadBlocklist();
+  loadChatWatch();
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
@@ -1311,6 +1359,10 @@ async function init() {
   // Пока WebSocket жив, опрос редкий (20 с); без него — 5 с.
   setPoll(5000);
   connectApp();
+  // Монитор зрителей обновляем только когда открыт раздел «Админ».
+  setInterval(() => {
+    if (me && me.role === 'owner' && $('#sec-owner').classList.contains('on')) loadChatWatch();
+  }, 15000);
 }
 // 2FA владельца: настройка TOTP и резервные ключи показываются один раз.
 async function loadMfaStatus() {

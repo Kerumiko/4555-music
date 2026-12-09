@@ -14,6 +14,7 @@ const assets = require('./lib/assets.cjs');
 const instance = require('./lib/instance.cjs');
 const mfa = require('./lib/mfa.cjs');
 const frameStorage = require('./lib/frame-storage.cjs');
+const chatWatch = require('./lib/chat-watch.cjs');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = require('./lib/public-url.cjs').resolvePublicUrl(process.env, PORT);
@@ -634,7 +635,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261209-9',
+    ok: true, now: Date.now(), v: '20261210-1',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -970,6 +971,25 @@ app.get('/api/store/status', (req, res) => {
   res.json(store.diagnostics());
 });
 
+// Монитор зрителей — только для владельца сайта. Стримеры не видят чужие
+// каналы, а в ответе нет токенов и другой служебной информации.
+app.get('/api/admin/chatwatch', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  res.json(chatWatch.summary());
+});
+app.get('/api/admin/chatwatch/detail', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  res.json(chatWatch.detail(String(req.query.channel || ''), Number(req.query.limit) || 500));
+});
+app.post('/api/admin/chatwatch/clear', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  chatWatch.clear(req.body && req.body.channel);
+  res.json({ ok: true });
+});
+
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });
 });
@@ -984,8 +1004,10 @@ app.use((err, req, res, next) => {
 
 // Заказы за баллы Twitch. Ошибки тут не должны ронять сервер/плеер.
 // Сервисный аккаунт 4555_bot создаётся в данных, код меняется для синхронизации.
-if (process.env.DISABLE_TWITCH !== '1')
+if (process.env.DISABLE_TWITCH !== '1') {
   Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
+  chatWatch.start(twitchRewards);
+}
 
 server.listen(PORT, () => console.log(`Открой: ${PUBLIC_URL}/app`));
 
