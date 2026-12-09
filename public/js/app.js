@@ -528,8 +528,16 @@ function render(s) {
       ? `Зрители канала ${tw.login || ''} выкупают награду «${name}» за ${cost} баллов со ссылкой на YouTube.`
       : `После подключения канала зрители смогут выкупать «${name}» за ${cost} баллов в чате Twitch.`;
     // Одна кнопка: либо подключить, либо отключить — никогда не две сразу.
+    // Но переподключение доступно и уже подключённому каналу: только так
+    // Twitch снова покажет окно прав (простой вход/выход его не показывает).
     $('#btnTwitchLink').style.display = tw.enabled ? 'none' : '';
     $('#btnTwitchUnlink').hidden = !tw.enabled;
+    const relink = $('#btnTwitchRelink');
+    if (relink) {
+      relink.hidden = !tw.enabled;
+      relink.textContent = tw.chattersNeedsLink ? 'Обновить права (монитор зрителей)' : 'Переподключить канал';
+      relink.className = tw.chattersNeedsLink ? 'sm primary' : 'sm';
+    }
     $('#twitchLoginName').textContent = tw.login ? '@' + tw.login : '';
     $('#chatScopeHint').hidden = !tw.chatNeedsLink;
     $('#btnTwitchLink').textContent = tw.chatNeedsLink ? 'Переподключить канал (для чата)' : 'Подключить Twitch-канал';
