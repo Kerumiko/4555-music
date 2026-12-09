@@ -177,7 +177,16 @@ function beep(kind) {
   } catch {}
 }
 
+let reviewTimer = null;
+function hideReviewBanner() {
+  clearTimeout(reviewTimer);
+  reviewTimer = null;
+  const box = document.getElementById('reviewBanner');
+  if (box) box.hidden = true;
+}
+
 function reviewBanner(html, kind) {
+  clearTimeout(reviewTimer);
   let box = document.getElementById('reviewBanner');
   if (!box) {
     box = document.createElement('div');
@@ -186,10 +195,15 @@ function reviewBanner(html, kind) {
   }
   box.className = 'review ' + (kind === 'ok' ? 'ok' : 'bad');
   box.innerHTML = `<div class="rv-t">${html}</div>
-    <button class="icon-btn" id="muteAlert" title="Выключить звук" aria-label="Выключить звук">${ic(soundOn ? 'sound' : 'mute')}</button>`;
+    <button class="icon-btn" id="muteAlert" title="Выключить звук" aria-label="Выключить звук">${ic(soundOn ? 'sound' : 'mute')}</button>
+    <button class="icon-btn" id="closeAlert" title="Закрыть" aria-label="Закрыть уведомление">${ic('x')}</button>`;
   box.hidden = false;
   const btn = box.querySelector('#muteAlert');
   if (btn) btn.onclick = () => { soundOn = !soundOn; if (soundOn) beep('ok'); reviewBanner(html, kind); };
+  box.querySelector('#closeAlert').onclick = hideReviewBanner;
+  // Отклонение и «прошло» не требуют действия — убираем сами через минуту.
+  // Баннер «нужно твоё решение» оставляем: там ждёт ответ модератора.
+  if (kind !== 'review') reviewTimer = setTimeout(hideReviewBanner, 60 * 1000);
 }
 
 function alertsFromState(s) {
@@ -209,8 +223,7 @@ function alertsFromState(s) {
     reviewBanner(`<b>Заказ отклонён проверкой</b><br>${esc(v.title)}<br>${esc(ruReason((v.reasons || []).join(', ')))} · риск ~${v.risk}%`, 'reject');
     beep('reject');
   } else {
-    const box = document.getElementById('reviewBanner');
-    if (box) box.hidden = true;
+    hideReviewBanner();
   }
 }
 
