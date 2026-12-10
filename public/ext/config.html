@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4555 — настройка рейтинга</title>
+<link rel="stylesheet" href="panel.css">
+<script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
+</head>
+<body>
+<div class="card">
+  <div class="top"><span class="brand">4555</span></div>
+  <div class="title">Рейтинг заказов</div>
+  <div class="sub">Панель показывается зрителям во время трансляции.</div>
+  <div class="list">
+    <div class="row">
+      <div class="rank">1</div>
+      <div class="name">Настройки канала</div>
+      <div class="val">на сайте</div>
+    </div>
+  </div>
+  <div class="foot">Открой https://four555-music.onrender.com/app, чтобы настроить рейтинг и награды.</div>
+</div>
+<script>
+  window.Twitch && Twitch.ext && Twitch.ext.onAuthorized && Twitch.ext.onAuthorized(function (auth) {
+    document.querySelector('.foot').textContent = 'Канал подключён. Настройки — на сайте 4555.';
+  });
+</script>
+</body>
+</html>
