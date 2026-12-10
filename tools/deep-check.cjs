@@ -181,6 +181,16 @@ const SEVERE_PROFANITY = new Set([
   'гнида', 'чмо', 'nigger', 'faggot', 'hure', 'fotze', 'orospu'
 ]);
 
+// Одно слабое слово в описании/тегах ролика — ещё не нарушение. Такие слова
+// часто приходят из автогенерации YouTube (ссылки, темы, упоминания), и
+// раньше песни с «suicide» в описании уходили в REVIEW без кадров и ИИ.
+// Сильные слова (murder, kill, порно, террор, нарко...) не ослабляем.
+const WEAK_TEXT_WORDS = new Set([
+  'suicide', 'суицид', 'blood', 'кровь', 'sex', 'секс',
+  'smoking', 'сигарет', 'cigarette', 'табак', 'vape', 'вейп',
+  'alcohol', 'вино', 'wine', 'beer', 'пиво'
+]);
+
 // Собирает итоговый вердикт. Правило простое: всё, что нашли ИИ/глаза/интернет
 // или метаданные, остаётся блокирующим. Одиночная брань из расшифровки —
 // только информация для отчёта, если её не подтвердил второй независимый
@@ -204,6 +214,18 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
   }
 
   const demoted = [];
+  // Мягкое правило для метаданных: одно слабое слово без подтверждения
+  // кадрами, ИИ, интернетом или расшифровкой уходит в отчёт, но не блокирует.
+  for (const [cat, words] of Object.entries(textFlags || {})) {
+    if (!Array.isArray(words) || words.length !== 1 || !WEAK_TEXT_WORDS.has(words[0])) continue;
+    if (webFlags[cat] || aiFlags[cat] || frameFlags[cat] || audioFlags[cat]) continue;
+    if (net && net.risky && cat === 'adult') continue;
+    delete flags[cat];
+    demoted.push({
+      cat, words,
+      why: 'одиночное слабое слово в метаданных без подтверждения кадрами/ИИ/интернетом — не нарушение'
+    });
+  }
   const audioProf = audioFlags && audioFlags.profanity ? audioFlags.profanity : [];
   if (audioProf.length) {
     const hits = profanityHits(heardText);

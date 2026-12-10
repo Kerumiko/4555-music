@@ -80,6 +80,25 @@ test('non-profanity audio flags are not demoted', () => {
   assert.deepEqual(m.demoted, []);
 });
 
+test('single weak word in metadata is demoted, not a reason to review', () => {
+  // Реальный случай: у Skillet в автогенерации описания было «suicide»,
+  // кадры и ИИ были чистыми — трек уходил в REVIEW ни за что.
+  const m = mergeFlags({ textFlags: { violence: ['suicide'] } });
+  assert.equal(m.verdict, 'CLEAN');
+  assert.deepEqual(m.reasons, []);
+  assert.equal(m.demoted.length, 1);
+  assert.deepEqual(m.demoted[0].words, ['suicide']);
+
+  const strong = mergeFlags({ textFlags: { violence: ['murder'] } });
+  assert.equal(strong.verdict, 'REVIEW', 'сильные слова по-прежнему блокируют');
+
+  const frames = mergeFlags({
+    textFlags: { violence: ['suicide'] },
+    frameFlags: { violence: [{ t: 12 }] }
+  });
+  assert.equal(frames.verdict, 'REVIEW', 'кадры подтвердили риск — блокируем');
+});
+
 test('porn ad in Bing results does not flag a music video', async () => {
   const html = '<html><body>Newest Old Young Porn Videos (18+) | xHamster xhamster.com ' +
     'порно xxx advertisement sponsored</body></html>';
