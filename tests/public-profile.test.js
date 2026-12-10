@@ -207,11 +207,44 @@ test('поиск по нику, магазин и история заказов 
   assert.match(shopHtml, /data-cat="frame"/);
   assert.match(shopHtml, /data-connect="rating"/);
   assert.match(shopHtml, /data-connect="frame:enot"/);
+  assert.match(shopHtml, /data-open="rating"/);
+  assert.match(shopHtml, /data-open="frames"/);
+  assert.match(shopHtml, /id="shopSheet"/);
+  assert.ok(!shopHtml.includes('card dev-card'), 'редактор стилей — часть карточки рейтинга');
+  const ratingAt = shopHtml.indexOf('id="detail-rating"');
+  const editorAt = shopHtml.indexOf('Редактор стилей');
+  const framesAt = shopHtml.indexOf('id="detail-frames"');
+  assert.ok(ratingAt > -1 && editorAt > ratingAt && editorAt < framesAt,
+    'редактор должен быть внутри карточки рейтинга');
   const catalog = await (await fetch(base + '/api/shop/catalog')).json();
   assert.ok(catalog.items.some(x => x.id === 'rating' && x.free === true));
   assert.ok(catalog.items.some(x => x.id === 'enot' && x.exclusive === true));
   assert.ok(catalog.items.every(x => x.kind === 'widget' || x.kind === 'frame'));
+  assert.ok(catalog.items.every(x => x.audience === 'streamer'));
   assert.ok(!catalog.items.some(x => x.id === 'supabase'));
+
+  // Инструменты витрины пока доступны только стримерам.
+  const viewerMe = await (await fetch(base + '/api/shop/me', { headers: { cookie } })).json();
+  assert.equal(viewerMe.user.accountType, 'viewer');
+  const denied = await fetch(base + '/api/shop/connect', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ id: 'rating' })
+  });
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).needStreamer, true);
+  const reg = await fetch(base + '/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'shop_streamer', password: 'pass12345', accountType: 'streamer' })
+  });
+  assert.equal(reg.status, 200);
+  const sCookie = (reg.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+  const streamerMe = await (await fetch(base + '/api/shop/me', { headers: { cookie: sCookie } })).json();
+  assert.equal(streamerMe.user.accountType, 'streamer');
+  const allowed = await fetch(base + '/api/shop/connect', {
+    method: 'POST', headers: { cookie: sCookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ id: 'rating' })
+  });
+  assert.equal(allowed.status, 200);
   const searchPage = await fetch(base + '/search');
   assert.equal(searchPage.status, 200);
   assert.match(await searchPage.text(), /search\.js/);

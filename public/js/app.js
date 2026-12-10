@@ -727,11 +727,11 @@ function showTab(id) {
 const navSearch = $('#navSearch');
 if (navSearch) navSearch.addEventListener('click', () => { location.href = '/search'; });
 
-// Магазин инструментов: бесплатные виджеты и рамки открываются всем.
+// Магазин инструментов: витрина открыта всем, подключение — только стримерам.
 const navShop = $('#navShop');
 if (navShop) navShop.addEventListener('click', () => {
   document.body.classList.remove('menu-open');
-  location.href = '/shop?tool=rating';
+  location.href = '/shop';
 });
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
@@ -1437,10 +1437,8 @@ async function init() {
   try { d = await api('/api/auth/me'); } catch { return redirectToLogin(); }
   if (!d.user) return redirectToLogin();
   me = d.user;
-
-  const role = me.role === 'owner' ? 'владелец' : me.role === 'user' ? 'пользователь' : me.role;
-  // Зрители пока видят пометку: полноценные заказы внутри сайта в разработке.
-  const who = role + (me.accountType === 'viewer' ? ' · заказы в разработке' : '');
+  const streamer = me.role === 'owner' || me.accountType === 'streamer';
+  const who = me.role === 'owner' ? 'владелец' : streamer ? 'стример' : 'зритель';
   $('#meName').textContent = me.username;
   $('#meRole').textContent = who;
   $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
@@ -1449,7 +1447,17 @@ async function init() {
   $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
   paintTheme();
   loadMyOrders();
-  loadLibrary();
+  // Инструменты канала — только стримерам. Зритель видит очередь и кабинет,
+  // а его отдельные функции появятся позже.
+  for (const id of ['navSettings', 'navObs', 'navLibrary']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !streamer;
+  }
+  for (const id of ['allSettings', 'sec-obs', 'sec-library']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !streamer;
+  }
+  if (streamer) loadLibrary();
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.

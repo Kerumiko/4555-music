@@ -17,7 +17,7 @@
   <header class="shop-head">
     <div>
       <div class="shop-brand">4555</div>
-      <div class="shop-tagline">Магазин инструментов для стримеров и зрителей</div>
+      <div class="shop-tagline">Инструменты для эфира · пока только для стримеров</div>
     </div>
     <div class="shop-actions">
       <a class="shop-login" href="/search">Поиск</a>
@@ -30,122 +30,157 @@
     <button type="button" data-cat="widget">Виджеты</button>
     <button type="button" data-cat="frame">Рамки плеера</button>
   </div>
+
+  <div class="role-hint" id="shopRole">Проверяем роль…</div>
   <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
 
-  <section class="card tool-card" data-cat="widget" id="rating">
-    <div class="tool-head">
-      <div class="tool-logo">#</div>
-      <div class="grow">
-        <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Виджет · рейтинг</span></div>
-        <h1>Рейтинг заказов</h1>
-        <div class="sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете.</div>
+  <div class="shop-tiles">
+    <article class="tile card" data-cat="widget" data-open="rating">
+      <div class="tile-top">
+        <span class="tile-logo">#</span>
+        <span class="free">Бесплатно</span>
+        <span class="muted">покупка не нужна</span>
       </div>
-    </div>
+      <h2>Рейтинг заказов</h2>
+      <p>Топ заказов канала, обновление раз в 5 секунд. В OBS, на Twitch и в описании.</p>
+      <div class="tile-foot">
+        <span>Виджет · стримеры</span>
+        <button type="button" data-open="rating">Открыть</button>
+      </div>
+    </article>
 
-    <div class="shop-grid">
-      <div class="preview-box">
-        <div class="preview-title"><span class="dot"></span> Так выглядит виджет</div>
-        <div class="demo-board" id="demoBoard">
-          <div class="demo-top"><span class="widget-brand">4555</span><span class="widget-live on">●</span></div>
-          <h2>Рейтинг заказов</h2>
-          <div class="demo-sub">@enenot_ · топ-10</div>
-          <div class="demo-summary"><span><b>20</b> заказов</span><span><b>15</b> зрителей</span></div>
-          <div class="lb-row"><span class="lb-rank">1</span><span class="lb-name">demonesa_fox</span><span class="lb-val">8 зак.</span></div>
-          <div class="lb-row"><span class="lb-rank">2</span><span class="lb-name">тётя_мотя</span><span class="lb-val">5 зак.</span></div>
-          <div class="lb-row"><span class="lb-rank">3</span><span class="lb-name">luna_wave</span><span class="lb-val">3 зак.</span></div>
-          <div class="demo-foot">обновляется каждые 5 секунд · 4555</div>
-        </div>
-        <iframe id="shopFrame" title="Предпросмотр виджета рейтинга" hidden></iframe>
+    <article class="tile card" data-cat="frame" data-open="frames">
+      <div class="tile-top">
+        <span class="tile-logo">F</span>
+        <span class="free">Бесплатно</span>
+        <span class="muted">покупка не нужна</span>
       </div>
-
-      <div class="setup-box">
-        <label for="shopChannel">Канал или ник</label>
-        <div class="inline">
-          <input id="shopChannel" placeholder="enenot_" maxlength="40" autocomplete="off">
-          <button type="button" id="shopPreview">Показать</button>
-        </div>
-
-        <label for="widgetUrl">Ссылка на виджет</label>
-        <div class="inline">
-          <input id="widgetUrl" readonly>
-          <button type="button" id="copyUrl">Копировать</button>
-        </div>
-
-        <div class="fact"><b>Бесплатно.</b> Покупать не нужно — подключение в один клик.</div>
-        <div class="fact"><b>Всегда актуально.</b> Данные берутся из того же рейтинга, что и на сайте.</div>
-        <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты, токенов и балансов.</div>
-        <div class="fact"><b>Обновление раз в 5 секунд.</b> Топ заказов, треки или баллы.</div>
-        <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><button type="button" data-twitch="rating">В описание Twitch</button></div>
+      <h2>Рамки для плеера</h2>
+      <p>Пять рамок в один клик. «Енот» уникальна и доступна только каналу enenot_.</p>
+      <div class="tile-foot">
+        <span>Плеер · стримеры</span>
+        <button type="button" data-open="frames">Открыть</button>
       </div>
-    </div>
-  </section>
-
-  <section class="card tool-card" data-cat="frame" id="frames">
-    <div class="tool-head">
-      <div class="tool-logo">F</div>
-      <div class="grow">
-        <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Рамки · плеер</span></div>
-        <h1>Рамки для плеера</h1>
-        <div class="sub">Все рамки бесплатны и подключаются кнопкой. Рамка «Енот» уникальна — она доступна только каналу enenot_.</div>
-      </div>
-    </div>
-    <div class="frame-grid">
-      <div class="frame-card exclusive">
-        <img src="/frames/raccoon_player_frame_1920x1080.png" alt="Рамка Енот">
-        <div class="frame-name">Енот <span class="soon-tag">только enenot_</span></div>
-        <button type="button" data-connect="frame:enot">Подключить</button>
-      </div>
-      <div class="frame-card">
-        <img src="/frames/frame-neon.svg" alt="Рамка Неон">
-        <div class="frame-name">Неон</div>
-        <button type="button" data-connect="frame:neon">Подключить</button>
-      </div>
-      <div class="frame-card">
-        <img src="/frames/frame-gold.svg" alt="Рамка Золото">
-        <div class="frame-name">Золото</div>
-        <button type="button" data-connect="frame:gold">Подключить</button>
-      </div>
-      <div class="frame-card">
-        <img src="/frames/frame-ice.svg" alt="Рамка Лёд">
-        <div class="frame-name">Лёд</div>
-        <button type="button" data-connect="frame:ice">Подключить</button>
-      </div>
-      <div class="frame-card">
-        <div class="frame-name">Без рамки</div>
-        <button type="button" data-connect="frame:none">Подключить</button>
-      </div>
-    </div>
-    <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
-  </section>
-
-  <section class="card how-card" data-cat="widget">
-    <h1>Как добавить рейтинг себе на Twitch</h1>
-    <div class="steps">
-      <div class="step"><span class="step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета и будет доступен в виджете.</p></div></div>
-      <div class="step"><span class="step-n">2</span><div><b>Автоматически в описание</b><p>Кнопка «В описание Twitch» допишет ссылку в описание канала, если Twitch подключён с правом <code>channel:manage:broadcast</code>. Твой текст не сотрётся.</p></div></div>
-      <div class="step"><span class="step-n">3</span><div><b>В панель канала</b><p>Панели Twitch API не меняет — добавь панель вручную: «Редактировать панели» → ссылка как <code>[Рейтинг заказов](ссылка)</code>.</p></div></div>
-      <div class="step"><span class="step-n">4</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Для прозрачного фона <code>&amp;bg=transparent</code>, другой топ — <code>&amp;tab=tracks</code>.</p></div></div>
-    </div>
-    <div class="hint">Ссылка синхронизирована с сайтом: заказ появился в очереди — он появится и в виджете без перезапуска OBS.</div>
-  </section>
-
-  <section class="card dev-card" data-cat="widget">
-    <div class="tool-head">
-      <div class="tool-logo dim">S</div>
-      <div class="grow">
-        <div class="tool-meta"><span class="soon-tag">В разработке</span><span class="muted">Редактор стилей</span></div>
-        <h1>Оформить под свой канал</h1>
-        <div class="sub">Цвета, рамка, шрифт и свой фон появятся здесь отдельным обновлением.</div>
-      </div>
-    </div>
-    <div class="dev-grid">
-      <div class="dev-opt"><span>Акцент</span><i class="swatch acc"></i></div>
-      <div class="dev-opt"><span>Фон</span><i class="swatch bg"></i></div>
-      <div class="dev-opt"><span>Рамка</span><i class="swatch frame"></i></div>
-    </div>
-  </section>
+    </article>
+  </div>
 
   <div class="shop-foot">4555 · инструменты для эфира · <a href="/search">поиск людей</a> · <a href="/p/enenot_">пример профиля</a></div>
+</div>
+
+<div class="sheet-wrap" id="shopSheet" hidden>
+  <div class="sheet-bg" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Карточка инструмента">
+    <button class="sheet-close" type="button" data-close aria-label="Закрыть">×</button>
+    <div class="msg" id="sheetMsg" role="alert" aria-live="polite"></div>
+
+    <section class="detail" id="detail-rating" hidden>
+      <div class="tool-head">
+        <div class="tool-logo">#</div>
+        <div class="grow">
+          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Виджет · пока только стримеры</span></div>
+          <h1>Рейтинг заказов</h1>
+          <div class="sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете. Покупать не нужно.</div>
+        </div>
+      </div>
+
+      <div class="shop-grid">
+        <div class="preview-box">
+          <div class="preview-title"><span class="dot"></span> Так выглядит виджет</div>
+          <div class="demo-board" id="demoBoard">
+            <div class="demo-top"><span class="widget-brand">4555</span><span class="widget-live on">●</span></div>
+            <h2>Рейтинг заказов</h2>
+            <div class="demo-sub">@твой_канал · топ-10</div>
+            <div class="demo-summary"><span><b>—</b> заказов</span><span><b>—</b> зрителей</span></div>
+            <div class="lb-row"><span class="lb-rank">1</span><span class="lb-name">ник 1</span><span class="lb-val">— зак.</span></div>
+            <div class="lb-row"><span class="lb-rank">2</span><span class="lb-name">ник 2</span><span class="lb-val">— зак.</span></div>
+            <div class="lb-row"><span class="lb-rank">3</span><span class="lb-name">ник 3</span><span class="lb-val">— зак.</span></div>
+            <div class="demo-foot">пример вида · данные подгрузятся после ввода ника</div>
+          </div>
+          <iframe id="shopFrame" title="Предпросмотр виджета рейтинга" hidden></iframe>
+        </div>
+
+        <div class="setup-box">
+          <label for="shopChannel">Канал или ник</label>
+          <div class="inline">
+            <input id="shopChannel" placeholder="enenot_" maxlength="40" autocomplete="off">
+            <button type="button" id="shopPreview">Показать</button>
+          </div>
+
+          <label for="widgetUrl">Ссылка на виджет</label>
+          <div class="inline">
+            <input id="widgetUrl" readonly>
+            <button type="button" id="copyUrl">Копировать</button>
+          </div>
+
+          <div class="fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
+          <div class="fact"><b>Всегда актуально.</b> Данные из того же рейтинга, что и на сайте.</div>
+          <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
+          <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><button type="button" data-twitch="rating">В описание Twitch</button></div>
+        </div>
+      </div>
+
+      <div class="editor-box">
+        <div class="tool-head small">
+          <div class="tool-logo dim">S</div>
+          <div class="grow">
+            <div class="tool-meta"><span class="soon-tag">В разработке</span><span class="muted">Редактор стилей</span></div>
+            <h2>Оформить под свой канал</h2>
+            <div class="sub">Цвета, рамка, шрифт и свой фон рейтинга появятся здесь отдельным обновлением. Настроишь — тогда и подключишь.</div>
+          </div>
+        </div>
+        <div class="dev-grid">
+          <div class="dev-opt"><span>Акцент</span><i class="swatch acc"></i></div>
+          <div class="dev-opt"><span>Фон рейтинга</span><i class="swatch bg"></i></div>
+          <div class="dev-opt"><span>Шрифт</span><i class="swatch frame"></i></div>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step"><span class="step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета.</p></div></div>
+        <div class="step"><span class="step-n">2</span><div><b>Автоматически в описание</b><p>Кнопка «В описание Twitch» допишет ссылку, если канал подключён с правом <code>channel:manage:broadcast</code>.</p></div></div>
+        <div class="step"><span class="step-n">3</span><div><b>В панель канала</b><p>Панели Twitch API не меняет — добавь вручную: <code>[Рейтинг заказов](ссылка)</code>.</p></div></div>
+        <div class="step"><span class="step-n">4</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
+      </div>
+    </section>
+
+    <section class="detail" id="detail-frames" hidden>
+      <div class="tool-head">
+        <div class="tool-logo">F</div>
+        <div class="grow">
+          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Плеер · пока только стримеры</span></div>
+          <h1>Рамки для плеера</h1>
+          <div class="sub">Все рамки бесплатны и подключаются кнопкой. «Енот» уникальна — она доступна только каналу enenot_. Покупка не нужна.</div>
+        </div>
+      </div>
+      <div class="frame-grid">
+        <div class="frame-card exclusive">
+          <img src="/frames/raccoon_player_frame_1920x1080.png" alt="Рамка Енот">
+          <div class="frame-name">Енот <span class="soon-tag">только enenot_</span></div>
+          <button type="button" data-connect="frame:enot">Подключить</button>
+        </div>
+        <div class="frame-card">
+          <img src="/frames/frame-neon.svg" alt="Рамка Неон">
+          <div class="frame-name">Неон</div>
+          <button type="button" data-connect="frame:neon">Подключить</button>
+        </div>
+        <div class="frame-card">
+          <img src="/frames/frame-gold.svg" alt="Рамка Золото">
+          <div class="frame-name">Золото</div>
+          <button type="button" data-connect="frame:gold">Подключить</button>
+        </div>
+        <div class="frame-card">
+          <img src="/frames/frame-ice.svg" alt="Рамка Лёд">
+          <div class="frame-name">Лёд</div>
+          <button type="button" data-connect="frame:ice">Подключить</button>
+        </div>
+        <div class="frame-card">
+          <div class="frame-name">Без рамки</div>
+          <button type="button" data-connect="frame:none">Подключить</button>
+        </div>
+      </div>
+      <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
+    </section>
+  </div>
 </div>
 </body>
 </html>
