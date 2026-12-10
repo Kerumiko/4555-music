@@ -37,29 +37,11 @@ $('#copyUrl').addEventListener('click', async () => {
   if (!link) return;
   try {
     await navigator.clipboard.writeText(link);
-    say('Ссылка скопирована — вставляй в OBS или панель Twitch');
+    say('Ссылка скопирована — вставляй в OBS или в ссылку панели');
   } catch {
     sUrl.select();
     document.execCommand('copy');
     say('Ссылка выделена — нажми Ctrl+C');
-  }
-});
-
-$('#copyPanel').addEventListener('click', async () => {
-  const link = sUrl.value;
-  if (!link) return;
-  const code = '[Рейтинг заказов](' + link + ')';
-  try {
-    await navigator.clipboard.writeText(code);
-    say('Код для панели скопирован — вставь его в панель Twitch');
-  } catch {
-    const ta = document.createElement('textarea');
-    ta.value = code;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    ta.remove();
-    say('Код для панели скопирован — вставь его в панель Twitch');
   }
 });
 

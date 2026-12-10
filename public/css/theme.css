@@ -949,6 +949,9 @@ body.page-shop .setup-box label { display: block; font-size: 12.5px; color: var(
 body.page-shop .setup-box label:not(:first-child) { margin-top: 16px; }
 body.page-shop .inline { display: flex; gap: 8px; }
 body.page-shop .inline input { flex: 1; min-width: 0; }
+body.page-shop .inline .shop-login { display: inline-flex; align-items: center; height: 38px; }
+body.page-shop .panel-preview { margin-top: 10px; }
+body.page-shop .panel-preview img { display: block; width: 100%; max-width: 320px; border-radius: 8px; border: 1px solid var(--line); }
 body.page-shop .fact { margin-top: 10px; padding-left: 14px; position: relative; color: var(--mut); font-size: 13px; }
 body.page-shop .fact::before { content: ''; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
 body.page-shop .fact b { color: var(--txt); font-weight: 600; }

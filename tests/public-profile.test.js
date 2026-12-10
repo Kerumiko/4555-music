@@ -213,7 +213,9 @@ test('поиск по нику, магазин и история заказов 
   assert.ok(!shopHtml.includes('id="shopChannel"'), 'поиск по нику не должен быть внутри карточки');
   assert.ok(!shopHtml.includes('id="shopPreview"'), 'кнопка поиска не должна быть внутри карточки');
   assert.match(shopHtml, /id="widgetUrl"/);
-  assert.match(shopHtml, /id="copyPanel"/);
+  assert.match(shopHtml, /\/panels\/rating-panel\.png/);
+  assert.match(shopHtml, /\/panels\/rating-panel-red\.png/);
+  assert.ok(!shopHtml.includes('id="copyPanel"'));
   assert.ok(!shopHtml.includes('data-twitch'), 'Twitch API не меняет описание и панели канала');
   assert.ok(!shopHtml.includes('channel:manage:broadcast'));
   assert.ok(!shopHtml.includes('card dev-card'), 'редактор стилей — часть карточки рейтинга');
