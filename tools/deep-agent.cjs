@@ -42,7 +42,7 @@ const WORKER = 'https://my-site.erikassov00.workers.dev';
 const BASES = process.env.DEEP_BASES
   ? [...new Set(process.env.DEEP_BASES.split(',').map(s => s.trim().replace(/\/+$/, '')).filter(Boolean))]
   : [...new Set([BASE, RENDER, WORKER])];
-const KEY = E.BOT_KEY || '';
+const KEY = E.BOT_KEY || process.env.BOT_KEY || '';
 
 // Один агент на машину: второй экземпляр только жрёт память.
 try {
