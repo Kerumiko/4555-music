@@ -279,9 +279,12 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
   progress('split');
   const dur = Math.max(0, Number(duration) || 0);
   const audio = path.join(work, 'audio.f32');
-  // Раньше слушали только первые 2 минуты — мат в конце ролика не находили.
-  // Теперь до 5 минут, дальше всё равно упираемся в лимит ASR.
-  const listenSec = Math.min(300, Math.max(1, Math.ceil(dur) || 120));
+  // Полная расшифровка 5 минут и 80 кадров давали проверку ~2 минуты —
+  // зрители жаловались, что трек слишком долго ждёт. По умолчанию слушаем
+  // первые 2 минуты и смотрим 24 кадра; DEEP_FULL_SCAN=1 включает старый
+  // exhaustive-режим для спорных роликов.
+  const full = process.env.DEEP_FULL_SCAN === '1';
+  const listenSec = Math.min(full ? 300 : 120, Math.max(1, Math.ceil(dur) || 120));
   await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 150000 });
   // Для облачного слуха режем звук на минутные куски в WAV.
   const wavs = [];
@@ -294,11 +297,12 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
     }
   }
   // Чаще кадры = меньше шанса пропустить короткий кадр с кровью/насилием.
-  const interval = Math.min(10, Math.max(2.5, dur > 0 ? dur / 80 : 3));
+  const maxFrames = full ? 80 : 24;
+  const interval = Math.min(full ? 10 : 12, Math.max(full ? 2.5 : 4, dur > 0 ? dur / maxFrames : 3));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
     dir: work, src, audio, wavs, interval,
-    audioTruncated: dur > 120,
+    audioTruncated: dur > listenSec,
     frames: fs.readdirSync(path.join(work, 'frames')).sort()
   };
 }

@@ -143,12 +143,19 @@ async function worker(n) {
     } catch (e) {
       clearInterval(beat);
       const raw = String(e.message || '');
-      const msg = /yt-dlp|Command failed|ffmpeg|ENOTFOUND|timeout/i.test(raw)
-        ? `не удалось получить ролик: ${raw.slice(0, 180)}`
-        : raw.slice(0, 180);
+      // Возрастное ограничение — не технический сбой: повторные попытки
+      // yt-dlp ничего не изменят, трек сразу уходит к владельцу канала.
+      const age = /confirm your age|age.?restrict|inappropriate for some users/i.test(raw);
+      const msg = age
+        ? '18+: YouTube требует подтверждения возраста — проверь вручную'
+        : /yt-dlp|Command failed|ffmpeg|ENOTFOUND|timeout/i.test(raw)
+          ? `не удалось получить ролик: ${raw.slice(0, 180)}`
+          : raw.slice(0, 180);
       log(`${tag} ошибка ${job.youtubeId}: ${msg}`);
       try {
-        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({ id: job.id, token: job.token, error: msg }) });
+        await api('/api/deep/error', { method: 'POST', body: JSON.stringify({
+          id: job.id, token: job.token, error: msg, kind: age ? 'age' : 'error'
+        }) });
       } catch {}
     }
     inFlight.delete(job.youtubeId);
