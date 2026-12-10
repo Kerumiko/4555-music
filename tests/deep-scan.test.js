@@ -1,7 +1,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { scan, translit, mergeFlags, profanityHits, webSearch, sanitizeWeb } = require('../tools/deep-check.cjs');
+const { scan, translit, mergeFlags, profanityHits, webSearch, sanitizeWeb, titleRelated } = require('../tools/deep-check.cjs');
 
 test('profanity written in Latin transliteration is detected', () => {
   const heard = '... prosto zato shto ty tupoy, shu, maya mama raskazovala, suchka, ne khochi ...';
@@ -36,15 +36,16 @@ test('single profanity in a transcript is demoted, not a reason to review', () =
   assert.deepEqual(m.demoted[0].words, ['fuck', 'fucking']);
 });
 
-test('AI-confirmed profanity still blocks', () => {
+test('an AI flag that only repeats the words of the track does not block', () => {
+  // ИИ читает тот же текст песни, поэтому его флаг — эхо расшифровки,
+  // а не новый сигнал. Блокирует брань из метаданных, кадров или веба.
   const m = mergeFlags({
     audioFlags: { profanity: ['fuck'] },
     aiFlags: { profanity: [{ why: 'грубая брань' }] },
     heardText: 'fuck'
   });
-  assert.equal(m.verdict, 'REVIEW');
-  assert.match(m.reasons.join(' '), /profanity/);
-  assert.equal(m.demoted.length, 0);
+  assert.equal(m.verdict, 'CLEAN');
+  assert.ok(m.demoted.length >= 1);
 });
 
 test('the same misheard word repeated in a chorus is not repeated profanity', () => {
@@ -62,12 +63,15 @@ test('the same misheard word repeated in a chorus is not repeated profanity', ()
   assert.equal(m.demoted.length, 1);
 });
 
-test('repeated or severe profanity still blocks', () => {
+test('severe profanity still blocks, ordinary swearing in a track does not', () => {
+  // Слова трека не заблокируют канал: Twitch разрешает брань в песнях.
+  // Блокирует только по-настоящему тяжёлое слово (оскорбление, оскорбление
+  // по признаку) — его видно и в метаданных, и в кадрах.
   const repeated = mergeFlags({
     audioFlags: { profanity: ['fuck', 'shit'] },
     heardText: 'fuck this shit and fuck that'
   });
-  assert.equal(repeated.verdict, 'REVIEW');
+  assert.equal(repeated.verdict, 'CLEAN');
   assert.ok(profanityHits('fuck this shit and fuck that').length >= 3);
 
   const severe = mergeFlags({
@@ -89,10 +93,13 @@ test('profanity in metadata, web or frames is never demoted', () => {
   assert.match(frames.reasons.join(' '), /violence @ 12s/);
 });
 
-test('non-profanity audio flags are not demoted', () => {
+test('the words of a track never block the order', () => {
+  // Реальный случай: аниме-опенинг, в расшифровке которого распознавание
+  // речи услышало «kill». Это слова песни, а не происходящее в кадре.
   const m = mergeFlags({ audioFlags: { violence: ['кровь'] } });
-  assert.equal(m.verdict, 'REVIEW');
-  assert.deepEqual(m.demoted, []);
+  assert.equal(m.verdict, 'CLEAN');
+  assert.equal(m.demoted.length, 1);
+  assert.match(m.demoted[0].why, /песн/);
 });
 
 test('single weak word in metadata is demoted, not a reason to review', () => {
@@ -168,4 +175,176 @@ test('a risky snippet that really mentions the video still counts', async () => 
   } finally {
     global.fetch = original;
   }
+});
+
+test('japanese latin lyrics do not look like Russian profanity', () => {
+  // Реальный случай: «Бригада, но это аниме опенинг». Whisper дал японский
+  // текст латиницей, и слова sashia/shusei превращались в «сас» и «shit».
+  const heard = 'Mosku ano kuraimati de ne no yume ga moeru Sashia cosmos mutera fi ' +
+    'Aganeno yonana nai Shusei me o koi dai';
+  assert.deepEqual(scan(heard), {}, 'японская расшифровка не должна давать мат');
+  assert.deepEqual(profanityHits(heard), []);
+});
+
+test('latin profanity is still detected', () => {
+  const flags = scan('what the fuck, this shit is bullshit');
+  assert.ok(flags.profanity, 'английский мат должен ловиться');
+  assert.ok(flags.profanity.includes('fuck'));
+  assert.ok(flags.profanity.includes('shit'));
+});
+
+test('russian profanity is still detected with word endings', () => {
+  assert.ok(scan('какой-то пиздец творится').profanity);
+  assert.ok(scan('всё пиздец как есть').profanity.includes('пизд'));
+  assert.ok(scan('ты сука').profanity.includes('сука'));
+});
+
+test('an unrelated wikipedia article does not send a track to review', () => {
+  // Реальный случай: клип про Sonic попал в REVIEW из-за статьи
+  // «The Order (white supremacist group)» — к ролику она отношения не имеет.
+  assert.equal(titleRelated('The Order (white supremacist group)',
+    'Eggman and Gerald Dance Off (Sonic Movie 3 Animation Parody)'), false);
+  assert.equal(titleRelated('TVNorge', 'TVNorge'), true);
+  assert.equal(titleRelated('Ylvis', 'Ylvis - The Fox (What Does The Fox Say?)'), true);
+});
+
+test('official song lyrics do not send the track to manual review', () => {
+  // Реальный случай: Falling In Reverse — «Ronald». Текст песни содержит
+  // «fucked up», «blood runs black» и т.п. Раньше слова из текста песни
+  // считались метаданными и трек уходил на ручную проверку.
+  const m = mergeFlags({
+    lyricFlags: {
+      profanity: ['fuck', 'shit', 'bitch'],
+      adult: ['секс', 'sex'],
+      violence: ['blood', 'kill']
+    },
+    isSong: true
+  });
+  assert.equal(m.verdict, 'CLEAN', 'текст песни — содержание трека, а не нарушение');
+  assert.deepEqual(m.reasons, []);
+  assert.equal(m.demoted.length, 3);
+  for (const d of m.demoted) assert.match(d.why, /песн/);
+});
+
+test('profanity heard in a song is demoted even with several different words', () => {
+  // Текст песни известен — значит брань в расшифровке принадлежит треку.
+  const m = mergeFlags({
+    audioFlags: { profanity: ['fuck', 'shit'] },
+    heardText: 'what the fuck this shit',
+    isSong: true
+  });
+  assert.equal(m.verdict, 'CLEAN');
+  assert.equal(m.demoted.length, 1);
+  assert.match(m.demoted[0].why, /песн/);
+});
+
+test('AI profanity flag on a song does not block the order', () => {
+  // ИИ читает тот же текст песни, поэтому его флаг на profanity — это
+  // эхо текста трека, а не новый сигнал.
+  const m = mergeFlags({
+    audioFlags: { profanity: ['fuck'] },
+    aiFlags: { profanity: [{ why: 'мат в тексте песни' }] },
+    heardText: 'fuck this',
+    isSong: true
+  });
+  assert.equal(m.verdict, 'CLEAN');
+  assert.ok(m.demoted.length >= 1);
+});
+
+test('several swear words in a track do not block the order', () => {
+  const m = mergeFlags({
+    audioFlags: { profanity: ['fuck', 'shit'] },
+    heardText: 'what the fuck this shit'
+  });
+  assert.equal(m.verdict, 'CLEAN', 'слова трека канал не заблокируют');
+});
+
+test('extremism in song lyrics still requires review', () => {
+  const m = mergeFlags({ lyricFlags: { extremism: ['террор'] }, isSong: true });
+  assert.equal(m.verdict, 'REVIEW');
+  assert.match(m.reasons.join(' '), /extremism/);
+});
+
+test('lyrics do not hide a real violation found in frames', () => {
+  const m = mergeFlags({
+    lyricFlags: { violence: ['kill'] },
+    frameFlags: { violence: [{ t: 33 }] },
+    isSong: true
+  });
+  assert.equal(m.verdict, 'REVIEW', 'кадры подтвердили насилие — блокируем');
+});
+
+test('lyrics published in the description are not treated as metadata', () => {
+  // Реальный случай: Falling In Reverse — «Ronald». В описании клипа целиком
+  // лежит текст песни («Lyrics\n\nOnce upon a time…»), и слова из него
+  // считались метаданными — трек уходил на ручную проверку.
+  const { splitLyrics } = require('../tools/deep-check.cjs');
+  const desc = 'Order, stream & download: https://example.com\n\n' +
+    'Lyrics\n\nOnce upon a time, everything was alright\n' +
+    'The world is a fucked up place sometimes\nMy blood runs black\n\n' +
+    'FOLLOW FALLING IN REVERSE\n▶ Store: https://example.com/store';
+  const split = splitLyrics(desc);
+  assert.match(split.lyrics, /fucked up/);
+  assert.doesNotMatch(split.head, /fucked up/);
+  assert.doesNotMatch(split.lyrics, /FOLLOW FALLING IN REVERSE/);
+
+  const m = mergeFlags({
+    textFlags: scan(split.head),
+    lyricFlags: scan(split.lyrics),
+    isSong: true
+  });
+  assert.equal(m.verdict, 'CLEAN');
+});
+
+test('a description without a lyrics block stays metadata', () => {
+  const { splitLyrics } = require('../tools/deep-check.cjs');
+  const desc = 'Официальное видео. В описании: 18+ explicit only.';
+  const split = splitLyrics(desc);
+  assert.equal(split.lyrics, '');
+  assert.match(split.head, /18\+/);
+});
+
+test('anime violence in frames is not a channel violation', () => {
+  // Реальный случай: «Solo Leveling - Opening», «AMV Аниме клип» и подобные.
+  // Облако видело рисованную кровь и требовало ручной проверки обычного клипа.
+  const m = mergeFlags({
+    frameFlags: { violence: [{ t: 50, why: 'кровь, раны, мёртвый или раненый персонаж' }] },
+    context: { title: 'Solo Leveling - Opening (HD)', description: '' }
+  });
+  assert.equal(m.verdict, 'CLEAN');
+  assert.equal(m.demoted.length, 1);
+  assert.match(m.demoted[0].why, /аниме|рисован/);
+});
+
+test('real gore in a video is still a violation', () => {
+  const m = mergeFlags({
+    frameFlags: { violence: [{ t: 50, why: 'расчленение, внутренности на земле' }] },
+    context: { title: 'Ролик', description: '' }
+  });
+  assert.equal(m.verdict, 'REVIEW');
+});
+
+test('explicit nudity in a music video is still a violation', () => {
+  const m = mergeFlags({
+    frameFlags: { adult: [{ t: 13, why: 'нагота, цензура груди' }] },
+    context: { title: 'TOMMY CASH - XXXL (Official Video)', description: '' }
+  });
+  assert.equal(m.verdict, 'REVIEW');
+});
+
+test('anime fanservice without explicit scene is demoted', () => {
+  const m = mergeFlags({
+    frameFlags: { adult: [{ t: 63, why: 'девушка в нижнем белье' }] },
+    context: { title: 'Проект воспитания девочек-волшебниц AMV', description: '' }
+  });
+  assert.equal(m.verdict, 'CLEAN');
+  assert.equal(m.demoted.length, 1);
+});
+
+test('loli content in anime is not demoted', () => {
+  const m = mergeFlags({
+    frameFlags: { adult: [{ t: 63, why: 'лоли, детская нагота' }] },
+    context: { title: 'Аниме AMV', description: '' }
+  });
+  assert.equal(m.verdict, 'REVIEW');
 });

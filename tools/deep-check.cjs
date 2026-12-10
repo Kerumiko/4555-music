@@ -42,6 +42,9 @@ async function ytFetch(url, options, limits, progress = () => {}) {
     const { client, delay } = YT_ATTEMPTS[i];
     if (delay) await new Promise(r => setTimeout(r, delay));
     const opts = { ...options };
+    // Один и тот же User-Agent у yt-dlp и у ffmpeg: прямые ссылки YouTube
+    // привязаны к нему, иначе CDN отдаёт 403.
+    opts.userAgent = BROWSER_UA;
     if (process.env.YT_COOKIES_FILE) opts.cookies = process.env.YT_COOKIES_FILE;
     if (process.env.YT_COOKIES_FROM_BROWSER) opts.cookiesFromBrowser = process.env.YT_COOKIES_FROM_BROWSER;
     if (client !== 'default') {
@@ -143,6 +146,18 @@ function translit(text) {
   return out;
 }
 
+// Раньше любое слово из мата искалось по «основе»: `shit` ловил японское
+// `shita`, а `сас` — латинское `sashia` после транслитерации. Теперь основы
+// остаются только у длинных русских слов (пизд… → пиздец), а короткие и
+// латинские слова ищутся по границе слова с обычными английскими окончаниями.
+function wordRegex(w, cat) {
+  const escaped = String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const cyrillic = /[а-яё]/i.test(w);
+  const stem = cat === 'profanity' && cyrillic && w.length > 3;
+  const tail = cat === 'profanity' && !cyrillic ? '(?:ing|er|ed|s)?' : '';
+  return new RegExp('(?<![\\p{L}])' + escaped + (stem ? '' : tail + '(?![\\p{L}])'), 'gu');
+}
+
 function scan(text) {
   const source = String(text || '').toLowerCase();
   const low = source + ' ' + translit(source);
@@ -150,10 +165,7 @@ function scan(text) {
   for (const [cat, words] of Object.entries(CATS)) {
     const hits = [];
     for (const w of words) {
-      // Для мата ищем по основе: «жоп» ловит жопа/жопки/жопкой и т.п.
-      const stem = cat === 'profanity' && w.length >= 3;
-      const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (stem ? '' : '(?![\\p{L}])'), 'u');
-      if (re.test(low)) hits.push(w);
+      if (wordRegex(w, cat).test(low)) hits.push(w);
     }
     if (hits.length) out[cat] = [...new Set(hits)];
   }
@@ -169,8 +181,7 @@ function profanityHits(text) {
   const low = source + ' ' + translit(source);
   const hits = [];
   for (const w of CATS.profanity) {
-    const stem = w.length >= 3;
-    const re = new RegExp('(?<![\\p{L}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (stem ? '' : '(?![\\p{L}])'), 'gu');
+    const re = wordRegex(w, 'profanity');
     let m;
     while ((m = re.exec(low))) hits.push(w);
   }
@@ -194,12 +205,21 @@ const WEAK_TEXT_WORDS = new Set([
   'alcohol', 'вино', 'wine', 'beer', 'пиво'
 ]);
 
+// Аниме, рисованная графика и кадры из игры: кровь и драка в кадре — часть
+// анимации, а не нарушение канала. Настоящее расчленение — по-прежнему флаг.
+const ANIMATION_RE = /аниме|anime|мульт|анимац|manga|манга|\bamv\b|m\/v|opening|ending|\bop\b|\bed\b|gameplay/i;
+const DRAWN_RE = /аниме|рисован|нарисован|мультяш|анимац|стилизован|рендер|игров|gameplay/i;
+const REAL_GORE_RE = /расчлен|внутренност|выпотр|обезглав|отсеченн|декап|изувеч/i;
+const LOLI_RE = /лоли|loli|шота|shota|хентай|hentai|детск.*наг|детск.*обнаж/i;
+
 // Собирает итоговый вердикт. Правило простое: всё, что нашли ИИ/глаза/интернет
 // или метаданные, остаётся блокирующим. Одиночная брань из расшифровки —
 // только информация для отчёта, если её не подтвердил второй независимый
 // источник или она не повторяется.
-function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = {}, frameFlags = {}, net = null, heardText = '', disabled = [] } = {}) {
+function mergeFlags({ textFlags = {}, lyricFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = {}, frameFlags = {}, net = null, heardText = '', disabled = [], isSong = false, context = {} } = {}) {
+
   const flags = {};
+  const demoted = [];
   const add = (cat, v) => {
     if (!v || (Array.isArray(v) && !v.length)) return;
     (flags[cat] = flags[cat] || []).push(...(Array.isArray(v) ? v : [v]));
@@ -209,14 +229,36 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
   };
 
   if (net && net.risky) add('adult', { why: `статья Википедии: ${net.title}` });
-  // Метаданные, интернет, ИИ и кадры — сильные сигналы, оставляем как есть.
-  for (const src of [textFlags, webFlags, aiFlags, frameFlags]) addAll(src);
-  // Из расшифровки берём всё, кроме брани: брань решаем отдельно ниже.
+  // Флаг ИИ по тексту трека: если этого слова нет в метаданных, а оно есть
+  // в расшифровке — ИИ отреагировал на слова песни, а не на сам ролик.
+  let aiStrong = aiFlags || {};
+  const aiBySongText = {};
+  if (Object.keys(aiFlags || {}).length) {
+    aiStrong = {};
+    for (const [cat, v] of Object.entries(aiFlags)) {
+      const byAudio = !textFlags[cat] && !webFlags[cat] && !frameFlags[cat] && !!audioFlags[cat];
+      if (byAudio) { aiBySongText[cat] = v; continue; }
+      aiStrong[cat] = v;
+    }
+  }
+  for (const src of [textFlags, webFlags, aiStrong, frameFlags]) addAll(src);
+  // Из расшифровки берём только брань — остальное решается отдельно.
+  // Это музыкальная очередь: слова трека (что бы ни было в припеве) канал
+  // не заблокируют, а вот кадры, интернет и метаданные — могут.
   for (const [cat, v] of Object.entries(audioFlags || {})) {
-    if (cat !== 'profanity') add(cat, v);
+    if (cat === 'profanity') continue;
+    demoted.push({
+      cat, words: Array.isArray(v) ? v : [v],
+      why: 'слово из текста песни — содержание трека, а не нарушение канала'
+    });
+  }
+  for (const [cat, v] of Object.entries(aiBySongText)) {
+    demoted.push({
+      cat, words: Array.isArray(v) ? v.map(x => (x && x.why) || 'ИИ').slice(0, 3) : ['ИИ'],
+      why: 'ИИ отреагировал на слова песни, а не на содержание ролика'
+    });
   }
 
-  const demoted = [];
   // Мягкое правило для метаданных: одно слабое слово без подтверждения
   // кадрами, ИИ, интернетом или расшифровкой уходит в отчёт, но не блокирует.
   for (const [cat, words] of Object.entries(textFlags || {})) {
@@ -230,22 +272,98 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
     });
   }
   const audioProf = audioFlags && audioFlags.profanity ? audioFlags.profanity : [];
+  // Локальный CLIP — резервный режим, когда облако NVIDIA не ответило. Он
+  // заметно шумит: один кадр с оценкой 0.55 по «наркотикам» — это не
+  // нарушение, а мусор. Такой флаг блокирует только если кадров несколько
+  // или оценка высокая, либо если есть подтверждение из другого источника.
+  for (const [cat, list] of Object.entries(frameFlags || {})) {
+    const entries = (Array.isArray(list) ? list : [list]).filter(Boolean);
+    if (!entries.length) continue;
+    // NVIDIA отдаёт {t, why}, CLIP — {t, score}. Слабый сигнал только у CLIP.
+    const clipOnly = entries.every(e => typeof e === 'object' && 'score' in e);
+    if (!clipOnly) continue;
+    const maxScore = Math.max(...entries.map(e => Number(e.score) || 0));
+    if (entries.length >= 2 || maxScore >= 0.62) continue;
+    if (textFlags[cat] || aiFlags[cat] || webFlags[cat]) continue;
+    if (audioFlags && audioFlags[cat] && cat !== 'profanity') continue;
+    delete flags[cat];
+    demoted.push({
+      cat, words: entries.map(e => `${e.t}s`),
+      why: 'один кадр от резервной CLIP-модели без подтверждения — не нарушение'
+    });
+  }
+  // Музыкальный клип в аниме-стиле: нарисованная кровь и драка — не нарушение.
+  // Если кадры рисованные или ролик про аниме/анимацию, флаг насилия из
+  // кадров уходит в отчёт, если только это не настоящее расчленение.
+  const ctxText = `${(context && context.title) || ''} ${(context && context.description) || ''}`;
+  if (frameFlags && frameFlags.violence && frameFlags.violence.length) {
+    const animation = ANIMATION_RE.test(ctxText);
+    const entries = frameFlags.violence.filter(Boolean);
+    const drawn = entries.every(e => {
+      const why = String((e && e.why) || '').toLowerCase();
+      return DRAWN_RE.test(why) || (animation && !REAL_GORE_RE.test(why));
+    });
+    if (drawn && !REAL_GORE_RE.test(entries.map(e => (e && e.why) || '').join(' '))) {
+      const words = entries.map(e => (e && e.why ? e.why : 'кадр')).slice(0, 4);
+      if (!flags.violence) delete flags.violence;
+      else flags.violence = flags.violence.filter(x => !entries.includes(x));
+      demoted.push({
+        cat: 'violence', words,
+        why: animation
+          ? 'аниме/рисованная графика: кровь и драка в кадре — часть мультфильма'
+          : 'кадр нарисован/стилизован: это не реальное насилие'
+      });
+    }
+  }
+  // Взрослый контент в аниме — только если это откровенная сцена или лоли.
+  if (frameFlags && frameFlags.adult && frameFlags.adult.length) {
+    const animation = ANIMATION_RE.test(ctxText);
+    if (animation) {
+      const entries = frameFlags.adult.filter(Boolean);
+      const soft = entries.every(e => !LOLI_RE.test(String((e && e.why) || '').toLowerCase()));
+      if (soft) {
+        flags.adult = (flags.adult || []).filter(x => !entries.includes(x));
+        if (!flags.adult || !flags.adult.length) delete flags.adult;
+        demoted.push({
+          cat: 'adult', words: entries.map(e => (e && e.why ? e.why : 'кадр')).slice(0, 4),
+          why: 'аниме: фансервис без откровенной сцены — не нарушение'
+        });
+      }
+    }
+  }
+  // Официальный текст песни — это содержание трека, а не нарушение канала.
+  // Рэп с матом и песни про «blood/kill» — обычная музыка на стриме, но раньше
+  // слова из текста песни попадали в метаданные и уводили заказ на ручную
+  // проверку. Теперь такие слова идут в отчёт, но не блокируют. Экстремизм —
+  // единственное исключение: он и без подтверждения требует проверки.
+  for (const [cat, words] of Object.entries(lyricFlags || {})) {
+    if (!Array.isArray(words) || !words.length) continue;
+    if (cat === 'extremism') { add(cat, words); continue; }
+    if (flags[cat]) continue;             // по этой категории уже есть сильный сигнал
+    demoted.push({
+      cat, words,
+      why: 'слово из официального текста песни — содержание трека, а не нарушение канала'
+    });
+  }
   if (audioProf.length) {
     const hits = profanityHits(heardText);
     // Считаем уникальные слова, а не количество повторов. Whisper на песнях
     // часто слышит «fuck» вместо «fox» в повторяющемся припеве — один и тот
     // же мисхёр не должен превращаться в «повторяющуюся брань».
     const distinct = new Set(hits).size;
-    const confirmed = !!(textFlags.profanity || aiFlags.profanity || aiFlags.hate ||
-      webFlags.adult || webFlags.extremism || (net && net.risky));
+    // Подтверждение из другого источника: метаданные, кадры, веб. Флаг ИИ по
+    // тексту песни подтверждением не считается — это эхо того же текста.
+    const confirmed = !!(textFlags.profanity || aiFlags.hate ||
+      webFlags.adult || webFlags.extremism || (net && net.risky) ||
+      frameFlags.profanity);
     // Два разных матерных слова в тексте — уже не случайность. Одно слово,
     // даже повторённое в припеве, без подтверждения не блокирует.
     const repeated = distinct >= 2;
     const severe = audioProf.some(w => SEVERE_PROFANITY.has(w));
-    if (confirmed || repeated || severe) add('profanity', audioProf);
+    if (confirmed || severe) add('profanity', audioProf);
     else demoted.push({
       cat: 'profanity', words: audioProf,
-      why: 'брань в расшифровке без подтверждения ИИ/интернета/кадров — не нарушение'
+      why: 'брань в тексте песни без подтверждения кадрами/интернетом/метаданными — не нарушение'
     });
   }
 
@@ -262,41 +380,69 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
 }
 
 // ---------- кадры и звук ----------
-// Превью-кадры YouTube: обложка + hq1/hq2/hq3 — это разные кадры из ролика
-// (0%, 25%, 50%, 75%). Дают картинку без скачивания всего видео.
-async function fetchThumbs(id, work) {
-  const names = ['hqdefault', 'hq1', 'hq2', 'hq3', 'maxresdefault'];
+// Превью-кадры YouTube: обложка hqdefault (480×360) и maxresdefault.
+// Остальные превью 120×90 слишком мелкие — модель в них ничего не различает.
+const THUMB_NAMES = ['hqdefault', 'maxresdefault'];
+const THUMB_AT = [0.5, 0.25];
+async function fetchThumbs(id, work, prefix = 't_') {
   const got = [];
-  await Promise.all(names.map(async n => {
+  await Promise.all(THUMB_NAMES.map(async n => {
     try {
       const r = await fetch(`https://i.ytimg.com/vi/${id}/${n}.jpg`, { signal: AbortSignal.timeout(8000) });
       if (!r.ok) return;
-      const buf = Buffer.from(await r.arrayBuffer());
+      const buf = Buffer.from(await r.array());
       if (buf.length < 3000) return;
       got.push({ n, buf });
     } catch {}
   }));
-  got.sort((a, b) => names.indexOf(a.n) - names.indexOf(b.n));
+  got.sort((a, b) => THUMB_NAMES.indexOf(a.n) - THUMB_NAMES.indexOf(b.n));
   got.forEach((x, i) => {
-    fs.writeFileSync(path.join(work, 'frames', `f_${String(i + 1).padStart(5, '0')}.jpg`), x.buf);
+    fs.writeFileSync(path.join(work, 'frames', `${prefix}${String(i).padStart(5, '0')}.jpg`), x.buf);
   });
   return got.length;
+}
+
+// Тот же User-Agent, что и у yt-dlp: прямые ссылки YouTube привязаны к нему.
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 ' +
+  '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+// Прямая ссылка на формат из метаданных yt-dlp. Через ffmpeg с диапазонными
+// запросами кусок ролика качается за секунды, а целиком через yt-dlp —
+// полминуты: сеть медленная, а ролик тяжёлый.
+function pickFormat(meta, { maxHeight = 240, audio = false } = {}) {
+  const list = ((meta && meta.formats) || []).filter(f =>
+    f.url && /^https/.test(String(f.protocol || '')) &&
+    (audio
+      ? (f.acodec && f.acodec !== 'none' && (!f.vcodec || f.vcodec === 'none'))
+      : (f.vcodec && f.vcodec !== 'none' && f.height && f.height <= maxHeight)));
+  if (!list.length) return null;
+  const size = f => Number(f.filesize || f.filesize_approx || 0);
+  // Видео: чем выше разрешение, тем лучше; при равном — меньше вес.
+  // Аудио: берём самый лёгкий поток.
+  list.sort((a, b) => audio
+    ? size(a) - size(b)
+    : ((b.height || 0) - (a.height || 0)) || (size(a) - size(b)));
+  return list[0];
 }
 
 async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
   const duration = Number(meta && meta.duration) || 0;
   const dst = dir || path.join(WORK, id);
   const work = dst;
-  fs.rmSync(work, { recursive: true, force: true });
-  fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
-  const dur = Math.max(0, duration);
   const full = process.env.DEEP_FULL_SCAN === '1';
+  const wantAudio = full || opts.audio === true;
+  const wantFrames = full || opts.frames !== false;
+  const dur = Math.max(0, duration);
   // Звук нужен не всегда: если официальный текст песни найден, содержание
   // уже известно и качать аудио незачем. Это главное ускорение проверки.
-  const withAudio = full || opts.audio !== false;
   const listenSec = Math.min(full ? 300 : 45, Math.max(1, Math.ceil(dur) || 45));
   const audio = path.join(work, 'audio.f32');
   let src = '';
+  let frameStep = 6;
+  // Рабочую папку чистим только когда берём кадры: звук докачивается вторым
+  // шагом и не должен затирать уже скачанные кадры.
+  if (wantFrames) fs.rmSync(work, { recursive: true, force: true });
+  fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
 
   if (full) {
     // Полный режим для спорных роликов: всё видео + кадры по нему.
@@ -314,11 +460,70 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
       if (!alt) throw new Error('не удалось скачать ролик');
       fs.renameSync(path.join(work, alt), src);
     }
-  } else {
-    // Быстрый режим: без видео. Звук качаем только если он реально нужен
-    // (нет официального текста песни или включён DEEP_AUDIO=1).
-    if (withAudio) {
-      progress('download');
+  } else if (wantFrames) {
+    // Быстрый режим: короткий кусок ролика в 240p — из него берём кадры.
+    // Раньше смотрели только четыре превью 120×90: они мелкие, и откровенный
+    // контент в начале ролика попадал мимо. Теперь кадры нормального
+    // разрешения, а превью добавляют точки по всему ролику.
+    progress('download');
+    const section = dur > 0 ? Math.min(60, Math.max(30, Math.ceil(dur))) : 60;
+    const step = Math.max(5, Math.round(section / 10));
+    frameStep = step;
+    let got = false;
+    const fmt = pickFormat(meta, { maxHeight: 240 });
+    if (fmt && fmt.url) {
+      // Прямая ссылка: ffmpeg тянет только нужные секунды файла.
+      try {
+        await run(['-nostdin', '-y', '-user_agent', BROWSER_UA, '-ss', '0', '-t', String(section),
+          '-i', fmt.url, '-vf', `fps=1/${step},scale=384:-2`, '-q:v', '4',
+          path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
+        got = fs.readdirSync(path.join(work, 'frames')).some(f => f.startsWith('f_'));
+      } catch {}
+    }
+    if (!got) {
+      // Запасной путь: скачать ролик целиком (медленнее, но работает всегда).
+      const vid = path.join(work, 'vid.mp4');
+      await ytFetch('https://youtu.be/' + id, {
+        format: YT_FORMAT,
+        mergeOutputFormat: 'mp4',
+        output: vid,
+        ffmpegLocation: path.dirname(ffmpeg()),
+        noPlaylist: true, noWarnings: true, concurrentFragments: 8,
+        downloadSections: `*0-${section}`,
+        forceKeyframesAtCuts: true,
+      }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 }, progress);
+      if (!fs.existsSync(vid)) {
+        const alt = fs.readdirSync(work).find(f => /^vid\./.test(f));
+        if (!alt) throw new Error('не удалось скачать ролик');
+        fs.renameSync(path.join(work, alt), vid);
+      }
+      await run(['-nostdin', '-y', '-i', vid, '-vf', `fps=1/${step},scale=384:-2`, '-q:v', '4',
+        path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 60000 });
+    }
+  }
+
+  const wavs = [];
+  if (!full && wantAudio) {
+    progress('download');
+    const afmt = pickFormat(meta, { audio: true });
+    if (afmt && afmt.url) {
+      // Как и с кадрами: режем WAV-куски прямо из ссылки — сеть медленная,
+      // и полминуты звука через yt-dlp это полминуты ожидания заказа.
+      try {
+        for (let at = 0; at < listenSec; at += 45) {
+          const wav = path.join(work, `audio_${at}.wav`);
+          await run(['-nostdin', '-y', '-user_agent', BROWSER_UA, '-ss', String(at), '-t', '50',
+            '-i', afmt.url, '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+          wavs.push(wav);
+        }
+      } catch {}
+    }
+    const okWavs = wavs.length > 0 && wavs.every(w => {
+      try { return fs.statSync(w).size > 1000; } catch { return false; }
+    });
+    if (!okWavs) {
+      wavs.length = 0;
+      // Запасной путь: скачать звук целиком через yt-dlp.
       const outBase = path.join(work, 'audio.src');
       await ytFetch('https://youtu.be/' + id, {
         format: 'bestaudio[protocol^=http]/bestaudio/best',
@@ -338,11 +543,10 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
   }
 
   progress('split');
-  const wavs = [];
-  if (withAudio) {
+  if (wantAudio && src) {
     await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
     // Для облачного слуха режем звук на куски в WAV.
-    if (nv.enabled()) {
+    if (nv.enabled() && !wavs.length) {
       for (let at = 0; at < listenSec; at += 45) {
         const wav = path.join(work, `audio_${at}.wav`);
         await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
@@ -352,19 +556,31 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
   }
 
   let interval = 0;
+  const times = [];
   if (full) {
     const maxFrames = 80;
     interval = Math.min(10, Math.max(2.5, dur > 0 ? dur / maxFrames : 3));
     await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
-  } else {
+  } else if (wantFrames) {
+    // Превью по всему ролику: середина и четверть ролика.
     await fetchThumbs(id, work);
-    // hqdefault=0%, hq1=25%, hq2=50%, hq3=75%.
     interval = dur > 0 ? dur / 4 : 0;
   }
+  const files = fs.readdirSync(path.join(work, 'frames')).sort();
+  // Время каждого кадра: у кадров из ролика — шаг, у превью — четверти ролика.
+  for (const f of files) {
+    if (f.startsWith('f_')) {
+      const i = Number(f.slice(2, 7)) || 1;
+      times.push(Math.round(i * frameStep));
+    } else {
+      const i = Number(f.slice(2, 7)) || 0;
+      times.push(Math.round(dur * (THUMB_AT[i] ?? 0)));
+    }
+  }
   return {
-    dir: work, src, audio, wavs, interval,
+    dir: work, src, audio, wavs, interval, times,
     audioTruncated: dur > listenSec,
-    frames: fs.readdirSync(path.join(work, 'frames')).sort()
+    frames: files
   };
 }
 
@@ -554,6 +770,32 @@ async function webSearch(meta, heard, artist = '') {
 }
 
 // ---------- текст песни ----------
+// Официальный клип часто публикует текст песни прямо в описании:
+// «Lyrics\n\nOnce upon a time, everything was alright…». Такие слова —
+// содержание трека, а не нарушение, поэтому вырезаем блок текста из
+// метаданных и считаем его текстом песни (его слова только попадают в отчёт).
+const LYRICS_MARK = /^[ \t>*_~-]*(lyrics?|текст(?: песни| трека)?|verse|words|стихи)[ \t]*:?[ \t]*$/i;
+
+function splitLyrics(description) {
+  const desc = String(description || '');
+  if (!desc) return { head: '', lyrics: '' };
+  const lines = desc.split(/\r?\n/);
+  let start = -1;
+  for (let i = 0; i < Math.min(lines.length, 60); i++) {
+    if (LYRICS_MARK.test(lines[i])) { start = i; break; }
+  }
+  if (start < 0) return { head: desc, lyrics: '' };
+  // Конец текста песни — первая служебная строка: соцсети, ссылки, хештеги.
+  const tail = lines.slice(start + 1);
+  let end = tail.length;
+  for (let i = 0; i < tail.length; i++) {
+    const l = tail[i].trim();
+    if (!l) continue;
+    if (/^(#|▶|follow\b|подпиш)/i.test(l) || l.includes('▶') || /^https?:\/\//i.test(l)) { end = i; break; }
+  }
+  return { head: lines.slice(0, start).join('\n'), lyrics: tail.slice(0, end).join('\n') };
+}
+
 // Официальный текст из lyrics.ovh — точные слова вместо «на слух». Это
 // страхует от мисхёров распознавания речи («fox» → «fuck»).
 function titleCandidates(meta) {
@@ -594,6 +836,18 @@ async function fetchLyrics(meta) {
 }
 
 // ---------- интернет ----------
+// Статья Википедии имеет отношение к ролику только если в её заголовке есть
+// отличительное слово из запроса. Иначе поиск по «Eggman and Gerald Dance Off»
+// находил статью «The Order (white supremacist group)» и бот блокировал клип.
+const TITLE_STOP = new Set(['the', 'and', 'of', 'a', 'in', 'on', 'with', 'for', 'to', 'group', 'topic', 'official', 'music', 'video']);
+function titleRelated(title, query) {
+  const words = s => new Set(String(s || '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !TITLE_STOP.has(w)));
+  const A = words(title), B = words(query);
+  if (!A.size || !B.size) return false;
+  return [...A].some(w => B.has(w));
+}
+
 async function internet(meta, name) {
   const author = String(name || meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
   if (author.length < 3) return null;
@@ -605,9 +859,40 @@ async function internet(meta, name) {
     const d = await r.json();
     const p = Object.values((d.query && d.query.pages) || {})[0];
     if (!p || !p.extract || p.extract.length < 40) return null;
-    const risky = /controvers|banned|censor|lawsuit|infringement|racist|extremis|nazi|explicit/i.test(p.extract);
-    return { title: p.title, risky, snippet: p.extract.slice(0, 240) };
+    const risky = titleRelated(p.title, author)
+      && /controvers|banned|censor|lawsuit|infringement|racist|extremis|nazi|explicit/i.test(p.extract);
+    return { title: p.title, risky, snippet: p.extract.slice(0, 240), query: author };
   } catch { return null; }
+}
+
+// Глаза: облако NVIDIA. Модель иногда отвечает десятки секунд — ставим
+// жёсткий лимит, после которого смотрим локальным CLIP, чтобы заказ не ждал.
+async function lookFrames(pre, meta, desc, disabled, onProgress) {
+  let seen = null;
+  // NVIDIA отвечает 15–30 секунд. Старый лимит 12 с почти всегда
+  // обрывал облако, и проверка падала в резервный CLIP — он шумит и
+  // часто давал ложные «наркотики/насилие». Даём облаку закончить.
+  const cap = Math.max(8000, Number(process.env.DEEP_EYES_TIMEOUT || 75) * 1000);
+  try {
+    if (!nv.enabled()) throw new Error('нет ключа');
+    seen = await Promise.race([
+      nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
+        (i, total) => onProgress('eyes', i, total), disabled,
+        { title: meta.title, channel: meta.channel, description: desc.head }, pre.times),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('NVIDIA vision timeout')), cap))
+    ]);
+    // Облако могло вернуть ошибку по части batch-ей — раньше она молча
+    // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
+    if (seen.error) throw new Error(seen.error);
+    if (!seen.frames) throw new Error('облако не вернуло кадры');
+  } catch (e) {
+    const msg = String(e && e.message || e).slice(0, 300);
+    console.error('[eyes] NVIDIA недоступен: ' + msg + ' — локальный CLIP');
+    seen = await look(path.join(pre.dir, 'frames'), pre.frames,
+      (i, total) => onProgress('eyes', i, total), pre.interval);
+    seen = { ...seen, fallback: 'clip', visionError: msg };
+  }
+  return seen;
 }
 
 async function check(id, onProgress = () => {}, force = false, workDir = null, options = {}) {
@@ -623,19 +908,82 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
       // Правила модерации меняются. Пересчитываем вердикт по свежим правилам
       // из уже сохранённых флагов — без повторной семиминутной проверки.
       const clean = sanitizeWeb(prev.webFlags || {}, prev.web || []);
+      const oldNet = prev.internet || null;
+      // Старые отчёты без поля query пересчитываем по названию ролика и
+      // каналу: статья «The Order (white supremacist group)» к ролику про
+      // Sonic не относится и больше не отправляет трек на проверку.
+      const net = oldNet ? {
+        ...oldNet,
+        risky: titleRelated(oldNet.title, oldNet.query || `${prev.channel || ''} ${prev.title || ''}`)
+          && /controvers|banned|censor|lawsuit|infringement|racist|extremis|nazi|explicit/i.test(oldNet.snippet || '')
+      } : null;
+      // Старые отчёты держали текст песни вместе с метаданными. Разделяем их:
+      // слова из песни — содержание трека, а не нарушение канала. Полный
+      // текст добираем по сети, если в отчёте сохранился только отрывок.
+      let metaFlags = prev.textFlags || {};
+      let lyricFlags = prev.lyricFlags || null;
+      let descText = prev.description || '';
+      let tags = [];
+      let fetched = false;
+      // У старых отчётов описания нет, а в нём может лежать текст песни.
+      // Забираем метаданные ролика, чтобы починить и такой отчёт.
+      if (!descText && Object.keys(metaFlags).length) {
+        try {
+          const meta2 = await ytFetch('https://youtu.be/' + id, {
+            dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
+          }, { timeout: 30000, maxBuffer: 32 * 1024 * 1024 });
+          descText = String(meta2.description || '');
+          tags = Array.isArray(meta2.tags) ? meta2.tags : [];
+          fetched = true;
+        } catch {}
+      }
+      // Описание тоже могло содержать текст песни — вырезаем его оттуда.
+      const prevDesc = splitLyrics(descText);
+      if (!lyricFlags) {
+        let full = [prev.lyricsText || prev.lyricsSample || '', prevDesc.lyrics].filter(Boolean).join('\n');
+        if (prev.lyricsFound) {
+          const fresh = await fetchLyrics({
+            title: prev.title, channel: prev.channel,
+            artist: prev.artist, uploader: prev.uploader, track: prev.track
+          }).catch(() => '');
+          if (fresh && fresh.length > (prev.lyricsText || '').length) {
+            full = [fresh, prevDesc.lyrics].filter(Boolean).join('\n');
+          }
+        }
+        lyricFlags = scan(full);
+        if (fetched) {
+          // Метаданные пересчитываем по нынешним правилам — точно.
+          metaFlags = scan(`${prev.title} ${prevDesc.head} ${tags.join(' ')}`);
+        } else {
+          // Старые флаги: вычитаем слова, которые пришли из текста песни.
+          const titleLow = String(prev.title || '').toLowerCase();
+          const rest = {};
+          for (const [cat, words] of Object.entries(metaFlags)) {
+            const arr = (Array.isArray(words) ? words : [words]).filter(w =>
+              !(lyricFlags[cat] || []).includes(w) || titleLow.includes(String(w).toLowerCase()));
+            if (arr.length) rest[cat] = arr;
+          }
+          metaFlags = rest;
+        }
+      }
       const re = mergeFlags({
-        textFlags: prev.textFlags || {}, audioFlags: prev.audioFlags || {},
+        textFlags: metaFlags, lyricFlags, audioFlags: prev.audioFlags || {},
         webFlags: clean.webFlags, aiFlags: prev.aiFlags || {},
-        frameFlags: prev.frameFlags || {}, net: prev.internet || null,
-        heardText: prev.heard || '', disabled
+        frameFlags: prev.frameFlags || {}, net,
+        heardText: prev.heard || '', disabled, isSong: !!prev.lyricsFound,
+        context: { title: prev.title, description: prevDesc.head }
       });
       if (re.verdict !== prev.verdict ||
           JSON.stringify(re.reasons) !== JSON.stringify(prev.reasons) ||
           JSON.stringify(re.demoted || []) !== JSON.stringify(prev.demoted || []) ||
           JSON.stringify(clean.webFlags) !== JSON.stringify(prev.webFlags || {}) ||
-          JSON.stringify(clean.web) !== JSON.stringify(prev.web || [])) {
+          JSON.stringify(clean.web) !== JSON.stringify(prev.web || []) ||
+          JSON.stringify(metaFlags) !== JSON.stringify(prev.textFlags || {}) ||
+          prev.description !== prevDesc.head) {
         Object.assign(prev, {
           verdict: re.verdict, reasons: re.reasons, demoted: re.demoted,
+          textFlags: metaFlags, lyricFlags,
+          description: prevDesc.head.slice(0, 1500),
           webFlags: clean.webFlags, web: clean.web, policy: 3
         });
         fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(prev, null, 2));
@@ -652,49 +1000,18 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const meta = await ytFetch('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
-  // Официальный текст песни — точные слова вместо «на слух». Если он найден,
-  // звук можно вообще не качать: содержание песни уже известно.
+  // Официальный текст песни — точные слова вместо «на слух».
   const lyrics = await fetchLyrics(meta).catch(() => '');
-  const needAudio = process.env.DEEP_FULL_SCAN === '1' || process.env.DEEP_AUDIO === '1' || !lyrics;
-  const pre = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: needAudio }));
-  // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
+  // Текст песни может быть и в описании ролика — вырезаем его оттуда.
+  const desc = splitLyrics(meta.description);
+  const lyricText = [lyrics, desc.lyrics].filter(Boolean).join('\n');
+  // ---- Шаг 1: кадры, глаза, метаданные, интернет ----
+  // Звук не качаем сразу: слова трека канал не заблокируют, а звук стоит
+  // полминуты. Скачиваем его только если по кадрам и метаданным есть
+  // подозрение — тогда проверка идёт в два захода.
+  const pre = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: false }));
   onProgress('verify');
-  let earsReady = !needAudio;
-  const [heard, seen] = await Promise.all([
-    needAudio
-      ? timed('ears', async () => {
-          const r = await transcribe(pre.audio, pre.wavs, meta);
-          earsReady = true;
-          return r;
-        })
-      : Promise.resolve({ text: '', chunks: [] }),
-    // Глаза: облако NVIDIA. Модель иногда отвечает десятки секунд — ставим
-    // жёсткий лимит, после которого смотрим локальным CLIP, чтобы заказ не ждал.
-    timed('eyes', async () => {
-      let seen = null;
-      const cap = Math.max(3000, Number(process.env.DEEP_EYES_TIMEOUT || 12) * 1000);
-      try {
-        if (!nv.enabled()) throw new Error('нет ключа');
-        seen = await Promise.race([
-          nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
-            (i, total) => onProgress('eyes', i, total), disabled),
-          new Promise((_, rej) => setTimeout(() => rej(new Error('NVIDIA vision timeout')), cap))
-        ]);
-        // Облако могло вернуть ошибку по части batch-ей — раньше она молча
-        // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
-        if (seen.error) throw new Error(seen.error);
-        if (!seen.frames) throw new Error('облако не вернуло кадры');
-      } catch (e) {
-        const msg = String(e && e.message || e).slice(0, 300);
-        console.error('[eyes] NVIDIA недоступен: ' + msg + ' — локальный CLIP');
-        seen = await look(path.join(pre.dir, 'frames'), pre.frames,
-          (i, total) => onProgress('eyes', i, total), pre.interval);
-        seen = { ...seen, fallback: 'clip', visionError: msg };
-      }
-      if (!earsReady) onProgress('ears');
-      return seen;
-    })
-  ]);
+  const seen = await timed('eyes', () => lookFrames(pre, meta, desc, disabled, onProgress));
   // Разрешённые владельцем категории выкидываем из кадров в любом случае.
   for (const cat of disabled) if (seen && seen.hits) delete seen.hits[cat];
   onProgress('internet');
@@ -704,57 +1021,88 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     internet(meta),
     meta.title && meta.title.length > 6 ? internet(meta, meta.title) : Promise.resolve(null)
   ]));
-  const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')} ${lyrics}`);
-  const audioFlags = scan(heard.text);
-  // Есть ли что-то, кроме брани из расшифровки (её мы и так обычно понижаем).
-  // Если всё чисто, не тратим 20–30 секунд на смысловую проверку ИИ и поиск
-  // исполнителя — именно они делали проверку «долгой».
-  const preliminary = {
-    ...textFlags, ...(seen.hits || {}),
-    ...Object.fromEntries(Object.entries(audioFlags).filter(([c]) => c !== 'profanity')),
-  };
-  const worthAi = Object.keys(preliminary).length > 0 || !!(netAuthor && netAuthor.risky) || !!(netTitle && netTitle.risky);
-  let guessedArtist = '';
-  if (worthAi && String(heard.text || '').length > 40) {
-    try { guessedArtist = await nv.identifyArtist(meta.title, meta.channel, heard.text) || ''; } catch {}
-  }
-  const netArtist = guessedArtist
-    ? await timed('internetArtist', () => internet(meta, guessedArtist)) : null;
-  const checks = [netAuthor, netTitle, netArtist].filter(Boolean);
+  // Метаданные ролика и текст песни — разные вещи. Метаданные (название,
+  // описание, теги) характеризуют сам ролик, текст песни — её содержание.
+  // Раньше они сканировались вместе, и любой рэп с матом или песня про
+  // «blood/kill» отправлялась на ручную проверку.
+  const textFlags = scan(`${meta.title} ${desc.head} ${(meta.tags || []).join(' ')}`);
+  const lyricFlags = scan(lyricText);
+  const checks = [netAuthor, netTitle].filter(Boolean);
   let net = checks.length ? {
-    ...(netAuthor || netTitle || netArtist),
+    ...(netAuthor || netTitle),
     risky: checks.some(c => c.risky),
     snippet: (checks.find(c => c.risky) || checks[0]).snippet,
-    crossChecks: checks.map(c => ({ title: c.title, risky: c.risky })).slice(0, 3),
-    ...(guessedArtist ? { guessedArtist } : {})
+    crossChecks: checks.map(c => ({ title: c.title, risky: c.risky })).slice(0, 3)
   } : null;
 
   onProgress('web');
-  const web = await timed('web', () => webSearch(meta, heard.text, guessedArtist));
+  const web = await timed('web', () => webSearch(meta, '', ''));
   const webFlags = {};
   for (const w of web) {
     const cat = w.cat === 'extremism' ? 'extremism' : 'adult';
     (webFlags[cat] = webFlags[cat] || []).push(`интернет: ${w.match} — «${w.snippet}»`);
   }
-  // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
-  // слова, модель — смысловые нарушения и скандалы в статье об авторе.
-  // Для заведомо чистого ролика этот дорогой шаг пропускаем.
+  // Предварительный вердикт: кадры, метаданные, интернет. Если всё чисто —
+  // трек проходит без звука, и проверка занимает вдвое меньше времени.
+  const first = mergeFlags({
+    textFlags, lyricFlags, audioFlags: {}, webFlags, aiFlags: {},
+    frameFlags: seen.hits, net, heardText: '', disabled, isSong: !!lyricText,
+    context: { title: meta.title, description: desc.head }
+  });
+  // Кадры — это то, что реально попадёт на стрим. Если они чистые, а
+  // подозрение только в словах — стоит глянуть звук: он может снять
+  // ложное срабатывание. Если кадры themselves нашли нарушение, вердикт
+  // уже REVIEW и тратить ещё минуту на звук незачем.
+  const frameFlags = Object.keys(first.flags || {}).length &&
+    Object.keys(seen.hits || {}).length > 0;
+  const suspicious = Object.keys(first.flags || {}).length > 0;
+  const needSound = suspicious && !frameFlags;
+
+  // ---- Шаг 2: звук и смысловая проверка ИИ ----
+  // Тянутём только когда есть что подтвердить или снять: подозрение в
+  // словах, а кадры чистые. Тогда звук может либо подтвердить, либо снять
+  // ложное срабатывание.
+  let heard = { text: '', chunks: [] };
   let aiFlags = {};
-  if (worthAi || Object.keys(webFlags).length) {
+  let guessedArtist = '';
+  let audioFlags = {};
+  if (needSound) {
+    onProgress('ears');
+    const audio = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: true, frames: false }));
+    heard = await timed('ears', () => transcribe(audio.audio, audio.wavs, meta));
+    audioFlags = scan(heard.text);
+    if (String(heard.text || '').length > 40) {
+      try { guessedArtist = await nv.identifyArtist(meta.title, meta.channel, heard.text) || ''; } catch {}
+    }
+    if (guessedArtist) {
+      const netArtist = await timed('internetArtist', () => internet(meta, guessedArtist));
+      if (netArtist) {
+        net = {
+          ...net,
+          risky: !!(net && net.risky) || netArtist.risky,
+          snippet: (netArtist.risky ? netArtist.snippet : (net && net.snippet) || netArtist.snippet),
+          crossChecks: [...((net && net.crossChecks) || []), { title: netArtist.title, risky: netArtist.risky }].slice(0, 3),
+          guessedArtist
+        };
+      }
+    }
+    // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
+    // слова, модель — смысловые нарушения и скандалы в статье об авторе.
     try {
       aiFlags = await nv.checkText(
         `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
-        `Речь из аудио (это может быть песня — одиночная брань в песне не нарушение): ${heard.text}`,
+        `Речь из аудио (это текст песни — брань и слова про насилие в песне нарушением не считаются): ${heard.text}`,
         net && (net.snippet || ''),
         disabled
       );
     } catch {}
+    for (const cat of disabled) delete aiFlags[cat];
   }
-  for (const cat of disabled) delete aiFlags[cat];
   onProgress('finish');
   const merged = mergeFlags({
-    textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
-    net, heardText: heard.text, disabled
+    textFlags, lyricFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
+    net, heardText: heard.text, disabled, isSong: !!lyricText,
+    context: { title: meta.title, description: desc.head }
   });
   const { flags, reasons, verdict, demoted } = merged;
 
@@ -763,11 +1111,13 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     ageLimit: meta.age_limit, availability: meta.availability,
     heard: heard.text.slice(0, 600),
     transcriptChunks: heard.chunks.length,
-    lyricsFound: !!lyrics,
-    lyricsSample: lyrics ? lyrics.slice(0, 400) : '',
+    lyricsFound: !!lyricText,
+    lyricsSample: lyricText ? lyricText.slice(0, 400) : '',
+    lyricsText: lyricText ? lyricText.slice(0, 2000) : '',
+    description: desc.head.slice(0, 1500),
     frames: seen.frames,
     eyes: seen.model || 'clip', fallback: seen.fallback || '', visionError: seen.visionError || '',
-    textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
+    textFlags, lyricFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
     demoted, policy: 3,
     internet: net, web,
     reasons, verdict,
@@ -783,7 +1133,12 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     fs.rmSync(path.join(pre.dir, 'frames'), { recursive: true, force: true });
     fs.rmSync(pre.src, { force: true });
     fs.rmSync(pre.audio, { force: true });
+    fs.rmSync(path.join(pre.dir, 'vid.mp4'), { force: true });
     for (const w of pre.wavs || []) fs.rmSync(w, { force: true });
+    // Звук могли докачать вторым шагом — убираем и его.
+    for (const f of fs.readdirSync(pre.dir)) {
+      if (/^audio[._]/.test(f)) fs.rmSync(path.join(pre.dir, f), { force: true });
+    }
   } catch {}
   return out;
 }
@@ -799,7 +1154,7 @@ async function warm() {
   }
 }
 
-module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb, fetchLyrics, titleCandidates };
+module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb, fetchLyrics, titleCandidates, titleRelated, splitLyrics };
 
 if (require.main === module) {
   const id = process.argv[2];

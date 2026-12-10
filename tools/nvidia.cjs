@@ -201,21 +201,42 @@ async function checkText(text, snippet = '', disabled = []) {
   return out;
 }
 
-const PROMPT =
-  'Ты модератор стрима, за который могут забанить канал. При сомнении ставь флаг — человек решит.\n' +
-  'adult — явный секс, порно, обнажённые гениталии, крупный план ягодиц/груди, ' +
-  'сексуализированные позы, лоли/шота. При сомнении — adult.\n' +
-  'violence — кровь, раны, трупы, удары, драка, оружие в действии, убийство, угрозы. ' +
-  'Магические эффекты без вреда — не violence, но при сомнении ставь violence.\n' +
+const PROMPT_BASE =
+  'Ты модератор стрима, за который могут забанить канал. Ставь флаг только там, где нарушение однозначное и серьёзное: лучше пропустить сомнительный трек, чем завалить хозяина ручными проверками.\n' +
+  'ВАЖНО: это кадры МУЗЫКАЛЬНОГО ролика, заказанного зрителем из чата. Музыкальный клип сам по себе не нарушение. ' +
+  'Кровь, оружие, драка, пожары, сигареты, алкоголь, провокационные позы — обычная часть музыки, ' +
+  'особенно в роке, металле, рэпе и клипах. Флаг ставь только там, где Twitch реально запрещает.\n' +
+  'adult — откровенный секс, порно, обнажённые гениталии, голая грудь или голое тело ' +
+  '(даже если закрыто цензурой), сексуализированные позы с обнажёнными людьми, лоли/шота. ' +
+  'НЕ adult: одежда, бельё, купальник, крупный план груди или ягодиц в одежде, ' +
+  'обнажение в аниме без откровенной хентай-сцены.\n' +
+  'violence — РЕАЛЬНЫЕ люди: кровь и раны, оружие в действии, настоящие трупы, избиение. ' +
+  'Музыкальный клип с кровью или оружием — не violence. Нарисованная анимация (аниме, мультфильм), ' +
+  '3D-графика, кадры из игры, косплей: нарисованная кровь, аниме-драка, нарисованные трупы — НЕ violence. ' +
+  'Магические эффекты без вреда — тоже не violence. Откровенное расчленение — всегда violence.\n' +
   'smoking — сигареты, вейп, кальян, табак;\n' +
   'alcohol — пиво, вино, водка, бутылки с алкоголем;\n' +
   'drugs — наркотики, шприцы, употребление;\n' +
   'gambling — казино, покер, слоты, ставки;\n' +
   'politics — политики, митинги, выборы, агитация;\n' +
   'extremism — нацизм, терроризм, экстремистская символика.\n' +
-  'Обычная музыка и природа без признаков риска — не опасность. ' +
-  'Но если сомневаешься — ставь флаг: пропустить нарушение хуже, чем лишний раз проверить. ' +
   'Ответь СРАЗУ и только JSON: {"frames":[{"n":1,"flags":[],"why":""},{"n":2,"flags":["violence"],"why":"кровь и раны"}]}';
+
+// Контекст ролика: модель без него не понимает, что перед ней музыкальный
+// клип, и путает обычные кадры с нарушением.
+function contextNote(ctx) {
+  const c = ctx || {};
+  const bits = [];
+  if (c.title) bits.push('название: «' + String(c.title).slice(0, 140) + '»');
+  if (c.channel) bits.push('канал: ' + String(c.channel).slice(0, 60));
+  if (!bits.length) return 'Контекст ролика неизвестен — оценивай только явные нарушения.';
+  return 'Контекст: ' + bits.join('; ') + '.';
+}
+
+function promptFor(ctx) {
+  return contextNote(ctx) + '\n' + PROMPT_BASE;
+}
+
 
 async function chat(body, timeoutMs = 90000) {
   const m = await chatFull(body, timeoutMs);
@@ -243,7 +264,7 @@ function parseJson(text) {
   try { return JSON.parse(s.slice(start, end + 1)); } catch { return null; }
 }
 
-async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg', disabled = []) {
+async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg', disabled = [], context = {}, times = null) {
   const images = files.map(f => ({
     type: 'image_url',
     image_url: { url: 'data:' + mime + ';base64,' + fs.readFileSync(path.join(dir, f)).toString('base64') }
@@ -252,7 +273,7 @@ async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg', disa
     model: VLM,
     max_tokens: 1500,
     temperature: 0,
-    messages: [{ role: 'user', content: [{ type: 'text', text: PROMPT + disabledNote(disabled) }, ...images] }]
+    messages: [{ role: 'user', content: [{ type: 'text', text: promptFor(context) + disabledNote(disabled) }, ...images] }]
   });
   const j = parseJson(text);
   const out = [];
@@ -264,14 +285,17 @@ async function lookBatch(dir, files, offset, interval, mime = 'image/jpeg', disa
       const flags = (Array.isArray(row.flags) ? row.flags : [])
         .map(f => String(f).toLowerCase().trim())
         .filter(f => CATS.includes(f));
-      if (flags.length) out.push({ t: Math.round(idx * interval), flags, why: String(row.why || '').slice(0, 120) });
+      if (flags.length) {
+        const t = times && times[idx] != null ? times[idx] : Math.round(idx * interval);
+        out.push({ t, flags, why: String(row.why || '').slice(0, 120) });
+      }
     }
   }
   return out;
 }
 
 // Возвращает {hits: {cat:[{t}]}, frames: N, model: 'nvidia', error?}
-async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled = []) {
+async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled = [], context = {}, times = null) {
   if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
   const files = Array.isArray(allFiles) ? allFiles : [];
   if (!files.length) return { hits: {}, frames: 0, model: 'nvidia' };
@@ -296,7 +320,7 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled 
       const b = queue.shift();
       if (!b) return;
       let rows = [];
-      try { rows = await lookBatch(framesDir, b.files, b.offset, interval, 'image/jpeg', disabled); } catch (e) {
+      try { rows = await lookBatch(framesDir, b.files, b.offset, interval, 'image/jpeg', disabled, context, times); } catch (e) {
         rows = [];
         errors.push(String(e && e.message || e).slice(0, 200));
       }
