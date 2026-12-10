@@ -109,11 +109,32 @@
           <div class="fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
           <div class="fact"><b>Живой рейтинг — в OBS.</b> Панель Twitch статичная: картинка со ссылкой.</div>
           <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
-          <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><a class="shop-login" href="/panels/rating-panel.png" download="rating-4555.png">Скачать панель</a></div>
-          <div class="panel-preview"><img src="/panels/rating-panel.png" alt="Готовая картинка панели Рейтинг заказов"></div>
-          <div class="hint" style="margin-top:8px">Twitch-панель не показывает сайт внутри себя. Загрузи картинку как панель и поставь ссылку на виджет: «Редактировать панели» → «+» → «Изображение».</div>
-          <div class="hint" style="margin-top:6px">Ещё вариант: <a href="/panels/rating-panel-red.png" download="rating-4555-red.png">красная панель</a> · <a id="openTwitch" href="https://www.twitch.tv/" target="_blank" rel="noopener">открыть канал Twitch</a></div>
+          <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><a class="shop-login" href="/panels/rating-panel.png" download="rating-4555.png">Скачать картинку</a></div>
+
+          <div class="panel-preview"><img src="/panels/rating-panel.png" alt="Готовая картинка панели Рейтинг заказов"><div class="cap">так панель выглядит на канале</div></div>
+          <div class="hint" style="margin-top:6px">Другой цвет: <a href="/panels/rating-panel-red.png" download="rating-4555-red.png">красная панель</a> · <a id="openTwitch" href="https://www.twitch.tv/" target="_blank" rel="noopener">открыть канал Twitch</a></div>
         </div>
+      </div>
+
+      <div class="twitch-box">
+        <div class="twitch-title"><span class="dot"></span> Панель на Twitch — скопируй два значения</div>
+        <div class="twitch-fields">
+          <div>
+            <label class="fl" for="panelImg">Ссылка-изображения на</label>
+            <div class="inline">
+              <input id="panelImg" readonly>
+              <button type="button" data-copy="panelImg">Копировать</button>
+            </div>
+          </div>
+          <div>
+            <label class="fl" for="panelMd">Описание</label>
+            <div class="inline">
+              <input id="panelMd" readonly>
+              <button type="button" data-copy="panelMd">Копировать</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:10px">Название панели — «Рейтинг заказов». В описании ссылка должна быть в квадратных скобках, иначе Twitch покажет голый адрес вместо текста.</div>
       </div>
 
       <div class="editor-box">
@@ -134,8 +155,8 @@
 
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета.</p></div></div>
-        <div class="step"><span class="step-n">2</span><div><b>Панель на Twitch</b><p>Скачай картинку, открой канал → «Редактировать панели» → «+» → «Изображение» → загрузи файл. В ссылку панели вставь ссылку на виджет. Панель откроет рейтинг по клику, но не покажет его внутри.</p></div></div>
-        <div class="step"><span class="step-n">3</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
+        <div class="step"><span class="step-n">2</span><div><b>Панель на Twitch</b><p>Канал → «Редактировать панели» → «+». Название: «Рейтинг заказов». В «Ссылка-изображения на» вставь ссылку на картинку, в «Описание» — готовую ссылку из скобок. Панель откроет рейтинг по клику, но не покажет его внутри себя.</p></div></div>
+        <div class="step"><span class="step-n">3</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → ссылка на виджет, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>. Только здесь рейтинг живой и обновляется сам.</p></div></div>
       </div>
     </section>
 

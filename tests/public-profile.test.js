@@ -216,6 +216,9 @@ test('поиск по нику, магазин и история заказов 
   assert.match(shopHtml, /\/panels\/rating-panel\.png/);
   assert.match(shopHtml, /\/panels\/rating-panel-red\.png/);
   assert.ok(!shopHtml.includes('id="copyPanel"'));
+  assert.match(shopHtml, /id="panelImg"/, 'адрес картинки панели копируется отдельно');
+  assert.match(shopHtml, /id="panelMd"/, 'ссылка для описания панели копируется отдельно');
+  assert.ok(!/загрузи файл/i.test(shopHtml), 'Twitch-панель принимает ссылку, а не загруженный файл');
   assert.ok(!shopHtml.includes('data-twitch'), 'Twitch API не меняет описание и панели канала');
   assert.ok(!shopHtml.includes('channel:manage:broadcast'));
   assert.ok(!shopHtml.includes('card dev-card'), 'редактор стилей — часть карточки рейтинга');

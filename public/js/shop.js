@@ -25,24 +25,40 @@ function setWidgetLink() {
   const name = me && me.user && me.user.accountType === 'streamer'
     ? (me.user.channel || me.user.username || '')
     : '';
-  sUrl.value = widgetLink(name);
+  const link = widgetLink(name);
+  sUrl.value = link;
+  // Панель Twitch принимает не файл, а адрес картинки — она уже лежит на сайте.
+  const img = $('#panelImg');
+  if (img) img.value = location.origin + '/panels/rating-panel.png';
+  // Twitch показывает голый URL, если ссылка не в квадратных скобках.
+  const md = $('#panelMd');
+  if (md) md.value = '[Рейтинг заказов 4555](' + link + ')';
   const open = $('#openTwitch');
   if (open) open.href = name ? 'https://www.twitch.tv/' + encodeURIComponent(name) : 'https://www.twitch.tv/';
 }
 
 setWidgetLink();
 
-$('#copyUrl').addEventListener('click', async () => {
-  const link = sUrl.value;
-  if (!link) return;
+async function copyField(input, okText) {
+  if (!input || !input.value) return;
   try {
-    await navigator.clipboard.writeText(link);
-    say('Ссылка скопирована — вставляй в OBS или в ссылку панели');
+    await navigator.clipboard.writeText(input.value);
+    say(okText);
   } catch {
-    sUrl.select();
+    input.select();
     document.execCommand('copy');
-    say('Ссылка выделена — нажми Ctrl+C');
+    say('Скопировано — нажми Ctrl+V');
   }
+}
+
+$('#copyUrl').addEventListener('click', () => copyField(sUrl, 'Ссылка скопирована — вставляй в OBS или в ссылку панели'));
+
+document.addEventListener('click', e => {
+  const btn = e.target.closest('button[data-copy]');
+  if (!btn) return;
+  const input = document.getElementById(btn.dataset.copy);
+  const isImg = btn.dataset.copy === 'panelImg';
+  copyField(input, isImg ? 'Адрес картинки скопирован — вставь в «Ссылка-изображения на»' : 'Ссылка скопирована — вставь в «Описание» панели');
 });
 
 function openSheet(id) {

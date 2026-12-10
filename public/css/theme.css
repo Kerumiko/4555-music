@@ -952,6 +952,20 @@ body.page-shop .inline input { flex: 1; min-width: 0; }
 body.page-shop .inline .shop-login { display: inline-flex; align-items: center; height: 38px; }
 body.page-shop .panel-preview { margin-top: 10px; }
 body.page-shop .panel-preview img { display: block; width: 100%; max-width: 320px; border-radius: 8px; border: 1px solid var(--line); }
+body.page-shop .panel-preview .cap { margin-top: 6px; font-size: 12px; color: var(--muted); }
+body.page-shop .twitch-box { grid-column: 1 / -1; margin-top: 4px; padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); }
+body.page-shop .twitch-title { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; margin-bottom: 11px; }
+body.page-shop .twitch-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+body.page-shop .twitch-box .fl { display: block; margin-bottom: 5px; font-size: 12px; color: var(--muted); }
+body.page-shop .twitch-box input { min-width: 0; font-size: 12.5px; }
+body.page-shop .twitch-box .inline { gap: 8px; }
+body.page-shop .twitch-box .inline button { flex: none; }
+@media (max-width: 760px) {
+  body.page-shop .twitch-fields { grid-template-columns: 1fr; }
+  /* На узком экране кнопка под полем: иначе адрес обрезается почти целиком. */
+  body.page-shop .twitch-box .inline { flex-direction: column; align-items: stretch; }
+  body.page-shop .twitch-box .inline button { width: 100%; }
+}
 body.page-shop .fact { margin-top: 10px; padding-left: 14px; position: relative; color: var(--mut); font-size: 13px; }
 body.page-shop .fact::before { content: ''; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--acc); }
 body.page-shop .fact b { color: var(--txt); font-weight: 600; }

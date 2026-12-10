@@ -25,6 +25,15 @@ const OWNER_ID = (process.env.OWNER_TWITCH_ID || '').trim();
 // В консоли Twitch уже настроен именно этот адрес (работал изначально).
 const CALLBACK_PATH = '/auth/callback';
 const SESSION_DAYS = 30;
+// Сколько живых сессий держим на одного пользователя. Объявлено на верхнем
+// уровне: migrateLegacySessions() вызывает rememberSession() ещё до того, как
+// тело main() дойдёт до этой строки.
+const MAX_SESSIONS_PER_USER = 10;
+// Кэш сессий и TTL тоже нужны до первого await в main(): rememberSession()
+// вызывается из migrateLegacySessions() раньше, чем тело main() дойдёт до их
+// прежнего места. Поэтому объявлены здесь, на верхнем уровне модуля.
+const sessionCache = new Map(); // hash -> { userId, exp }
+const SESSION_TTL_SEC = SESSION_DAYS * 86400;
 const NAME_RE = /^[A-Za-zА-Яа-яЁё0-9_-]{3,24}$/;
 
 // ---------- хранилище ----------
@@ -226,8 +235,7 @@ function readCookies(req) {
 // Сессии живут отдельными ключами sess:<hash> с TTL, а не массивом в
 // документе users. currentUser() остаётся синхронным: middleware заранее
 // подтягивает сессию в кэш, а WS-hello делает это перед проверкой.
-const sessionCache = new Map(); // hash -> { userId, exp }
-const SESSION_TTL_SEC = SESSION_DAYS * 86400;
+// sessionCache и SESSION_TTL_SEC объявлены в начале файла — см. комментарий там.
 async function hydrateSession(req) {
   const token = readCookies(req).sid;
   if (!token) return;
@@ -286,7 +294,7 @@ function clientIp(req) {
 }
 // Сколько живых сессий держим на одного пользователя. Индекс sessidx:<id>
 // отдельный ключ: сам документ users больше не растёт с каждым входом.
-const MAX_SESSIONS_PER_USER = 10;
+// (константа объявлена выше — см. комментарий у MAX_SESSIONS_PER_USER)
 async function rememberSession(userId, hash, exp) {
   const key = 'sessidx:' + userId;
   let list = [];
