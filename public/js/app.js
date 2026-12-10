@@ -60,7 +60,8 @@ function setSelect(sel, value) {
 /* Рамка плеера: встроенные файлы и своя https-картинка. Сервер хранит только
    идентификатор/ссылку, поэтому здесь повторяем ту же проверку для предпросмотра. */
 const FRAME_PRESETS = Object.freeze({
-  '': '/frames/raccoon_player_frame_1920x1080.png',
+  '': '/frames/frame-neon.svg',
+  enot: '/frames/raccoon_player_frame_1920x1080.png',
   neon: '/frames/frame-neon.svg',
   gold: '/frames/frame-gold.svg',
   ice: '/frames/frame-ice.svg',
@@ -210,6 +211,57 @@ async function loadMyOrders() {
 bindProfileButtons($('#myOrders'));
 bindProfileButtons($('#myOrderChannels'));
 bindProfileButtons($('#btnMyProfile'));
+
+const LIB_NAMES = {
+  rating: 'Рейтинг заказов', enot: 'Енот (уникальная)', neon: 'Неон',
+  gold: 'Золото', ice: 'Лёд', none: 'Без рамки'
+};
+let libItems = {};
+
+async function loadLibrary() {
+  const box = $('#libList');
+  if (!box) return;
+  try {
+    const d = await api('/api/queue');
+    const s = d.settings || {};
+    libItems = s.shopItems || {};
+    const frame = String(s.playerFrame || '');
+    box.innerHTML = Object.entries(LIB_NAMES).map(([id, name]) => {
+      const on = id === 'rating' ? !!libItems.rating
+        : id === 'none' ? frame === 'none'
+          : frame === id || (!frame && id === 'neon');
+      const kind = id === 'rating' ? 'виджет' : 'рамка';
+      return `<div class="li"><span class="li-t"><span class="li-n">${esc(name)}</span>` +
+        `<span class="li-s">${kind} · бесплатно · ${on ? 'включено' : 'выключено'}</span></span>` +
+        `<button class="sm ${on ? 'primary' : ''}" type="button" data-lib="${id}" data-on="${on ? '1' : ''}">` +
+        `${on ? 'выключить' : 'включить'}</button></div>`;
+    }).join('');
+  } catch {
+    box.innerHTML = '<div class="empty">Не удалось загрузить библиотеку</div>';
+  }
+}
+
+$('#libList').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-lib]');
+  if (!b) return;
+  const id = b.dataset.lib;
+  const next = b.dataset.on !== '1';
+  b.disabled = true;
+  try {
+    if (id === 'rating') {
+      const items = { ...libItems };
+      if (next) items.rating = true; else delete items.rating;
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ shopItems: items }) });
+    } else {
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: next ? id : 'none' }) });
+    }
+    toast(next ? 'Подключено — уже в библиотеке' : 'Выключено');
+    await loadLibrary();
+  } catch (err) {
+    toast(err.message || 'Не удалось изменить', true);
+    b.disabled = false;
+  }
+});
 
 // «5:07» — человеку понятнее, чем 307.
 function clock(sec) {
@@ -663,7 +715,7 @@ document.addEventListener('click', e => {
 
 // Переключение вкладок: видна только активная секция.
 function showTab(id) {
-  const titles = { 'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет', 'sec-owner': 'Админ' };
+  const titles = { 'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет', 'sec-library': 'Библиотека', 'sec-owner': 'Админ' };
   if (!titles[id]) id = 'sec-queue';
   document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
@@ -671,7 +723,11 @@ function showTab(id) {
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
 }
-// Магазин инструментов: бесплатный виджет рейтинга открывается всем.
+// Поиск людей вынесен на отдельную страницу — на публичных профилях он мешал.
+const navSearch = $('#navSearch');
+if (navSearch) navSearch.addEventListener('click', () => { location.href = '/search'; });
+
+// Магазин инструментов: бесплатные виджеты и рамки открываются всем.
 const navShop = $('#navShop');
 if (navShop) navShop.addEventListener('click', () => {
   document.body.classList.remove('menu-open');
@@ -1393,6 +1449,7 @@ async function init() {
   $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
   paintTheme();
   loadMyOrders();
+  loadLibrary();
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.

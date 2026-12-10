@@ -24,6 +24,7 @@ test('normalizeFrame keeps built-ins and direct HTTPS images only', () => {
   assert.equal(normalizeFrame('neon'), 'neon');
   assert.equal(normalizeFrame('gold'), 'gold');
   assert.equal(normalizeFrame('ice'), 'ice');
+  assert.equal(normalizeFrame('enot'), 'enot');
   assert.equal(normalizeFrame(' https://cdn.example.com/frames/my.webp?x=1 '), 'https://cdn.example.com/frames/my.webp?x=1');
 
   for (const bad of [
@@ -38,7 +39,8 @@ test('normalizeFrame keeps built-ins and direct HTTPS images only', () => {
     'https://cdn.example.com/' + 'a'.repeat(600) + '.png'
   ]) assert.equal(normalizeFrame(bad), null, 'должна отклоняться: ' + bad.slice(0, 40));
 
-  assert.equal(frameUrl(''), BUILTIN.raccoon);
+  assert.equal(frameUrl(''), BUILTIN.neon);
+  assert.equal(frameUrl('enot'), BUILTIN.enot);
   assert.equal(frameUrl('none'), '');
   assert.equal(frameUrl('neon'), BUILTIN.neon);
   assert.equal(frameUrl('https://cdn.example.com/frame.png'), 'https://cdn.example.com/frame.png');
@@ -90,7 +92,14 @@ test('frame setting is per channel and player sees only its own frame URL', asyn
     const keyB = playerKeyOf((await api('/api/queue', {}, b)).body);
     assert.ok(keyA && keyB && keyA !== keyB);
 
-    assert.equal((await playerState(keyA)).settings.frameUrl, BUILTIN.raccoon);
+    assert.equal((await playerState(keyA)).settings.frameUrl, BUILTIN.neon);
+
+    const denied = await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: 'enot' }) }, a);
+    assert.equal(denied.status, 403, 'рамка Енота не должна доставаться чужому каналу');
+    const enot = cookieOf(await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ username: 'enenot_', password: 'pass12345' }) }));
+    const allowed = await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: 'enot' }) }, enot);
+    assert.equal(allowed.status, 200);
+    assert.equal(allowed.body.settings.playerFrameUrl, BUILTIN.enot);
 
     const setA = await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: 'neon' }) }, a);
     assert.equal(setA.status, 200);

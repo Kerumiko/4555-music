@@ -9,7 +9,6 @@ try {
   chan = '';
 }
 const validChan = CHAN_RE.test(chan);
-initNickSearch();
 
 const chanEl = $('#chan');
 const msg = $('#msg');

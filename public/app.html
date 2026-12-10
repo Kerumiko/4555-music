@@ -63,7 +63,9 @@
       <button class="mi" data-go="sec-queue" data-scroll="allSettings"><svg class="ic"><use href="#i-settings"/></svg><span class="mi-t">Настройки</span></button>
       <button class="mi" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
-      <button class="mi" id="navShop" type="button" title="Магазин инструментов — рейтинг заказов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
+      <button class="mi" data-go="sec-library"><svg class="ic"><use href="#i-list"/></svg><span class="mi-t">Библиотека</span></button>
+      <button class="mi" id="navSearch" type="button" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
+      <button class="mi" id="navShop" type="button" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
     <div class="side-bottom">
@@ -242,7 +244,8 @@
             <form id="frameSettingsForm" class="mt">
               <label class="field">Готовая рамка
                 <select id="setPlayerFrame">
-                  <option value="">Енот (по умолчанию)</option>
+                  <option value="">Базовая (неон)</option>
+                  <option value="enot">Енот (только enenot_)</option>
                   <option value="neon">Неон</option>
                   <option value="gold">Золото</option>
                   <option value="ice">Лёд</option>
@@ -263,7 +266,7 @@
                 <span class="fp-empty" id="framePreviewEmpty">Выбери рамку — здесь будет предпросмотр</span>
               </div>
               <div class="frame-help">
-                <b>Какая картинка подойдёт:</b> PNG, WebP, JPG или SVG по прямой <b>https</b>-ссылке, желательно 1920×1080 (16:9). Середина должна быть прозрачной или чёрной — там видно видео. Можно взять готовую рамку енота и заменить рисунок, сохранив прозрачный центр.<br>
+                <b>Какая картинка подойдёт:</b> PNG, WebP, JPG или SVG по прямой <b>https</b>-ссылке, желательно 1920×1080 (16:9). Середина должна быть прозрачной или чёрной — там видно видео. Можно взять готовую рамку и заменить рисунок, сохранив прозрачный центр.<br>
                 Ссылка должна вести сразу на файл, а не на страницу сайта. Если картинка не откроется, плеер сам покажет рамку енота и эфир не прервётся.
               </div>
               <div class="mt"><button class="primary" type="submit">Сохранить рамку</button></div>
@@ -399,8 +402,17 @@
         </div>
       </section>
 
-      <section id="sec-cabinet">
+      <section id="sec-library">
         <div class="panel">
+          <div class="admin-title" style="margin-bottom:8px">Библиотека</div>
+          <div class="hint" style="margin-top:0">Все инструменты и рамки, которые подключены к твоему каналу. Всё бесплатно — покупка не нужна. Включённое можно выключить и включить обратно.</div>
+          <div class="list mt" id="libList"><div class="empty">Загрузка…</div></div>
+          <div class="mt"><a class="primary sm" href="/shop?tool=rating">Открыть магазин</a></div>
+        </div>
+      </section>
+
+      <section id="sec-cabinet">
+        <div class="panel cabinet-hero">
           <div class="admin-title" style="margin-bottom:8px">Мои заказы на каналах</div>
           <div class="who">
             <div class="grow">

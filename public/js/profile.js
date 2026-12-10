@@ -1,7 +1,6 @@
 /* 4555 — публичный профиль: роль, место в рейтинге, заказы, треки и баллы. */
 'use strict';
 
-initNickSearch();
 const name = decodeURIComponent(location.pathname.split('/p/')[1] || '');
 const bnum = v => Number(v) || 0;
 let tab = 'requesters';

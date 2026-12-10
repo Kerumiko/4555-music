@@ -313,6 +313,16 @@ body.page-app .panel {
 }
 body.page-app .panel.empty { color: var(--mut); padding: 22px 16px; text-align: center; }
 body.page-app .panel-title { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+body.page-app .cabinet-hero {
+  border-color: var(--line-strong);
+  background: linear-gradient(140deg, var(--surface) 0%, var(--surface) 62%, var(--acc-soft) 100%);
+}
+body.page-app .cabinet-hero .who { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+body.page-app a.primary.sm {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 34px; padding: 0 12px; border-radius: 8px;
+  background: var(--acc); color: #fff; text-decoration: none; font-size: 13px;
+}
 body.page-app .admin-block { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 16px; }
 body.page-app .admin-block:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
 body.page-app .admin-title { font-size: 13px; font-weight: 500; color: var(--acc); margin-bottom: 8px; }
@@ -971,6 +981,26 @@ body.page-widget .widget-top { display: flex; align-items: center; justify-conte
 body.page-widget h1 { font-size: 17px; font-weight: 620; margin-top: 10px; }
 body.page-widget .widget-sub { color: var(--mut); font-size: 12px; margin: 2px 0 10px; }
 body.page-widget .widget-foot { color: var(--dim); font-size: 11px; text-align: center; margin-top: 12px; }
+body.page-shop .shop-actions { display: flex; gap: 8px; }
+body.page-shop .shop-cats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+body.page-shop .shop-cats button {
+  height: 34px; padding: 0 14px; border-radius: 999px;
+  background: var(--surface-2); color: var(--mut); border: 1px solid var(--line); font-size: 13px;
+}
+body.page-shop .shop-cats button.on { background: var(--acc-soft); color: var(--acc); border-color: transparent; }
+body.page-shop .msg.err { color: var(--bad); }
+body.page-shop .frame-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+body.page-shop .frame-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
+}
+body.page-shop .frame-card img { width: 100%; height: 96px; object-fit: contain; background: #000; border-radius: 8px; }
+body.page-shop .frame-card:has(img[src$="frame-neon.svg"]) img,
+body.page-shop .frame-card:has(img[src$="frame-gold.svg"]) img,
+body.page-shop .frame-card:has(img[src$="frame-ice.svg"]) img { background: var(--surface-3); }
+body.page-shop .frame-name { font-size: 13px; font-weight: 500; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+body.page-shop .frame-card button { margin-top: auto; }
+body.page-shop .frame-card.exclusive { border-color: var(--acc); }
 
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
