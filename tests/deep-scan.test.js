@@ -47,6 +47,21 @@ test('AI-confirmed profanity still blocks', () => {
   assert.equal(m.demoted.length, 0);
 });
 
+test('the same misheard word repeated in a chorus is not repeated profanity', () => {
+  // Реальный случай: Ylvis — The Fox. Whisper расслышал «what does the fox say?»
+  // как «what does the fuck say?» в каждом припеве. Это одно и то же слово,
+  // а не два разных, и без подтверждения трек не должен уходить в REVIEW.
+  const heard = ('what does the fox say? ').repeat(14).replace(/fox/g, 'fuck');
+  const m = mergeFlags({
+    audioFlags: { profanity: ['fuck'] },
+    heardText: heard
+  });
+  assert.ok(profanityHits(heard).length >= 4, 'слово повторяется');
+  assert.equal(m.verdict, 'CLEAN');
+  assert.deepEqual(m.reasons, []);
+  assert.equal(m.demoted.length, 1);
+});
+
 test('repeated or severe profanity still blocks', () => {
   const repeated = mergeFlags({
     audioFlags: { profanity: ['fuck', 'shit'] },
@@ -97,6 +112,22 @@ test('single weak word in metadata is demoted, not a reason to review', () => {
     frameFlags: { violence: [{ t: 12 }] }
   });
   assert.equal(frames.verdict, 'REVIEW', 'кадры подтвердили риск — блокируем');
+});
+
+test('lyrics lookup parses "Artist - Song" and rejects wrong text', async () => {
+  const { titleCandidates, fetchLyrics } = require('../tools/deep-check.cjs');
+  const meta = { title: 'Ylvis - The Fox (What Does The Fox Say?) [Official music video HD]', channel: 'TVNorge' };
+  assert.deepEqual(titleCandidates(meta)[0], ['Ylvis', 'The Fox']);
+
+  const original = global.fetch;
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({ lyrics: ('Dog goes woof, cat goes meow, what does the fox say? ').repeat(6) })
+  });
+  try {
+    const l = await fetchLyrics(meta);
+    assert.match(l, /fox say/);
+  } finally { global.fetch = original; }
 });
 
 test('porn ad in Bing results does not flag a music video', async () => {

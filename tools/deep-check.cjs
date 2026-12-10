@@ -229,15 +229,20 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
   const audioProf = audioFlags && audioFlags.profanity ? audioFlags.profanity : [];
   if (audioProf.length) {
     const hits = profanityHits(heardText);
+    // Считаем уникальные слова, а не количество повторов. Whisper на песнях
+    // часто слышит «fuck» вместо «fox» в повторяющемся припеве — один и тот
+    // же мисхёр не должен превращаться в «повторяющуюся брань».
     const distinct = new Set(hits).size;
     const confirmed = !!(textFlags.profanity || aiFlags.profanity || aiFlags.hate ||
       webFlags.adult || webFlags.extremism || (net && net.risky));
-    const repeated = hits.length >= 3 || distinct >= 2;
+    // Два разных матерных слова в тексте — уже не случайность. Одно слово,
+    // даже повторённое в припеве, без подтверждения не блокирует.
+    const repeated = distinct >= 2;
     const severe = audioProf.some(w => SEVERE_PROFANITY.has(w));
     if (confirmed || repeated || severe) add('profanity', audioProf);
     else demoted.push({
       cat: 'profanity', words: audioProf,
-      why: 'одиночная брань в песне без подтверждения ИИ/интернета/кадров — не нарушение'
+      why: 'брань в расшифровке без подтверждения ИИ/интернета/кадров — не нарушение'
     });
   }
 
@@ -281,10 +286,10 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
   const audio = path.join(work, 'audio.f32');
   // Полная расшифровка 5 минут и 80 кадров давали проверку ~2 минуты —
   // зрители жаловались, что трек слишком долго ждёт. По умолчанию слушаем
-  // первые 2 минуты и смотрим 24 кадра; DEEP_FULL_SCAN=1 включает старый
-  // exhaustive-режим для спорных роликов.
+  // первые 45 секунд (припев, самое показательное) и смотрим 12 кадров;
+  // DEEP_FULL_SCAN=1 включает старый exhaustive-режим для спорных роликов.
   const full = process.env.DEEP_FULL_SCAN === '1';
-  const listenSec = Math.min(full ? 300 : 120, Math.max(1, Math.ceil(dur) || 120));
+  const listenSec = Math.min(full ? 300 : 45, Math.max(1, Math.ceil(dur) || 45));
   await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 150000 });
   // Для облачного слуха режем звук на минутные куски в WAV.
   const wavs = [];
@@ -297,7 +302,7 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
     }
   }
   // Чаще кадры = меньше шанса пропустить короткий кадр с кровью/насилием.
-  const maxFrames = full ? 80 : 24;
+  const maxFrames = full ? 80 : 12;
   const interval = Math.min(full ? 10 : 12, Math.max(full ? 2.5 : 4, dur > 0 ? dur / maxFrames : 3));
   await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
   return {
@@ -312,6 +317,11 @@ async function prepare(id, duration, progress = () => {}, dir = null) {
 // за инициализацию, и проверка выглядит «зависшей».
 let _asr = null, _clip = null;
 
+// Модель речи. whisper-tiny быстрый, но на пении путает слова («fox» → «fuck»).
+// whisper-small уже скачан локально и слышит заметно точнее. Размер можно
+// переопределить: DEEP_ASR_MODEL=whisper-base / whisper-small / whisper-tiny.
+const ASR_MODEL = String(process.env.DEEP_ASR_MODEL || 'whisper-small').trim();
+
 async function transcribe(audioPath, wavFiles) {
   // Слух через ключ NVIDIA; локальный whisper остаётся запасным вариантом.
   if (nv.enabled() && wavFiles && wavFiles.length) {
@@ -319,7 +329,13 @@ async function transcribe(audioPath, wavFiles) {
   }
   const { pipeline, env, modelPath } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
+  if (!_asr) {
+    // Если выбранной модели нет на диске — берём tiny, чтобы не тянуть её
+    // с интернета посреди проверки.
+    let name = ASR_MODEL;
+    if (!fs.existsSync(path.join(MODELS, 'Xenova', name, 'config.json'))) name = 'whisper-tiny';
+    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { quantized: true });
+  }
   const asr = _asr;
   const buf = fs.readFileSync(audioPath);
   const f32 = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
@@ -470,6 +486,46 @@ async function webSearch(meta, heard, artist = '') {
   }).slice(0, 3);
 }
 
+// ---------- текст песни ----------
+// Официальный текст из lyrics.ovh — точные слова вместо «на слух». Это
+// страхует от мисхёров распознавания речи («fox» → «fuck»).
+function titleCandidates(meta) {
+  const out = [];
+  const push = (artist, song) => {
+    artist = String(artist || '').replace(/\s*-\s*Topic$/i, '').trim();
+    song = String(song || '').trim();
+    if (artist.length > 1 && song.length > 1) out.push([artist, song]);
+  };
+  const uploader = meta.artist || meta.creator || meta.uploader || meta.channel || '';
+  if (meta.track) push(uploader, meta.track);
+  const raw = String(meta.title || '')
+    .replace(/\((?:[^)]*)\)|\[[^\]]*\]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+  const m = raw.match(/^(.{1,60}?)\s+[-–—]\s+(.{1,80})$/);
+  if (m) push(m[1], m[2]);
+  push(uploader, raw);
+  return out;
+}
+
+async function fetchLyrics(meta) {
+  for (const [artist, song] of titleCandidates(meta).slice(0, 4)) {
+    try {
+      const r = await fetch('https://api.lyrics.ovh/v1/' +
+        encodeURIComponent(artist) + '/' + encodeURIComponent(song),
+        { signal: AbortSignal.timeout(6000) });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const lyrics = String(j.lyrics || '').replace(/\r/g, '').trim();
+      if (lyrics.length < 200) continue;
+      // Текст должен быть про этот трек: хотя бы одно слово названия в нём есть.
+      const tokens = song.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || [];
+      if (tokens.length && !tokens.some(t => lyrics.toLowerCase().includes(t))) continue;
+      return lyrics.slice(0, 5000);
+    } catch {}
+  }
+  return '';
+}
+
 // ---------- интернет ----------
 async function internet(meta, name) {
   const author = String(name || meta.channel || '').replace(/\s*-\s*Topic$/i, '').trim();
@@ -529,6 +585,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const meta = await ytFetch('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
+  // Текст песни тянем параллельно со скачиванием — он не зависит от аудио.
+  const lyricsP = fetchLyrics(meta).catch(() => '');
   const pre = await timed('download', () => prepare(id, meta.duration, onProgress, workDir));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
@@ -566,6 +624,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   ]);
   // Разрешённые владельцем категории выкидываем из кадров в любом случае.
   for (const cat of disabled) if (seen && seen.hits) delete seen.hits[cat];
+  const lyrics = await lyricsP;
   onProgress('internet');
   // Раньше смотрели только канал, и то один раз. Теперь параллельно
   // проверяем канал и название, плюс исполнителя, найденного по тексту песни.
@@ -573,8 +632,18 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     internet(meta),
     meta.title && meta.title.length > 6 ? internet(meta, meta.title) : Promise.resolve(null)
   ]));
+  const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')} ${lyrics}`);
+  const audioFlags = scan(heard.text);
+  // Есть ли что-то, кроме брани из расшифровки (её мы и так обычно понижаем).
+  // Если всё чисто, не тратим 20–30 секунд на смысловую проверку ИИ и поиск
+  // исполнителя — именно они делали проверку «долгой».
+  const preliminary = {
+    ...textFlags, ...(seen.hits || {}),
+    ...Object.fromEntries(Object.entries(audioFlags).filter(([c]) => c !== 'profanity')),
+  };
+  const worthAi = Object.keys(preliminary).length > 0 || !!(netAuthor && netAuthor.risky) || !!(netTitle && netTitle.risky);
   let guessedArtist = '';
-  if (String(heard.text || '').length > 40) {
+  if (worthAi && String(heard.text || '').length > 40) {
     try { guessedArtist = await nv.identifyArtist(meta.title, meta.channel, heard.text) || ''; } catch {}
   }
   const netArtist = guessedArtist
@@ -590,8 +659,6 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
 
   onProgress('web');
   const web = await timed('web', () => webSearch(meta, heard.text, guessedArtist));
-  const textFlags = scan(`${meta.title} ${meta.description} ${(meta.tags || []).join(' ')}`);
-  const audioFlags = scan(heard.text);
   const webFlags = {};
   for (const w of web) {
     const cat = w.cat === 'extremism' ? 'extremism' : 'adult';
@@ -599,15 +666,18 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   }
   // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
   // слова, модель — смысловые нарушения и скандалы в статье об авторе.
+  // Для заведомо чистого ролика этот дорогой шаг пропускаем.
   let aiFlags = {};
-  try {
-    aiFlags = await nv.checkText(
-      `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
-      `Речь из аудио (это может быть песня — одиночная брань в песне не нарушение): ${heard.text}`,
-      net && (net.snippet || ''),
-      disabled
-    );
-  } catch {}
+  if (worthAi || Object.keys(webFlags).length) {
+    try {
+      aiFlags = await nv.checkText(
+        `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
+        `Речь из аудио (это может быть песня — одиночная брань в песне не нарушение): ${heard.text}`,
+        net && (net.snippet || ''),
+        disabled
+      );
+    } catch {}
+  }
   for (const cat of disabled) delete aiFlags[cat];
   onProgress('finish');
   const merged = mergeFlags({
@@ -621,6 +691,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     ageLimit: meta.age_limit, availability: meta.availability,
     heard: heard.text.slice(0, 600),
     transcriptChunks: heard.chunks.length,
+    lyricsFound: !!lyrics,
+    lyricsSample: lyrics ? lyrics.slice(0, 400) : '',
     frames: seen.frames,
     eyes: seen.model || 'clip', fallback: seen.fallback || '', visionError: seen.visionError || '',
     textFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
@@ -648,10 +720,14 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
 async function warm() {
   const { pipeline, env, modelPath } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_asr) _asr = await pipeline('automatic-speech-recognition', modelPath('whisper-tiny'), { quantized: true });
+  if (!_asr) {
+    let name = ASR_MODEL;
+    if (!fs.existsSync(path.join(MODELS, 'Xenova', name, 'config.json'))) name = 'whisper-tiny';
+    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { quantized: true });
+  }
 }
 
-module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb };
+module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb, fetchLyrics, titleCandidates };
 
 if (require.main === module) {
   const id = process.argv[2];
