@@ -7,6 +7,7 @@ function setMode(m) {
   mode = m;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   $('#submit').textContent = m === 'login' ? 'Войти' : 'Создать аккаунт';
+  $('#roleBox').hidden = m !== 'register';
   $('#msg').textContent = '';
 }
 
@@ -31,7 +32,10 @@ $('#form').addEventListener('submit', async e => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: $('#u').value.trim(), password: $('#p').value,
-        code: $('#mfaCode').value.trim()
+        code: $('#mfaCode').value.trim(),
+        ...(mode === 'register' ? {
+          accountType: (document.querySelector('input[name="accountType"]:checked') || {}).value || 'viewer'
+        } : {})
       })
     });
     const d = await r.json().catch(() => null);

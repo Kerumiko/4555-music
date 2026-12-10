@@ -59,11 +59,24 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings } = require('./lib/queue');
+  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
 
   let db = store.get('users', { users: [], sessions: [] });
   function saveDb() { store.set('users', db); }
+  // Старые аккаунты создавались без типа: у кого подключён канал — стример,
+  // остальные зрители. Новым пользователям тип выбирается при регистрации.
+  {
+    const all = allUsettings();
+    let migrated = false;
+    for (const u of db.users || []) {
+      if (u.role === 'bot' || u.accountType) continue;
+      const t = all[u.id] && all[u.id].twitch;
+      u.accountType = (u.role === 'owner' || (t && t.broadcasterId)) ? 'streamer' : 'viewer';
+      migrated = true;
+    }
+    if (migrated) saveDb();
+  }
   // Старые сессии из документа users переносим в sess:<hash> до старта.
   await migrateLegacySessions();
 
@@ -156,7 +169,7 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 // бот нужен только для /api/deep/* и служебных туннелей.
 const isOwner = u => !!u && u.role === 'owner';
 const isBot = u => !!u && u.role === 'bot';
-const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider });
+const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider, accountType: u.accountType || (u.role === 'owner' ? 'streamer' : 'viewer') });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
 const roleFor = (name, id) => (OWNER_ID ? String(id) === OWNER_ID : String(name).toLowerCase() === OWNER) ? 'owner' : 'user';
@@ -490,6 +503,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
     loginLimiter.recordFailure(ip, '__register__');
     return res.status(409).json({ error: 'Такой логин уже занят' });
   }
+  const accountType = req.body.accountType === 'streamer' ? 'streamer' : 'viewer';
   // Служебные имена зарезервированы: 4555_bot — сервисный аккаунт агента,
   // имя владельца — чтобы новый человек не выглядел как хозяин сайта.
   if (username.toLowerCase() === BOT_NAME || username.toLowerCase() === OWNER)
@@ -497,7 +511,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
 
   const user = {
     id: newId(), username, lower: username.toLowerCase(),
-      role: 'user', provider: 'local',
+      role: 'user', provider: 'local', accountType,
     passHash: await hashPassword(password), createdAt: Date.now()
   };
   db.users.push(user);
@@ -635,7 +649,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261210-5',
+    ok: true, now: Date.now(), v: '20261210-7',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -760,6 +774,8 @@ async function twitchCallback(req, res) {
     const t = require('./lib/queue').settingsFor(owner.id).twitch || {};
     t.broadcasterId = String(profile.id);
     t.login = profile.login || '';
+    owner.accountType = 'streamer';
+    saveDb();
     require('./lib/queue').saveUsettings();
     // broadcasterId подтянется в ensureBroadcaster при settingsChanged.
     // Награду НЕ создаём и НЕ включаем: иначе она «сама» появляется в эфире.
@@ -774,9 +790,11 @@ async function twitchCallback(req, res) {
     let name = profile.login;
     if (db.users.some(u => u.lower === name.toLowerCase()))
       name = name + '_' + newId().slice(0, 4);
+    const role = roleFor(profile.login, profile.id);
     user = {
       id: newId(), username: name, lower: name.toLowerCase(),
-      role: roleFor(profile.login, profile.id), provider: 'twitch',
+      role, provider: 'twitch',
+      accountType: role === 'owner' ? 'streamer' : 'viewer',
       twitchId: profile.id, createdAt: Date.now()
     };
     db.users.push(user);

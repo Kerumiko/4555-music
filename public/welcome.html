@@ -36,6 +36,11 @@
       <input id="p" type="password" name="password" required minlength="6" maxlength="128">
       <button type="button" class="eye" id="eye" title="Показать пароль" aria-label="Показать пароль"><svg class="ic"><use href="#i-eye"/></svg></button>
     </div>
+    <div class="role-box" id="roleBox" hidden>
+      <label>Кто ты?</label>
+      <label class="role-opt"><input type="radio" name="accountType" value="streamer"> Стример — подключу свой канал</label>
+      <label class="role-opt"><input type="radio" name="accountType" value="viewer" checked> Зритель — скоро полноценные заказы</label>
+    </div>
     <button class="main" id="submit" type="submit">Войти</button>
   </form>
 

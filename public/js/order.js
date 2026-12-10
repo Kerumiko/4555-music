@@ -59,7 +59,8 @@ const lbList = $('#lbList');
 const bnum = v => Number(v) || 0;
 const lbRow = (rank, name, value) =>
   `<div class="lb-row"><span class="lb-rank">${rank + 1}</span>` +
-  `<span class="lb-name">${esc(name)}</span><span class="lb-val">${esc(value)}</span></div>`;
+  `<a class="lb-name" href="/p/${encodeURIComponent(name)}">${esc(name)}</a>` +
+  `<span class="lb-val">${esc(value)}</span></div>`;
 
 function renderBoard() {
   if (!lbData) return;

@@ -1324,11 +1324,13 @@ async function init() {
   me = d.user;
 
   const role = me.role === 'owner' ? 'владелец' : me.role === 'user' ? 'пользователь' : me.role;
+  // Зрители пока видят пометку: полноценные заказы внутри сайта в разработке.
+  const who = role + (me.accountType === 'viewer' ? ' · заказы в разработке' : '');
   $('#meName').textContent = me.username;
-  $('#meRole').textContent = role;
+  $('#meRole').textContent = who;
   $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
   $('#meName2').textContent = me.username;
-  $('#meRole2').textContent = role;
+  $('#meRole2').textContent = who;
   $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
   paintTheme();
   $('#qAdminWrap').hidden = me.role !== 'owner';

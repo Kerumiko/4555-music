@@ -808,6 +808,26 @@ body.page-order .lb-row:nth-child(-n+3) .lb-rank {
 body.page-order .lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 body.page-order .lb-val { color: var(--acc); font-weight: 600; }
 body.page-order .lb-empty { color: var(--mut); text-align: center; padding: 16px 0; font-size: 13px; }
+body.page-order .profile-card .logo { width: 76px; height: 76px; font-size: 26px; margin-bottom: 10px; }
+body.page-order .p-badges { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 14px; }
+body.page-order .p-badge {
+  padding: 5px 11px; border-radius: 999px; font-size: 12px;
+  background: var(--acc-soft); color: var(--acc); border: 1px solid var(--line);
+}
+body.page-order .p-summary {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; margin-bottom: 14px;
+}
+body.page-order .p-stat {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2);
+}
+body.page-order .p-stat-val { font-size: 18px; font-weight: 650; color: var(--acc); }
+body.page-order .p-stat-label { font-size: 11px; color: var(--mut); }
+body.page-order .p-heading { width: 100%; margin: 4px 0 8px; font-size: 13px; color: var(--mut); font-weight: 600; }
+body.page-welcome .role-box { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); }
+body.page-welcome .role-box > label:first-child { display: block; font-size: 13px; color: var(--mut); margin-bottom: 6px; }
+body.page-welcome .role-opt { display: flex; align-items: center; gap: 8px; font-size: 13.5px; margin: 4px 0; }
+body.page-welcome .role-opt input { accent-color: var(--acc); }
 
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
