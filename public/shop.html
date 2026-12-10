@@ -77,6 +77,25 @@
     </div>
   </section>
 
+  <section class="card tool-card" id="supabase">
+    <div class="tool-head">
+      <div class="tool-logo supa">S</div>
+      <div class="grow">
+        <div class="tool-meta"><span class="connected">Подключено</span><span class="muted">Инструмент · инфраструктура</span></div>
+        <h1>Supabase — база и хранилище</h1>
+        <div class="sub">Держит состояние очереди, сессии и кадры проверки. Стримерам и зрителям настраивать ничего не нужно — это про устройство самого сайта.</div>
+      </div>
+      <a class="shop-login" href="https://supabase.com/dashboard" target="_blank" rel="noopener">Дашборд</a>
+    </div>
+    <div class="steps">
+      <div class="step"><span class="step-n">1</span><div><b>Проект</b><p>Создай проект Supabase и возьми Project URL и service_role key в Project Settings → API. Этот ключ никому не показывай и не коммить.</p></div></div>
+      <div class="step"><span class="step-n">2</span><div><b>Переменные</b><p>В Render и в Worker задай <code>SUPABASE_URL</code> и <code>SUPABASE_SERVICE_ROLE_KEY</code>. Для кадров проверки создай публичный бакет <code>frames</code> или укажи своё имя в <code>SUPABASE_FRAME_BUCKET</code>.</p></div></div>
+      <div class="step"><span class="step-n">3</span><div><b>Таблицы</b><p>Один раз запусти <code>node tools/setup-supabase-tables.cjs</code> с <code>SUPABASE_ACCESS_TOKEN</code> и <code>SUPABASE_PROJECT_REF</code> — скрипт подготовит таблицы состояния и сессий.</p></div></div>
+      <div class="step"><span class="step-n">4</span><div><b>Проверка</b><p>После деплоя открой <code>/api/health</code>: в ответе поле <code>save</code> покажет последнюю запись. Кадры уходят в Supabase Storage, а не на диск сервера.</p></div></div>
+    </div>
+    <div class="hint">Наш проект уже подключён. Если поднимаешь свою копию 4555, используй свой Supabase — данные площадок не смешиваются.</div>
+  </section>
+
   <section class="card how-card">
     <h1>Как добавить себе на Twitch</h1>
     <div class="steps">

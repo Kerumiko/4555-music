@@ -199,6 +199,9 @@ test('поиск по нику, магазин и история заказов 
   const shopHtml = await (await fetch(base + '/shop')).text();
   assert.match(shopHtml, /В разработке/);
   assert.match(shopHtml, /Рейтинг заказов/);
+  assert.match(shopHtml, /Supabase/);
+  assert.match(shopHtml, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(shopHtml, /SUPABASE_FRAME_BUCKET/);
   const widgetJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'widget.js'), 'utf8');
   assert.match(widgetJs, /setInterval\(loadWidget, 5000\)/);
   const profileJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'profile.js'), 'utf8');
