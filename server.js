@@ -397,6 +397,24 @@ const CSP = [
   "form-action 'self'",
   "frame-ancestors 'self'"
 ].join('; ');
+// Панель расширения Twitch грузится в iframe на twitch.tv и подключает их
+// хелпер — общий CSP её убивает (frame-ancestors 'self' + script-src 'self').
+// Поэтому для /ext/ отдельная политика: разрешаем родителя Twitch и их скрипт.
+const EXT_ORIGIN = (() => {
+  try { return new URL(PUBLIC_URL).origin; } catch { return ''; }
+})();
+const EXT_CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://extension-files.twitch.tv",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: https:",
+  "connect-src 'self'" + (EXT_ORIGIN ? ' ' + EXT_ORIGIN : ''),
+  "frame-ancestors https://*.twitch.tv https://twitch.tv",
+  "base-uri 'self'",
+  "form-action 'none'",
+  "object-src 'none'"
+].join('; ');
 app.use((req, res, next) => {
   // MDN: HTML и API не должны переиспользоваться без запроса к серверу,
   // а версионированные ассеты (?v=...) безопасны для долгого кэша.
@@ -406,7 +424,7 @@ app.use((req, res, next) => {
     : 'no-store');
   res.set('Referrer-Policy', 'no-referrer');
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Content-Security-Policy', CSP);
+  res.set('Content-Security-Policy', req.path.startsWith('/ext/') ? EXT_CSP : CSP);
   res.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   // /app.html раздаётся статикой раньше, чем сработает /app — закрываем сразу.
   if (req.path === '/app.html' && !currentUser(req)) return res.redirect('/');

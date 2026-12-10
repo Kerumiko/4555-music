@@ -1,0 +1,61 @@
+/* Панель расширения Twitch: 318px шириной, высоту задаёт консоль (100–500).
+   Фон непрозрачный — панель живёт на странице канала, а не поверх видео. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #14101c;
+  color: #f2eefb;
+  font: 13px/1.4 "Inter", "Segoe UI", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.card {
+  height: 100%;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #1b1526 0%, #14101c 100%);
+}
+.top { display: flex; align-items: center; justify-content: space-between; }
+.brand {
+  font-size: 11px; font-weight: 700; letter-spacing: .16em;
+  color: #a895f5;
+}
+.live {
+  font-size: 10px; font-weight: 600; letter-spacing: .08em;
+  padding: 2px 7px; border-radius: 999px;
+  background: rgba(168, 149, 245, .16); color: #c9bdfa;
+}
+.title { margin-top: 6px; font-size: 14px; font-weight: 600; }
+.sub { margin-top: 2px; font-size: 11px; color: #948ba6; }
+.list { margin-top: 9px; flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+.row {
+  display: flex; align-items: center; gap: 8px;
+  flex: 1; min-height: 30px; max-height: 44px;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+}
+.row:first-child { border-top: 0; }
+.rank {
+  width: 18px; height: 18px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 50%; background: rgba(255, 255, 255, .07);
+  font-size: 10px; font-weight: 700; color: #b9b1c9;
+}
+.row:nth-child(1) .rank { background: linear-gradient(135deg, #ffd76a, #b57b13); color: #2a1b00; }
+.row:nth-child(2) .rank { background: #cfd4dc; color: #23262b; }
+.row:nth-child(3) .rank { background: #c68a4e; color: #2a1b00; }
+.name {
+  flex: 1; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 12.5px;
+}
+.val { flex: none; font-size: 12px; font-weight: 600; color: #a895f5; }
+.empty {
+  flex: 1; display: grid; place-items: center;
+  padding: 10px 6px;
+  font-size: 12px; color: #7f778f; text-align: center;
+}
+.foot {
+  margin-top: 8px; padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+  font-size: 10.5px; color: #6f6880; text-align: center;
+}
