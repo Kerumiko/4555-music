@@ -18,6 +18,10 @@ const PARALLEL = Math.max(1, Math.min(4, Number(process.env.DEEP_PARALLEL) || 3)
 // таймером: пока все воркеры заняты, очередь не опрашивается, и без пинга
 // сервер решил бы, что агент умер, и выпустил проверяемый ролик в эфир.
 const ALIVE_PING_MS = Math.max(1000, Number(process.env.DEEP_ALIVE_PING_MS) || 20000);
+// Одна проверка может длиться долго (медленный YouTube, длинный ролик).
+// 20 минут — верхняя граница; после неё заказ уходит на ручную проверку, а не
+// обрывается молча на 10-й минуте.
+const JOB_TIMEOUT_MS = Math.max(60e3, Number(process.env.DEEP_JOB_TIMEOUT_MS) || 20 * 60e3);
 
 function env() {
   try {
@@ -126,7 +130,7 @@ async function worker(n) {
         check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`),
           { disabled: job.modDisabled || [] }),
         new Promise((_, rej) => {
-          timer = setTimeout(() => rej(new Error('досмотр занял больше 10 минут')), 600000);
+          timer = setTimeout(() => rej(new Error(`досмотр занял больше ${Math.round(JOB_TIMEOUT_MS / 60000)} минут`)), JOB_TIMEOUT_MS);
         })
       ]).finally(() => clearTimeout(timer));
       clearInterval(beat);

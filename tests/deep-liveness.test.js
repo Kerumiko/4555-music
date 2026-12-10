@@ -26,7 +26,7 @@ const freePort = () => new Promise(r => {
   s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); });
 });
 
-async function boot() {
+async function boot(extraEnv = {}) {
   const port = await freePort();
   const tmp = name => path.join(os.tmpdir(), `deepalive-${name}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const stateFile = tmp('state') + '.json';
@@ -40,7 +40,8 @@ async function boot() {
       USE_LOCAL_STATE: '1', DISABLE_TWITCH: '1', SKIP_YTDLP: '1', BRAIN_DB: brainDb,
       OWNER_USERNAME: 'owner_test', BOT_PASSWORD: 'p', BOT_KEY,
       DEEP_ALIVE_MS: String(ALIVE_MS),
-      DISABLE_INSTANCE_GUARD: '1'
+      DISABLE_INSTANCE_GUARD: '1',
+      ...extraEnv
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -162,5 +163,46 @@ test('без живого агента очередь не встаёт: тре�
       await sleep(250);
     }
     assert.ok(playing, 'без агента очередь не должна стоять');
+  } finally { s.stop(); }
+});
+
+test('проверка, брошенная агентом, не включается в эфир сама', async () => {
+  // Короткие окна: агент «умирает» через 3 с, право на возвращение — 6 с,
+  // сторож просыпается раз в секунду.
+  const s = await boot({
+    DEEP_ALIVE_MS: '3000', DEEP_JOB_MAX_MS: '6000', DEEP_WATCH_MS: '1000'
+  });
+  try {
+    await s.api('/api/settings', {
+      method: 'POST', body: JSON.stringify({ cooldownSec: 0, requireModeration: false })
+    }, s.cookie);
+    await s.api('/api/queue', {
+      method: 'POST', body: JSON.stringify({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' })
+    }, s.cookie);
+    // Агент забирает ролик и пропадает (пингов больше нет).
+    let job = null;
+    for (let i = 0; i < 40; i++) {
+      const r = await s.botGet('/api/deep/next');
+      if (r.body && r.body.item) { job = r.body.item; break; }
+      await sleep(250);
+    }
+    assert.ok(job, 'агент должен получить работу');
+
+    // Ждём дольше окна живости и права на возвращение.
+    const deadline = Date.now() + 12000;
+    let item = null;
+    while (Date.now() < deadline) {
+      const r = await s.api('/api/queue', {}, s.cookie);
+      assert.notEqual(r.body.now && r.body.now.id, job.id,
+        'брошенный на проверке ролик не должен сам включиться');
+      const all = [...(r.body.queue || []), ...(r.body.pending || [])];
+      item = all.find(x => x.id === job.id) || null;
+      if (item && item.needsReview === 'deep') break;
+      await sleep(300);
+    }
+    assert.ok(item, 'трек должен остаться в очереди');
+    assert.equal(item.needsReview, 'deep',
+      'после истечения срока проверка должна уйти владельцу на ручное решение');
+    assert.notEqual(item.status, 'playing');
   } finally { s.stop(); }
 });
