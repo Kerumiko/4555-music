@@ -510,6 +510,9 @@ app.get('/app', (req, res) => {
   sendHtml(res, 'app.html');
 });
 app.get('/order', (req, res) => sendHtml(res, 'order.html'));
+// Юридические страницы для проверки расширения Twitch (EULA и политика).
+app.get('/legal/eula', (req, res) => res.sendFile(path.join(__dirname, 'public', 'legal', 'eula.html')));
+app.get('/legal/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public', 'legal', 'privacy.html')));
 
 // плеер для OBS и браузера: ключ передаётся в URL OBS (?key=...),
 // либо подтверждается по сессии владельца в браузере (см. playerAuth).
