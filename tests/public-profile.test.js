@@ -210,6 +210,9 @@ test('поиск по нику, магазин и история заказов 
   assert.match(shopHtml, /data-open="rating"/);
   assert.match(shopHtml, /data-open="frames"/);
   assert.match(shopHtml, /id="shopSheet"/);
+  assert.ok(!shopHtml.includes('id="shopChannel"'), 'поиск по нику не должен быть внутри карточки');
+  assert.ok(!shopHtml.includes('id="shopPreview"'), 'кнопка поиска не должна быть внутри карточки');
+  assert.match(shopHtml, /id="widgetUrl"/);
   assert.ok(!shopHtml.includes('card dev-card'), 'редактор стилей — часть карточки рейтинга');
   const ratingAt = shopHtml.indexOf('id="detail-rating"');
   const editorAt = shopHtml.indexOf('Редактор стилей');

@@ -2,10 +2,7 @@
 'use strict';
 
 const sq = new URLSearchParams(location.search);
-const sInput = $('#shopChannel');
 const sUrl = $('#widgetUrl');
-const sFrame = $('#shopFrame');
-const sDemo = $('#demoBoard');
 const sheet = $('#shopSheet');
 const details = { rating: $('#detail-rating'), frames: $('#detail-frames') };
 let me = null;
@@ -24,38 +21,14 @@ function widgetLink(name) {
   return name ? base + '?channel=' + encodeURIComponent(name) + '&theme=dark' : base;
 }
 
-function showChannel(name, preview) {
-  const clean = String(name || '').trim().replace(/^@/, '').slice(0, 40);
-  sInput.value = clean;
-  sUrl.value = widgetLink(clean);
-  if (clean && preview) {
-    sFrame.src = widgetLink(clean) + '&bg=transparent';
-    sFrame.hidden = false;
-    sDemo.hidden = true;
-  } else {
-    sFrame.hidden = true;
-    sFrame.removeAttribute('src');
-    sDemo.hidden = false;
-  }
+function setWidgetLink() {
+  const name = me && me.user && me.user.accountType === 'streamer'
+    ? (me.user.channel || me.user.username || '')
+    : '';
+  sUrl.value = widgetLink(name);
 }
 
-function saveChannel(name) {
-  const url = new URL(location.href);
-  if (name) url.searchParams.set('channel', name);
-  else url.searchParams.delete('channel');
-  history.replaceState(null, '', url);
-}
-
-showChannel(sq.get('channel') || '', true);
-
-$('#shopPreview').addEventListener('click', () => {
-  const name = sInput.value.trim().replace(/^@/, '');
-  if (!name) { say('Введи ник канала или зрителя', true); return; }
-  showChannel(name, true);
-  saveChannel(name);
-  say('Готово — виджет ниже показывает данные этого канала');
-});
-sInput.addEventListener('keydown', e => { if (e.key === 'Enter') $('#shopPreview').click(); });
+setWidgetLink();
 
 $('#copyUrl').addEventListener('click', async () => {
   const link = sUrl.value;
@@ -113,6 +86,7 @@ async function loadRole() {
   } else {
     box.innerHTML = '<span class="soon-tag">Гость</span> Войди в кабинет как стример, чтобы подключить инструмент. <a href="/">Войти</a>';
   }
+  setWidgetLink();
 }
 
 $('#shopCats').addEventListener('click', e => {
