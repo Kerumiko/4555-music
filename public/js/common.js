@@ -83,3 +83,33 @@ function setCookie(name, value, days = 30) {
 function eraseCookie(name) {
   document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; SameSite=Lax`;
 }
+
+/* Публичный поиск по нику: работает на странице заказа и в профиле.
+   Показывает только имена и счётчики, в результатах — ссылки на профили. */
+function initNickSearch() {
+  const input = document.getElementById('findName');
+  const box = document.getElementById('findResults');
+  if (!input || !box) return;
+  let timer = null;
+  const render = d => {
+    const channels = Array.isArray(d.channels) ? d.channels : [];
+    const viewers = Array.isArray(d.viewers) ? d.viewers : [];
+    const link = (x, kind) => `<a class="search-hit" href="/p/${encodeURIComponent(x.name)}">` +
+      `<span>${esc(x.name)}</span><span class="muted">${kind === 'streamer' ? 'стример' : 'зритель'} · ${Number(x.orders) || 0} зак.</span></a>`;
+    box.innerHTML = (channels.length || viewers.length)
+      ? channels.map(x => link(x, x.accountType || 'viewer')).join('') +
+        viewers.map(x => link(x, 'viewer')).join('')
+      : '<div class="muted search-empty">Ничего не найдено</div>';
+  };
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    timer = setTimeout(async () => {
+      try {
+        const r = await fetch('/api/public/search?q=' + encodeURIComponent(q), { cache: 'no-store' });
+        if (r.ok) render(await r.json());
+      } catch { /* сеть вернётся — следующий ввод повторит запрос */ }
+    }, 250);
+  });
+}

@@ -12,6 +12,12 @@
 <script src="/js/profile.js?v=__ASSET_VERSION__" defer></script>
 </head>
 <body class="page-order">
+<div class="card search-card">
+  <h1>Найти канал или зрителя</h1>
+  <div class="sub">По нику — публичный профиль и рейтинг заказов</div>
+  <input id="findName" placeholder="Ник, например demonesa_fox" maxlength="40" autocomplete="off">
+  <div class="search-results" id="findResults"></div>
+</div>
 <div class="card board-card profile-card">
   <div class="logo">4555</div>
   <h1 id="pName">Профиль</h1>
@@ -20,6 +26,8 @@
   <div class="p-summary" id="pSummary"></div>
   <h2 class="p-heading">Топ-треки</h2>
   <div id="pTop"><div class="lb-empty">Загрузка…</div></div>
+  <h2 class="p-heading" id="pToTitle">Где заказывал</h2>
+  <div id="pTo"><div class="lb-empty">Загрузка…</div></div>
   <h2 class="p-heading">Рейтинг</h2>
   <div class="lb-tabs" id="pTabs">
     <button type="button" class="on" data-tab="requesters">Заказы</button>
@@ -29,7 +37,7 @@
     <button type="button" data-tab="streamers">Стримеры</button>
   </div>
   <div id="pList"><div class="lb-empty">Загрузка…</div></div>
-  <div class="hint">Публичный профиль: только логины и счётчики заказов. Без почты, токенов и личных данных.</div>
+  <div class="hint">Публичный профиль: только логины и счётчики заказов. Без почты, токенов и личных данных.<br>Хочешь такой рейтинг у себя? <a href="/shop?tool=rating">Бесплатный инструмент в магазине</a>.</div>
 </div>
 </body>
 </html>

@@ -63,7 +63,7 @@
       <button class="mi" data-go="sec-queue" data-scroll="allSettings"><svg class="ic"><use href="#i-settings"/></svg><span class="mi-t">Настройки</span></button>
       <button class="mi" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
-      <button class="mi" id="navShop" type="button" title="Магазин инструментов — скоро"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">скоро</span></button>
+      <button class="mi" id="navShop" type="button" title="Магазин инструментов — рейтинг заказов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
     <div class="side-bottom">
@@ -400,6 +400,28 @@
       </section>
 
       <section id="sec-cabinet">
+        <div class="panel">
+          <div class="admin-title" style="margin-bottom:8px">Мои заказы на каналах</div>
+          <div class="who">
+            <div class="grow">
+              <div style="font-size:15px;font-weight:500" id="myRatingPlace">Рейтинг: —</div>
+              <div class="muted" id="myRatingHint">Публичный профиль появится после первого заказа</div>
+            </div>
+            <button class="sm" id="btnMyProfile" type="button" disabled>профиль</button>
+          </div>
+          <div class="grid mt" id="myOrderStats">
+            <div class="stat"><div class="v" id="moTotal">0</div><div class="k">заказов</div></div>
+            <div class="stat"><div class="v" id="moPlayed">0</div><div class="k">сыграно</div></div>
+            <div class="stat"><div class="v" id="moSpent">0</div><div class="k">потрачено баллов</div></div>
+            <div class="stat"><div class="v" id="moChannels">0</div><div class="k">каналов</div></div>
+          </div>
+          <div class="admin-block">
+            <div class="panel-title">По каналам</div>
+            <div class="list mt" id="myOrderChannels"><div class="empty">Загрузка…</div></div>
+          </div>
+          <div class="list mt" id="myOrders"><div class="empty">Загрузка…</div></div>
+        </div>
+
         <div class="panel">
           <div class="who">
             <div class="ava" id="avaBig">?</div>

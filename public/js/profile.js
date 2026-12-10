@@ -1,6 +1,7 @@
 /* 4555 — публичный профиль: роль, место в рейтинге, заказы, треки и баллы. */
 'use strict';
 
+initNickSearch();
 const name = decodeURIComponent(location.pathname.split('/p/')[1] || '');
 const bnum = v => Number(v) || 0;
 let tab = 'requesters';
@@ -14,6 +15,11 @@ function stat(label, value) {
   return `<div class="p-stat"><span class="p-stat-val">${esc(value)}</span>` +
     `<span class="p-stat-label">${esc(label)}</span></div>`;
 }
+
+const toRow = (i, x) =>
+  `<div class="lb-row"><span class="lb-rank">${i + 1}</span>` +
+  `<a class="lb-name" href="/p/${encodeURIComponent(x.name)}">${esc(x.name)}</a>` +
+  `<span class="lb-val">${bnum(x.orders)} зак. · ${bnum(x.points)} б.</span></div>`;
 
 function renderList() {
   if (!data) return;
@@ -44,6 +50,10 @@ function render() {
     stat('прослушано', bnum((data.requesters || []).reduce((n, x) => n + bnum(x.played), 0))) +
     stat('потрачено баллов', bnum(data.points != null ? data.points
       : (data.spenders || []).reduce((n, x) => n + bnum(x.points), 0)));
+  $('#pToTitle').textContent = streamer ? 'Где заказывал сам' : 'Где заказал';
+  const to = Array.isArray(data.to) ? data.to : [];
+  $('#pTo').innerHTML = to.length ? to.map((x, i) => toRow(i, x)).join('')
+    : '<div class="lb-empty">Пока нет данных</div>';
   const top = Array.isArray(data.tracks) ? data.tracks.slice(0, 5) : [];
   $('#pTop').innerHTML = top.length ? top.map((x, i) =>
     row(i, x.title || x.youtubeId, bnum(x.count) + ' раз')).join('')

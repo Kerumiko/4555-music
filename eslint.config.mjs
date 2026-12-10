@@ -22,6 +22,7 @@ export default [
         setCookie: 'readonly',
         eraseCookie: 'readonly',
         ApiError: 'readonly',
+        initNickSearch: 'readonly',
         // YouTube IFrame API загружается отдельным скриптом в player.html.
         YT: 'readonly'
       }

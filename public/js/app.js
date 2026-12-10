@@ -152,6 +152,65 @@ async function loadCoins(force = false) {
   catch { /* при 401 api() уже уводит на вход */ }
 }
 
+const MY_STATUS = {
+  queued: 'в очереди', pending: 'на проверке', starting: 'запускается',
+  playing: 'играет', done: 'сыграно', skipped: 'пропущен',
+  removed: 'снят', rejected: 'отклонён', failed: 'ошибка', interrupted: 'прерван'
+};
+const MY_VIA = { site: 'сайт', twitch: 'Twitch-награда', chat: 'чат', web: 'страница заказа', fallback: 'эфир' };
+
+function bindProfileButtons(box) {
+  if (!box) return;
+  box.addEventListener('click', e => {
+    const b = e.target.closest('button[data-profile]');
+    if (!b || !b.dataset.profile) return;
+    location.href = '/p/' + encodeURIComponent(b.dataset.profile);
+  });
+}
+
+async function loadMyOrders() {
+  const box = $('#myOrders');
+  if (!box) return;
+  try {
+    const d = await api('/api/my/orders');
+    const st = d.stats || {};
+    const rating = d.rating || {};
+    $('#moTotal').textContent = num(st.total);
+    $('#moPlayed').textContent = num(st.played);
+    $('#moSpent').textContent = num(st.spent);
+    $('#moChannels').textContent = num(st.channels);
+    $('#myRatingPlace').textContent = rating.place
+      ? 'Мой рейтинг: #' + num(rating.place)
+      : 'Рейтинг: —';
+    $('#myRatingHint').textContent = rating.nick
+      ? (rating.accountType === 'streamer' ? 'место среди стримеров' : 'место среди зрителей') + ' · @' + rating.nick
+      : 'Публичный профиль появится после первого заказа';
+    const profileBtn = $('#btnMyProfile');
+    profileBtn.disabled = !rating.nick;
+    profileBtn.dataset.profile = rating.nick || '';
+    const chans = $('#myOrderChannels');
+    chans.innerHTML = (d.channels || []).length ? d.channels.map(c =>
+      `<div class="li"><span class="li-t"><span class="li-n">${esc(c.name)}</span>` +
+      `<span class="li-s">${num(c.orders)} зак. · ${num(c.points)} б.</span></span>` +
+      `<button class="sm" type="button" data-profile="${esc(c.name)}">профиль</button></div>`
+    ).join('') : '<div class="empty">Пока ни одного канала</div>';
+    box.innerHTML = (d.orders || []).length ? d.orders.map(o => {
+      const when = o.createdAt ? new Date(o.createdAt).toLocaleDateString('ru-RU') : '';
+      const channel = esc(o.channel || 'канал');
+      const via = esc(MY_VIA[o.via] || o.via || 'сайт');
+      return `<div class="li"><span class="li-t"><span class="li-n">${esc(o.title)}</span>` +
+        `<span class="li-s">${channel} · ${esc(MY_STATUS[o.status] || o.status)} · ${via}` +
+        `${o.points ? ' · ' + num(o.points) + ' б.' : ''}${when ? ' · ' + when : ''}</span></span>` +
+        `<button class="sm" type="button" data-profile="${esc(o.channel || '')}">профиль</button></div>`;
+    }).join('') : '<div class="empty">Ты ещё ничего не заказывал — заказы с любого канала появятся здесь.</div>';
+  } catch {
+    box.innerHTML = '<div class="empty">Не удалось загрузить заказы</div>';
+  }
+}
+bindProfileButtons($('#myOrders'));
+bindProfileButtons($('#myOrderChannels'));
+bindProfileButtons($('#btnMyProfile'));
+
 // «5:07» — человеку понятнее, чем 307.
 function clock(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -612,11 +671,11 @@ function showTab(id) {
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
 }
-// Магазин инструментов: кнопка уже на месте, раздел ещё в разработке.
+// Магазин инструментов: бесплатный виджет рейтинга открывается всем.
 const navShop = $('#navShop');
 if (navShop) navShop.addEventListener('click', () => {
   document.body.classList.remove('menu-open');
-  toast('Магазин инструментов ещё в разработке — скоро открытие');
+  location.href = '/shop?tool=rating';
 });
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
@@ -1333,6 +1392,7 @@ async function init() {
   $('#meRole2').textContent = who;
   $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
   paintTheme();
+  loadMyOrders();
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.

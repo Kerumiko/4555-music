@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Магазин инструментов — 4555</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/theme.css?v=__ASSET_VERSION__">
+<script src="/js/common.js?v=__ASSET_VERSION__" defer></script>
+<script src="/js/shop.js?v=__ASSET_VERSION__" defer></script>
+</head>
+<body class="page-shop">
+<div class="shop-wrap">
+
+  <header class="shop-head">
+    <div>
+      <div class="shop-brand">4555</div>
+      <div class="shop-tagline">Магазин инструментов для стримеров и зрителей</div>
+    </div>
+    <a class="shop-login" href="/">Войти в кабинет</a>
+  </header>
+
+  <div class="card search-card">
+    <h1>Найти канал или зрителя</h1>
+    <div class="sub">По нику открывается публичный профиль с рейтингом заказов</div>
+    <input id="findName" placeholder="Ник, например demonesa_fox" maxlength="40" autocomplete="off">
+    <div class="search-results" id="findResults"></div>
+  </div>
+
+  <section class="card tool-card" id="rating">
+    <div class="tool-head">
+      <div class="tool-logo">#</div>
+      <div class="grow">
+        <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Инструмент · рейтинг</span></div>
+        <h1>Рейтинг заказов</h1>
+        <div class="sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете.</div>
+      </div>
+    </div>
+
+    <div class="shop-grid">
+      <div class="preview-box">
+        <div class="preview-title"><span class="dot"></span> Так выглядит виджет</div>
+        <div class="demo-board" id="demoBoard">
+          <div class="demo-top"><span class="widget-brand">4555</span><span class="widget-live on">●</span></div>
+          <h2>Рейтинг заказов</h2>
+          <div class="demo-sub">@demonesa_fox · топ-10</div>
+          <div class="demo-summary"><span><b>128</b> заказов</span><span><b>34</b> зрителя</span></div>
+          <div class="lb-row"><span class="lb-rank">1</span><span class="lb-name">тётя_мотя</span><span class="lb-val">21 зак.</span></div>
+          <div class="lb-row"><span class="lb-rank">2</span><span class="lb-name">demonesa_fox</span><span class="lb-val">14 зак.</span></div>
+          <div class="lb-row"><span class="lb-rank">3</span><span class="lb-name">enenot_</span><span class="lb-val">9 зак.</span></div>
+          <div class="demo-foot">обновляется каждые 5 секунд · 4555</div>
+        </div>
+        <iframe id="shopFrame" title="Предпросмотр виджета рейтинга" hidden></iframe>
+      </div>
+
+      <div class="setup-box">
+        <label for="shopChannel">Канал или ник</label>
+        <div class="inline">
+          <input id="shopChannel" placeholder="demonesa_fox" maxlength="40" autocomplete="off">
+          <button type="button" id="shopPreview">Показать</button>
+        </div>
+
+        <label for="widgetUrl">Ссылка на виджет</label>
+        <div class="inline">
+          <input id="widgetUrl" readonly>
+          <button type="button" id="copyUrl">Копировать</button>
+        </div>
+        <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
+
+        <div class="fact"><b>Бесплатно.</b> Оплата и подписка не нужны.</div>
+        <div class="fact"><b>Всегда актуально.</b> Данные берутся из того же рейтинга, что и на странице канала.</div>
+        <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты, токенов и балансов.</div>
+        <div class="fact"><b>Обновление раз в 5 секунд.</b> Можно поставить топ заказов, треки или баллы.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card how-card">
+    <h1>Как добавить себе на Twitch</h1>
+    <div class="steps">
+      <div class="step"><span class="step-n">1</span><div><b>Возьми ссылку</b><p>Введи свой ник выше и нажми «Копировать». Получится ссылка вида <code>/widget/rating?channel=твой_ник</code>.</p></div></div>
+      <div class="step"><span class="step-n">2</span><div><b>В описание канала</b><p>Twitch-описание умеет только текст и ссылки — вставь туда эту ссылку с подписью «Рейтинг заказов 4555». Картинкой она там не отрендерится.</p></div></div>
+      <div class="step"><span class="step-n">3</span><div><b>В панель канала</b><p>На странице канала → «Редактировать панели» → «Добавить панель» → вставь ссылку как markdown: <code>[Рейтинг заказов](ссылка)</code>. Так зрители сразу увидят кликабельный рейтинг.</p></div></div>
+      <div class="step"><span class="step-n">4</span><div><b>В OBS как источник</b><p>Источники → «+» → «Браузер» → вставь ту же ссылку, размер <code>420×520</code>. Для прозрачного фона добавь <code>&amp;bg=transparent</code>. Другой топ: <code>&amp;tab=tracks</code> или <code>&amp;tab=spenders</code>.</p></div></div>
+    </div>
+    <div class="hint">Виджет синхронизирован с приложением: заказ появился на сайте — он появится и здесь без перезапуска OBS.</div>
+  </section>
+
+  <section class="card dev-card">
+    <div class="tool-head">
+      <div class="tool-logo dim">S</div>
+      <div class="grow">
+        <div class="tool-meta"><span class="soon-tag">В разработке</span><span class="muted">Редактор стилей</span></div>
+        <h1>Оформить под свой канал</h1>
+        <div class="sub">Цвета, рамка, шрифт и свой фон появятся здесь отдельным обновлением.</div>
+      </div>
+    </div>
+    <div class="dev-grid">
+      <div class="dev-opt"><span>Акцент</span><i class="swatch acc"></i></div>
+      <div class="dev-opt"><span>Фон</span><i class="swatch bg"></i></div>
+      <div class="dev-opt"><span>Рамка</span><i class="swatch frame"></i></div>
+    </div>
+  </section>
+
+  <div class="shop-foot">4555 · инструменты для эфира · <a href="/p/demonesa_fox">пример профиля</a></div>
+</div>
+</body>
+</html>

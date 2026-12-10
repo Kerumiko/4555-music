@@ -2,6 +2,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -139,4 +140,67 @@ test('зритель без аккаунта находится по Twitch-ни
 
   const missing = await fetch(base + '/api/public/profile/nobody_here');
   assert.equal(missing.status, 404);
+});
+
+test('поиск по нику, магазин и история заказов Twitch связаны', async t => {
+  const salt = '0123456789abcdef0123456789abcdef';
+  const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');
+  const seed = {
+    users: { users: [
+      { id: 'dem_id', username: 'demonesa_site', lower: 'demonesa_site', role: 'user', provider: 'twitch',
+        accountType: 'viewer', twitchId: '777', twitchLogin: 'demonesa_fox', passHash, createdAt: 1 },
+      { id: 'enot_id', username: 'enenot_', lower: 'enenot_', role: 'user', provider: 'twitch',
+        accountType: 'streamer', twitchId: '42', twitchLogin: 'enenot_', passHash, createdAt: 1 }
+    ], sessions: [] },
+    userSettings: { enot_id: { twitch: { login: 'enenot_', broadcasterId: '42' }, publicOrders: true, rewardCost: 50 } },
+    queues: { enot_id: { items: [
+      { id: 'tw1', requester: 'Demonesa_Fox', userId: 'ch:enot_id:twitch:777', youtubeId: 'aaaaaaaaaaa',
+        title: 'Песня с канала Енота', status: 'done', via: 'twitch', paid: 0, createdAt: 1000 },
+      { id: 'web1', requester: 'Another', userId: 'ch:enot_id:twitch:999', youtubeId: 'bbbbbbbbbbb',
+        title: 'Чужой заказ', status: 'done', via: 'web', createdAt: 900 }
+    ] } }
+  };
+  const { base } = await boot(t, seed);
+
+  // Поиск находит и канал, и зрителя по текущему Twitch-логину.
+  const s1 = await (await fetch(base + '/api/public/search?q=dem')).json();
+  assert.ok([...s1.channels, ...s1.viewers].some(x => x.name.toLowerCase() === 'demonesa_fox'));
+  const s2 = await (await fetch(base + '/api/public/search?q=enen')).json();
+  assert.ok(s2.channels.some(x => x.name === 'enenot_'));
+
+  // Профиль по логину Twitch показывает, кому зритель заказывал.
+  const prof = await (await fetch(base + '/api/public/profile/demonesa_fox')).json();
+  assert.equal(prof.accountType, 'viewer');
+  assert.equal(prof.to[0].name, 'enenot_');
+  assert.equal(prof.to[0].orders, 1);
+
+  // Выкуп с аккаунта Demonesa на канале Енота находится в кабинете по twitchId.
+  const login = await fetch(base + '/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'demonesa_site', password: 'pass12345' })
+  });
+  assert.equal(login.status, 200);
+  const cookie = (login.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+  const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie } })).json();
+  assert.equal(mine.stats.total, 1);
+  assert.equal(mine.orders[0].channel, 'enenot_');
+  assert.equal(mine.orders[0].via, 'twitch');
+  assert.equal(mine.rating.nick, 'demonesa_fox');
+  assert.ok(mine.rating.place > 0);
+
+  // Магазин и виджет — публичные страницы, версия ассетов уже подставлена.
+  for (const [route, script] of [['/shop', 'shop.js'], ['/widget/rating', 'widget.js']]) {
+    const page = await fetch(base + route);
+    assert.equal(page.status, 200);
+    const html = await page.text();
+    assert.match(html, new RegExp(script.replace('.', '\\.')));
+    assert.ok(!html.includes('__ASSET_VERSION__'));
+  }
+  const shopHtml = await (await fetch(base + '/shop')).text();
+  assert.match(shopHtml, /В разработке/);
+  assert.match(shopHtml, /Рейтинг заказов/);
+  const widgetJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'widget.js'), 'utf8');
+  assert.match(widgetJs, /setInterval\(loadWidget, 5000\)/);
+  const profileJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'profile.js'), 'utf8');
+  assert.match(profileJs, /\$\('#pTo'\)/);
 });

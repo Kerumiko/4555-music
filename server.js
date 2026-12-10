@@ -70,10 +70,13 @@ async function main() {
     const all = allUsettings();
     let migrated = false;
     for (const u of db.users || []) {
-      if (u.role === 'bot' || u.accountType) continue;
+      if (u.role === 'bot') continue;
       const t = all[u.id] && all[u.id].twitch;
-      u.accountType = (u.role === 'owner' || (t && t.broadcasterId)) ? 'streamer' : 'viewer';
-      migrated = true;
+      const type = (u.role === 'owner' || (t && t.broadcasterId)) ? 'streamer' : 'viewer';
+      if (u.accountType !== type) { u.accountType = type; migrated = true; }
+      // Старые Twitch-аккаунты создавались без поля логина: он нужен, чтобы
+      // найти заказы зрителя на чужих каналах.
+      if (u.twitchId && !u.twitchLogin) { u.twitchLogin = String(u.username || '').toLowerCase(); migrated = true; }
     }
     if (migrated) saveDb();
   }
@@ -795,9 +798,15 @@ async function twitchCallback(req, res) {
       id: newId(), username: name, lower: name.toLowerCase(),
       role, provider: 'twitch',
       accountType: role === 'owner' ? 'streamer' : 'viewer',
-      twitchId: profile.id, createdAt: Date.now()
+      twitchId: profile.id, twitchLogin: profile.login || '',
+      createdAt: Date.now()
     };
     db.users.push(user);
+    saveDb();
+  } else if (profile.login && user.twitchLogin !== profile.login) {
+    // Логин Twitch мог смениться — старый заказ всё равно должен находиться
+    // по twitchId, но в поиске и кабинете показываем актуальный логин.
+    user.twitchLogin = profile.login;
     saveDb();
   }
   // Для владельца Twitch — первый фактор, TOTP — второй.
