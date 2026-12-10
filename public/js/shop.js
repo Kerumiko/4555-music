@@ -26,6 +26,8 @@ function setWidgetLink() {
     ? (me.user.channel || me.user.username || '')
     : '';
   sUrl.value = widgetLink(name);
+  const open = $('#openTwitch');
+  if (open) open.href = name ? 'https://www.twitch.tv/' + encodeURIComponent(name) : 'https://www.twitch.tv/';
 }
 
 setWidgetLink();
@@ -35,11 +37,29 @@ $('#copyUrl').addEventListener('click', async () => {
   if (!link) return;
   try {
     await navigator.clipboard.writeText(link);
-    say('Ссылка скопирована — вставляй в Twitch или OBS');
+    say('Ссылка скопирована — вставляй в OBS или панель Twitch');
   } catch {
     sUrl.select();
     document.execCommand('copy');
     say('Ссылка выделена — нажми Ctrl+C');
+  }
+});
+
+$('#copyPanel').addEventListener('click', async () => {
+  const link = sUrl.value;
+  if (!link) return;
+  const code = '[Рейтинг заказов](' + link + ')';
+  try {
+    await navigator.clipboard.writeText(code);
+    say('Код для панели скопирован — вставь его в панель Twitch');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = code;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    say('Код для панели скопирован — вставь его в панель Twitch');
   }
 });
 
@@ -105,34 +125,18 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
 
   const connect = e.target.closest('button[data-connect]');
-  const twitch = e.target.closest('button[data-twitch]');
-  if (!connect && !twitch) return;
+  if (!connect) return;
   if (!canConnect()) return;
 
-  const raw = connect ? connect.dataset.connect : twitch.dataset.twitch;
-  const id = String(raw || '').replace(/^frame:/, '');
-  const button = connect || twitch;
+  const id = String(connect.dataset.connect || '').replace(/^frame:/, '');
+  const button = connect;
   const old = button.textContent;
   button.disabled = true;
   button.textContent = 'Подключаю…';
   try {
-    const d = await api('/api/shop/connect', {
-      method: 'POST',
-      body: JSON.stringify({ id, twitch: !!twitch })
-    });
-    if (twitch && d.twitch && d.twitch.needTwitch) {
-      say('Нужно повторное подключение Twitch с правом на описание — открываю…', true);
-      location.href = '/auth/twitch?link=1';
-      return;
-    }
-    if (twitch && d.twitch && d.twitch.ok === false) {
-      say(d.twitch.error || 'Не удалось обновить описание', true);
-      button.disabled = false;
-      button.textContent = old;
-      return;
-    }
+    await api('/api/shop/connect', { method: 'POST', body: JSON.stringify({ id }) });
     button.textContent = 'Подключено';
-    say(twitch ? 'Ссылка добавлена в описание канала' : 'Инструмент подключён — он в библиотеке кабинета');
+    say('Инструмент подключён — он в библиотеке кабинета');
   } catch (err) {
     say(err.message || 'Не удалось подключить', true);
     button.disabled = false;

@@ -104,12 +104,14 @@
             <input id="widgetUrl" readonly>
             <button type="button" id="copyUrl">Копировать</button>
           </div>
-          <div class="hint" style="margin-top:6px">Ссылка подставляется автоматически — вставляй в OBS или Twitch.</div>
+          <div class="hint" style="margin-top:6px">Ссылка подставляется автоматически — вставляй в OBS или панель Twitch.</div>
 
           <div class="fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
           <div class="fact"><b>Всегда актуально.</b> Данные из того же рейтинга, что и на сайте.</div>
           <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
-          <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><button type="button" data-twitch="rating">В описание Twitch</button></div>
+          <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><button type="button" id="copyPanel">Скопировать для панели</button></div>
+          <div class="hint" style="margin-top:8px">Twitch не даёт API добавлять панели. Скопируй код и вставь в панель канала: «Редактировать панели» → «+» → «Текст».</div>
+          <div class="hint" style="margin-top:6px"><a id="openTwitch" href="https://www.twitch.tv/" target="_blank" rel="noopener">Открыть канал Twitch</a></div>
         </div>
       </div>
 
@@ -131,9 +133,8 @@
 
       <div class="steps">
         <div class="step"><span class="step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета.</p></div></div>
-        <div class="step"><span class="step-n">2</span><div><b>Автоматически в описание</b><p>Кнопка «В описание Twitch» допишет ссылку, если канал подключён с правом <code>channel:manage:broadcast</code>.</p></div></div>
-        <div class="step"><span class="step-n">3</span><div><b>В панель канала</b><p>Панели Twitch API не меняет — добавь вручную: <code>[Рейтинг заказов](ссылка)</code>.</p></div></div>
-        <div class="step"><span class="step-n">4</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
+        <div class="step"><span class="step-n">2</span><div><b>Панель на Twitch</b><p>Twitch не даёт API добавлять панели. Нажми «Скопировать для панели», открой канал → «Редактировать панели» → «+» → «Текст» → вставь код.</p></div></div>
+        <div class="step"><span class="step-n">3</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
       </div>
     </section>
 
