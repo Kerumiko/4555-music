@@ -72,6 +72,37 @@ async function identifyArtist(title, channel, transcript) {
 
 const AUDIO_MODEL = 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning';
 
+// Parakeet TDT 0.6B (multilingual, HTTP) — специализированный ASR. На
+// английской речи/пении слышит заметно точнее, чем reasoning-модель выше.
+const PARAKEET_URL = 'https://2b940e91-a70e-4483-a958-d50408b96589.invocation.api.nvcf.nvidia.com/v1/audio/transcriptions';
+
+async function parakeet(wavFiles) {
+  if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
+  const files = Array.isArray(wavFiles) ? wavFiles : [];
+  if (!files.length) return { text: '', chunks: [], engine: 'parakeet' };
+  const parts = [], chunks = [];
+  for (let i = 0; i < files.length; i++) {
+    const buf = fs.readFileSync(files[i]);
+    const fd = new FormData();
+    // Parakeet multilingual принимает BCP-47; en-US на этом эндпоинте
+    // отвечает 404, рабочий английский код — en-GB.
+    fd.append('language', 'en-GB');
+    fd.append('file', new Blob([buf], { type: 'audio/wav' }), 'audio.wav');
+    const r = await fetch(PARAKEET_URL, {
+      method: 'POST', headers: { Authorization: 'Bearer ' + KEY }, body: fd,
+      signal: AbortSignal.timeout(60000)
+    });
+    if (!r.ok) throw new Error('Parakeet ' + r.status + ': ' + (await r.text()).slice(0, 150));
+    const j = await r.json();
+    const text = String(j.text || '').trim();
+    if (text) {
+      parts.push(text);
+      chunks.push({ from: Math.round(i * 45), to: Math.round((i + 1) * 45), text: text.slice(0, 300) });
+    }
+  }
+  return { text: parts.join(' '), chunks, engine: 'parakeet' };
+}
+
 // Уши через ключ NVIDIA: omni-модель принимает аудио. У неё ответ приходит
 // в reasoning_content — достаём из него процитированную расшифровку.
 function extractSpeech(m) {
@@ -284,4 +315,4 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled 
   };
 }
 
-module.exports = { look, transcribe, checkText, identifyArtist, enabled, KEY };
+module.exports = { look, transcribe, parakeet, checkText, identifyArtist, enabled, KEY };

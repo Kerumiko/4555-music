@@ -30,7 +30,10 @@ const YT_ATTEMPTS = [
   { client: 'default', delay: 6000 },
   { client: 'mweb', delay: 7000 }
 ];
-const YT_FORMAT = 'bv*[height<=360]+ba/b[height<=360]/b';
+// 240p достаточно для проверки кадров (масштабируем до 384), но качается
+// в разы легче 360p. Предпочитаем progressive HTTPS: HLS/m3u8-варианты
+// качаются заметно медленнее и подвешивали проверку.
+const YT_FORMAT = 'bv*[height<=240][protocol^=http]+ba[protocol^=http]/bv*[height<=240]+ba/b[height<=240]/bv*[height<=360][protocol^=http]+ba/b[height<=360]/b';
 const YT_FALLBACK_FORMAT = '18/best[height<=360]/best';
 
 async function ytFetch(url, options, limits, progress = () => {}) {
@@ -259,52 +262,105 @@ function mergeFlags({ textFlags = {}, audioFlags = {}, webFlags = {}, aiFlags = 
 }
 
 // ---------- кадры и звук ----------
-async function prepare(id, duration, progress = () => {}, dir = null) {
+// Превью-кадры YouTube: обложка + hq1/hq2/hq3 — это разные кадры из ролика
+// (0%, 25%, 50%, 75%). Дают картинку без скачивания всего видео.
+async function fetchThumbs(id, work) {
+  const names = ['hqdefault', 'hq1', 'hq2', 'hq3', 'maxresdefault'];
+  const got = [];
+  await Promise.all(names.map(async n => {
+    try {
+      const r = await fetch(`https://i.ytimg.com/vi/${id}/${n}.jpg`, { signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length < 3000) return;
+      got.push({ n, buf });
+    } catch {}
+  }));
+  got.sort((a, b) => names.indexOf(a.n) - names.indexOf(b.n));
+  got.forEach((x, i) => {
+    fs.writeFileSync(path.join(work, 'frames', `f_${String(i + 1).padStart(5, '0')}.jpg`), x.buf);
+  });
+  return got.length;
+}
+
+async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
+  const duration = Number(meta && meta.duration) || 0;
   const dst = dir || path.join(WORK, id);
   const work = dst;
   fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
-  const src = path.join(work, 'src.mp4');
-  progress('download');
-  await ytFetch('https://youtu.be/' + id, {
-    // 144p есть не у всех роликов — тогда yt-dlp падал и трек висел.
-    format: YT_FORMAT,
-    mergeOutputFormat: 'mp4',
-    output: src,
-    ffmpegLocation: path.dirname(ffmpeg()),
-    noPlaylist: true,
-    noWarnings: true,
-    concurrentFragments: 4,
-  }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 }, progress);
-  if (!fs.existsSync(src)) {
-    const alt = fs.readdirSync(work).find(f => /^src\./.test(f));
-    if (!alt) throw new Error('не удалось скачать ролик');
-    fs.renameSync(path.join(work, alt), src);
-  }
-  progress('split');
-  const dur = Math.max(0, Number(duration) || 0);
-  const audio = path.join(work, 'audio.f32');
-  // Полная расшифровка 5 минут и 80 кадров давали проверку ~2 минуты —
-  // зрители жаловались, что трек слишком долго ждёт. По умолчанию слушаем
-  // первые 45 секунд (припев, самое показательное) и смотрим 12 кадров;
-  // DEEP_FULL_SCAN=1 включает старый exhaustive-режим для спорных роликов.
+  const dur = Math.max(0, duration);
   const full = process.env.DEEP_FULL_SCAN === '1';
+  // Звук нужен не всегда: если официальный текст песни найден, содержание
+  // уже известно и качать аудио незачем. Это главное ускорение проверки.
+  const withAudio = full || opts.audio !== false;
   const listenSec = Math.min(full ? 300 : 45, Math.max(1, Math.ceil(dur) || 45));
-  await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 150000 });
-  // Для облачного слуха режем звук на минутные куски в WAV.
-  const wavs = [];
-  if (nv.enabled()) {
-    const secs = listenSec;
-    for (let at = 0; at < secs; at += 45) {
-      const wav = path.join(work, `audio_${at}.wav`);
-      await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
-      wavs.push(wav);
+  const audio = path.join(work, 'audio.f32');
+  let src = '';
+
+  if (full) {
+    // Полный режим для спорных роликов: всё видео + кадры по нему.
+    src = path.join(work, 'src.mp4');
+    progress('download');
+    await ytFetch('https://youtu.be/' + id, {
+      format: YT_FORMAT,
+      mergeOutputFormat: 'mp4',
+      output: src,
+      ffmpegLocation: path.dirname(ffmpeg()),
+      noPlaylist: true, noWarnings: true, concurrentFragments: 8,
+    }, { timeout: 120000, maxBuffer: 32 * 1024 * 1024 }, progress);
+    if (!fs.existsSync(src)) {
+      const alt = fs.readdirSync(work).find(f => /^src\./.test(f));
+      if (!alt) throw new Error('не удалось скачать ролик');
+      fs.renameSync(path.join(work, alt), src);
+    }
+  } else {
+    // Быстрый режим: без видео. Звук качаем только если он реально нужен
+    // (нет официального текста песни или включён DEEP_AUDIO=1).
+    if (withAudio) {
+      progress('download');
+      const outBase = path.join(work, 'audio.src');
+      await ytFetch('https://youtu.be/' + id, {
+        format: 'bestaudio[protocol^=http]/bestaudio/best',
+        output: outBase,
+        ffmpegLocation: path.dirname(ffmpeg()),
+        noPlaylist: true, noWarnings: true, concurrentFragments: 8,
+        downloadSections: `*0-${listenSec}`,
+        forceKeyframesAtCuts: true,
+      }, { timeout: 90000, maxBuffer: 16 * 1024 * 1024 }, progress);
+      if (fs.existsSync(outBase)) src = outBase;
+      else {
+        const alt = fs.readdirSync(work).find(f => /^audio\.src\./.test(f));
+        if (alt) src = path.join(work, alt);
+      }
+      if (!src) throw new Error('не удалось скачать звук');
     }
   }
-  // Чаще кадры = меньше шанса пропустить короткий кадр с кровью/насилием.
-  const maxFrames = full ? 80 : 12;
-  const interval = Math.min(full ? 10 : 12, Math.max(full ? 2.5 : 4, dur > 0 ? dur / maxFrames : 3));
-  await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
+
+  progress('split');
+  const wavs = [];
+  if (withAudio) {
+    await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src, '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+    // Для облачного слуха режем звук на куски в WAV.
+    if (nv.enabled()) {
+      for (let at = 0; at < listenSec; at += 45) {
+        const wav = path.join(work, `audio_${at}.wav`);
+        await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio, '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+        wavs.push(wav);
+      }
+    }
+  }
+
+  let interval = 0;
+  if (full) {
+    const maxFrames = 80;
+    interval = Math.min(10, Math.max(2.5, dur > 0 ? dur / maxFrames : 3));
+    await run(['-nostdin', '-y', '-i', src, '-vf', `fps=1/${interval},scale=384:-2`, '-q:v', '4', path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
+  } else {
+    await fetchThumbs(id, work);
+    // hqdefault=0%, hq1=25%, hq2=50%, hq3=75%.
+    interval = dur > 0 ? dur / 4 : 0;
+  }
   return {
     dir: work, src, audio, wavs, interval,
     audioTruncated: dur > listenSec,
@@ -322,9 +378,20 @@ let _asr = null, _clip = null;
 // переопределить: DEEP_ASR_MODEL=whisper-base / whisper-small / whisper-tiny.
 const ASR_MODEL = String(process.env.DEEP_ASR_MODEL || 'whisper-small').trim();
 
-async function transcribe(audioPath, wavFiles) {
+async function transcribe(audioPath, wavFiles, meta = {}) {
   // Слух через ключ NVIDIA; локальный whisper остаётся запасным вариантом.
   if (nv.enabled() && wavFiles && wavFiles.length) {
+    // Английская (латиница) песня — сначала специализированный Parakeet:
+    // на английской речи он точнее reasoning-модели omni. Если он не ответил
+    // или вернул пустоту, откатываемся на прежний слух.
+    const title = String(meta.title || '');
+    const latin = /[A-Za-z]/.test(title) && !/[А-Яа-яЁё]/.test(title);
+    if (latin) {
+      try {
+        const r = await nv.parakeet(wavFiles);
+        if (String(r.text || '').trim().length > 20) return r;
+      } catch {}
+    }
     try { return await nv.transcribe(wavFiles); } catch {}
   }
   const { pipeline, env, modelPath } = require('./transformers.cjs');
@@ -585,26 +652,34 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const meta = await ytFetch('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
-  // Текст песни тянем параллельно со скачиванием — он не зависит от аудио.
-  const lyricsP = fetchLyrics(meta).catch(() => '');
-  const pre = await timed('download', () => prepare(id, meta.duration, onProgress, workDir));
+  // Официальный текст песни — точные слова вместо «на слух». Если он найден,
+  // звук можно вообще не качать: содержание песни уже известно.
+  const lyrics = await fetchLyrics(meta).catch(() => '');
+  const needAudio = process.env.DEEP_FULL_SCAN === '1' || process.env.DEEP_AUDIO === '1' || !lyrics;
+  const pre = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: needAudio }));
   // Уши и глаза запускаем одновременно — итог по времени = самое долгое.
   onProgress('verify');
-  let earsReady = false;
+  let earsReady = !needAudio;
   const [heard, seen] = await Promise.all([
-    timed('ears', async () => {
-      const r = await transcribe(pre.audio, pre.wavs);
-      earsReady = true;
-      return r;
-    }),
-    // Глаза: облако NVIDIA (24 кадра за ~10 секунд). Если ключа нет или
-    // облако недоступно — локальный CLIP как запасной вариант.
+    needAudio
+      ? timed('ears', async () => {
+          const r = await transcribe(pre.audio, pre.wavs, meta);
+          earsReady = true;
+          return r;
+        })
+      : Promise.resolve({ text: '', chunks: [] }),
+    // Глаза: облако NVIDIA. Модель иногда отвечает десятки секунд — ставим
+    // жёсткий лимит, после которого смотрим локальным CLIP, чтобы заказ не ждал.
     timed('eyes', async () => {
       let seen = null;
+      const cap = Math.max(3000, Number(process.env.DEEP_EYES_TIMEOUT || 12) * 1000);
       try {
         if (!nv.enabled()) throw new Error('нет ключа');
-        seen = await nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
-          (i, total) => onProgress('eyes', i, total), disabled);
+        seen = await Promise.race([
+          nv.look(path.join(pre.dir, 'frames'), pre.frames, pre.interval,
+            (i, total) => onProgress('eyes', i, total), disabled),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('NVIDIA vision timeout')), cap))
+        ]);
         // Облако могло вернуть ошибку по части batch-ей — раньше она молча
         // превращалась в «чистые кадры». Такой ответ не считаем проверкой.
         if (seen.error) throw new Error(seen.error);
@@ -616,15 +691,12 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
           (i, total) => onProgress('eyes', i, total), pre.interval);
         seen = { ...seen, fallback: 'clip', visionError: msg };
       }
-      // Кадры закончились, а речь ещё распознаётся — показываем этот этап,
-      // иначе в панели висит «смотрю кадры 40/40» и кажется, что всё зависло.
       if (!earsReady) onProgress('ears');
       return seen;
     })
   ]);
   // Разрешённые владельцем категории выкидываем из кадров в любом случае.
   for (const cat of disabled) if (seen && seen.hits) delete seen.hits[cat];
-  const lyrics = await lyricsP;
   onProgress('internet');
   // Раньше смотрели только канал, и то один раз. Теперь параллельно
   // проверяем канал и название, плюс исполнителя, найденного по тексту песни.
