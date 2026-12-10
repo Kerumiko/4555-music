@@ -136,14 +136,21 @@ async function worker(n) {
       clearInterval(beat);
       if (res.error) throw new Error(res.error);
       log(`${tag} итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
-      await api('/api/deep/result', {
-        method: 'POST',
-        body: JSON.stringify({
-          id: job.id, token: job.token, youtubeId: job.youtubeId,
-          verdict: res.verdict, reasons: res.reasons || [],
-          frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
-        })
-      });
+      // Заказ могли одобрить/снять вручную, пока шла проверка. Тогда сервер
+      // ответит 404 — это НЕ сбой проверки, повторять досмотр не нужно.
+      try {
+        await api('/api/deep/result', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: job.id, token: job.token, youtubeId: job.youtubeId,
+            verdict: res.verdict, reasons: res.reasons || [],
+            frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
+          })
+        });
+      } catch (e) {
+        if (!/HTTP 404/.test(String(e && e.message || ''))) throw e;
+        log(`${tag} ${job.youtubeId}: заказ уже обработан вручную, результат не нужен`);
+      }
     } catch (e) {
       clearInterval(beat);
       const raw = String(e.message || '');
