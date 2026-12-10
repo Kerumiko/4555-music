@@ -905,13 +905,12 @@ body.page-shop .tool-logo {
   color: #fff; font-size: 22px; font-weight: 650;
 }
 body.page-shop .tool-logo.dim { background: var(--surface-2); color: var(--dim); border: 1px solid var(--line); }
-body.page-shop .tool-logo.supa { background: linear-gradient(180deg, #3ecf8e, #1f9d68); }
 body.page-shop .tool-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
 body.page-shop .tool-meta .muted { font-size: 12px; }
-body.page-shop .free, body.page-shop .connected, body.page-shop .soon-tag {
+body.page-shop .free, body.page-shop .soon-tag {
   padding: 4px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
 }
-body.page-shop .free, body.page-shop .connected { background: var(--ok-soft); color: var(--ok); }
+body.page-shop .free { background: var(--ok-soft); color: var(--ok); }
 body.page-shop .soon-tag { background: var(--warn-soft); color: var(--warn); }
 body.page-shop .shop-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
 body.page-shop .preview-box, body.page-shop .setup-box { min-width: 0; }

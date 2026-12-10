@@ -29,7 +29,6 @@
     <button type="button" class="on" data-cat="all">Все</button>
     <button type="button" data-cat="widget">Виджеты</button>
     <button type="button" data-cat="frame">Рамки плеера</button>
-    <button type="button" data-cat="infra">Инфраструктура</button>
   </div>
   <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
 
@@ -128,24 +127,6 @@
       <div class="step"><span class="step-n">4</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → та же ссылка, размер <code>420×520</code>. Для прозрачного фона <code>&amp;bg=transparent</code>, другой топ — <code>&amp;tab=tracks</code>.</p></div></div>
     </div>
     <div class="hint">Ссылка синхронизирована с сайтом: заказ появился в очереди — он появится и в виджете без перезапуска OBS.</div>
-  </section>
-
-  <section class="card tool-card" data-cat="infra" id="supabase">
-    <div class="tool-head">
-      <div class="tool-logo supa">S</div>
-      <div class="grow">
-        <div class="tool-meta"><span class="connected">Подключено</span><span class="muted">Инфраструктура · база</span></div>
-        <h1>Supabase — база и хранилище</h1>
-        <div class="sub">Держит состояние очереди, сессии и кадры проверки. Стримерам и зрителям настраивать ничего не нужно — это про устройство сайта.</div>
-      </div>
-      <a class="shop-login" href="https://supabase.com/dashboard" target="_blank" rel="noopener">Дашборд</a>
-    </div>
-    <div class="steps">
-      <div class="step"><span class="step-n">1</span><div><b>Проект</b><p>Создай проект Supabase и возьми Project URL и service_role key в Project Settings → API. Ключ не публикуй.</p></div></div>
-      <div class="step"><span class="step-n">2</span><div><b>Переменные</b><p>В Render и Worker задай <code>SUPABASE_URL</code> и <code>SUPABASE_SERVICE_ROLE_KEY</code>. Для кадров создай публичный бакет <code>frames</code>.</p></div></div>
-      <div class="step"><span class="step-n">3</span><div><b>Таблицы</b><p>Один раз запусти <code>node tools/setup-supabase-tables.cjs</code> с <code>SUPABASE_ACCESS_TOKEN</code> и <code>SUPABASE_PROJECT_REF</code>.</p></div></div>
-      <div class="step"><span class="step-n">4</span><div><b>Проверка</b><p>После деплоя открой <code>/api/health</code> — поле <code>save</code> покажет последнюю запись.</p></div></div>
-    </div>
   </section>
 
   <section class="card dev-card" data-cat="widget">

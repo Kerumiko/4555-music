@@ -199,9 +199,10 @@ test('поиск по нику, магазин и история заказов 
   const shopHtml = await (await fetch(base + '/shop')).text();
   assert.match(shopHtml, /В разработке/);
   assert.match(shopHtml, /Рейтинг заказов/);
-  assert.match(shopHtml, /Supabase/);
-  assert.match(shopHtml, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.match(shopHtml, /<code>frames<\/code>/);
+  assert.ok(!/Supabase/.test(shopHtml), 'база — внутренняя часть сайта, не товар магазина');
+  assert.ok(!shopHtml.includes('SUPABASE_SERVICE_ROLE_KEY'));
+  assert.ok(!shopHtml.includes('data-cat="infra"'));
+  assert.match(shopHtml, /Редактор стилей/);
   assert.match(shopHtml, /data-cat="widget"/);
   assert.match(shopHtml, /data-cat="frame"/);
   assert.match(shopHtml, /data-connect="rating"/);
@@ -209,6 +210,8 @@ test('поиск по нику, магазин и история заказов 
   const catalog = await (await fetch(base + '/api/shop/catalog')).json();
   assert.ok(catalog.items.some(x => x.id === 'rating' && x.free === true));
   assert.ok(catalog.items.some(x => x.id === 'enot' && x.exclusive === true));
+  assert.ok(catalog.items.every(x => x.kind === 'widget' || x.kind === 'frame'));
+  assert.ok(!catalog.items.some(x => x.id === 'supabase'));
   const searchPage = await fetch(base + '/search');
   assert.equal(searchPage.status, 200);
   assert.match(await searchPage.text(), /search\.js/);
