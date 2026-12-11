@@ -18,7 +18,7 @@ Write-Host '=== 4555 start ==='
 # сервер (перезапускаем только если он не отвечает)
 $up = $false
 try {
-  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/queue' -UseBasicParsing -TimeoutSec 5
+  $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 5
   $up = $r.StatusCode -eq 200
 } catch {}
 if (-not $up) {
@@ -37,7 +37,7 @@ $toml = Get-Content $wrangler -Raw
 $origin = ([regex]::Match($toml, 'ORIGIN\s*=\s*"([^"]*)"')).Groups[1].Value
 $tunnelOk = $false
 if ($origin) {
-  try { $tunnelOk = (Invoke-WebRequest -Uri "$origin/api/queue" -UseBasicParsing -TimeoutSec 8).StatusCode -eq 200 } catch {}
+  try { $tunnelOk = (Invoke-WebRequest -Uri "$origin/api/health" -UseBasicParsing -TimeoutSec 8).StatusCode -eq 200 } catch {}
 }
 if ($tunnelOk) {
   Write-Host "tunnel alive: $origin"
@@ -70,6 +70,6 @@ if ($tunnelOk) {
 
 Start-Sleep -Seconds 2
 try {
-  $r = Invoke-WebRequest -Uri 'https://my-site.erikassov00.workers.dev/api/queue' -UseBasicParsing -TimeoutSec 15
+  $r = Invoke-WebRequest -Uri 'https://my-site.erikassov00.workers.dev/api/health' -UseBasicParsing -TimeoutSec 15
   Write-Host "OK https://my-site.erikassov00.workers.dev  HTTP $($r.StatusCode)"
 } catch { Write-Host "Check failed: $($_.Exception.Message)" }

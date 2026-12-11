@@ -28,3 +28,14 @@ data/brain.db*
 
 # Бэкапы задеплоенных Worker-скриптов и разовые скрипты деплоя
 .deploy-backup/
+
+# В корне репозитория — только код. Скриншоты, модели и прочие разовые
+# артефакты живут вне проекта (C:/Users/Angel/WorkBuddy AI/Claw/output).
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.moc3
+/*.model3.json
+/*.psd
+/*.zip

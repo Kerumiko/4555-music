@@ -22,14 +22,14 @@ function Log($msg) {
 
 function LocalOk {
   try {
-    $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/queue' -UseBasicParsing -TimeoutSec 6
+    $r = Invoke-WebRequest -Uri 'http://127.0.0.1:3000/api/health' -UseBasicParsing -TimeoutSec 6
     return $r.StatusCode -eq 200
   } catch { return $false }
 }
 
 function UrlOk($u) {
   try {
-    $r = Invoke-WebRequest -Uri "$u/api/queue" -UseBasicParsing -TimeoutSec 12
+    $r = Invoke-WebRequest -Uri "$u/api/health" -UseBasicParsing -TimeoutSec 12
     return $r.StatusCode -eq 200
   } catch { return $false }
 }
