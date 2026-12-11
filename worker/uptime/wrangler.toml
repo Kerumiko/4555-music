@@ -1,0 +1,21 @@
+# Внешний uptime-монитор 4555: Cron Trigger Cloudflare пингует Render каждые
+# 5 минут, чтобы бесплатный инстанс не засыпал, и ведёт короткую историю сбоев.
+# Отдельный Worker, чтобы не трогать боевой 4555-site (прокси + состояние).
+name = "4555-uptime"
+main = "index.js"
+compatibility_date = "2026-01-01"
+account_id = "ba4d7abf55e880bfca10519366b8aad5"
+workers_dev = true
+
+[triggers]
+# Минимальный шаг у Cloudflare — 1 минута; 5 хватает: Render засыпает через ~15.
+crons = ["*/5 * * * *"]
+
+[vars]
+ORIGIN = "https://four555-music.onrender.com"
+
+# Тот же namespace, что у 4555-site: ключи uptime:* не пересекаются с app:*,
+# sess:* и kv*. Записи только при смене состояния и раз в час — лимит KV 1000/сутки.
+[[kv_namespaces]]
+binding = "UPTIME"
+id = "234e1a636ebb4f2a88afb2c5a33c7204"
