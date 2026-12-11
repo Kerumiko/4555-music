@@ -11,7 +11,10 @@ process.env.USE_LOCAL_STATE = '1';
 process.env.STATE_URL = '';
 process.env.STATE_KEY = '';
 
-const { isMusicRedemption } = require('../lib/twitch-rewards');
+const rewards = require('../lib/twitch-rewards');
+const { isMusicRedemption } = rewards;
+const queue = require('../lib/queue');
+const store = require('../lib/store-cloud');
 
 test('награда по id принимается', () => {
   assert.equal(isMusicRedemption({
@@ -50,4 +53,46 @@ test('пока награда не настроена, принимается т
   assert.equal(isMusicRedemption({
     wantId: '', wantName: '', evId: 'x', evName: 'вкусняшки', input: 'просто текст'
   }), false);
+});
+
+test('EventSub redemption закреплён за каналом своего websocket', () => {
+  for (const [userKey, broadcasterId] of [['redeem-a', 'same-channel'], ['redeem-b', 'same-channel']]) {
+    queue.settingsFor(userKey).twitch = { broadcasterId, login: userKey };
+  }
+  store.set('secrets', {
+    'redeem-a': { accessToken: 'test-token-a' },
+    'redeem-b': { accessToken: 'test-token-b' }
+  });
+
+  assert.equal(rewards.channelByBroadcaster('same-channel', 'redeem-b').userKey, 'redeem-b');
+  assert.equal(rewards.channelByBroadcaster('some-other-channel', 'redeem-b'), null);
+});
+
+test('неудачный возврат CANCELED остаётся сохранён для повтора', async () => {
+  queue.settingsFor('redeem-refund').twitch = { broadcasterId: 'refund-channel' };
+  store.set('secrets', { 'redeem-refund': { accessToken: 'test-token' } });
+  rewards.registerRedemption('refund-item', 'refund-event', 'refund-reward', 'redeem-refund', 'viewer');
+
+  const originalFetch = global.fetch;
+  let attempts = 0;
+  global.fetch = async () => {
+    attempts++;
+    return { ok: false, status: 503 };
+  };
+  try {
+    assert.equal(await rewards.resolveRedemption('refund-item', 'CANCELED'), false);
+    assert.equal(attempts, 3, 'CANCELED retries transient Twitch failures');
+    const saved = store.get('redemptions', {})['refund-item'];
+    assert.equal(saved.id, 'refund-event');
+    assert.equal(saved.status, 'CANCELED');
+    assert.equal(saved.userKey, 'redeem-refund');
+
+    global.fetch = async () => ({ ok: true, status: 204 });
+    assert.equal(await rewards.resolveRedemption('refund-item', 'CANCELED'), true,
+      'saved CANCELED status can succeed on a later retry');
+    assert.equal(store.get('redemptions', {})['refund-item'], undefined,
+      'confirmed Twitch status clears the pending record');
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
