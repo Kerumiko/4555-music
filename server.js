@@ -489,6 +489,12 @@ app.get('/frames/custom/:file', async (req, res) => {
     const buf = await frameStorage.fetchFrame(m[1], m[2]);
     if (!buf) return res.status(404).end();
     res.set('Content-Type', frameStorage.mimeForExt(m[2]));
+    // Пользовательские SVG — активный XML-документ. Изолируем его от origin
+    // кабинета, чтобы загруженная картинка не могла выполнять same-origin JS.
+    if (/^svg$/i.test(m[2])) {
+      res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
+      res.set('Content-Disposition', 'inline; filename="frame.svg"');
+    }
     res.set('Cache-Control', 'public, max-age=31536000, immutable');
     res.send(buf);
   } catch {
