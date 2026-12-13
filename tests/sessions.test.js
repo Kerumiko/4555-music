@@ -16,6 +16,11 @@ const freePort = () => new Promise(r => {
   s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => r(p)); });
 });
 
+const waitExit = child => new Promise(resolve => {
+  if (child.exitCode !== null || child.signalCode !== null) return resolve();
+  child.once('exit', () => resolve());
+});
+
 async function boot(stateFile, port) {
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
@@ -27,9 +32,23 @@ async function boot(stateFile, port) {
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
-  for (let i = 0; i < 80; i++) {
-    try { const r = await fetch(`http://127.0.0.1:${port}/api/health`); if (r.ok) break; } catch {}
-    await sleep(150);
+  let err = '';
+  child.stderr.on('data', d => { err = (err + d).slice(-2000); });
+  // Под общей нагрузкой (полный npm test) старт сервера может занять больше
+  // 12 секунд. Ждём до 40 с и падаем с понятной причиной, а не с ECONNREFUSED
+  // на случайном порту.
+  let ready = false;
+  for (let i = 0; i < 200 && !ready; i++) {
+    if (child.exitCode !== null) break;
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/api/health`);
+      if (r.ok) ready = true;
+    } catch {}
+    if (!ready) await sleep(200);
+  }
+  if (!ready) {
+    try { child.kill('SIGKILL'); } catch {}
+    throw new Error(`server.js не поднялся на порту ${port} за 40с. stderr: ${err.trim() || '(пусто)'}`);
   }
   return child;
 }
@@ -57,6 +76,7 @@ test('sessions live in sess:<hash> keys and survive a process restart', async ()
       'users document must not store the session array');
 
     child.kill('SIGKILL');
+    await waitExit(child);
     child = await boot(stateFile, port);
     const me = await fetch(`http://127.0.0.1:${port}/api/auth/me`, { headers: { cookie } });
     assert.equal(me.status, 200, 'cookie must survive a restart');
