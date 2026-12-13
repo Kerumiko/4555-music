@@ -152,6 +152,11 @@ test('скип/ошибка возвращают баллы, FULFILLED — то�
     'only a fully played track may be FULFILLED');
   assert.match(t, /const onTrackFailed = \(ctx, id\) => resolveRedemption\(id, 'CANCELED'\);/,
     'skipped track must be CANCELED');
+  // Награда-скип за баллы обрабатывается ДО музыкальной и не попадает в очередь.
+  assert.match(t, /if \(isSkipRedemption\(\{[\s\S]{0,220}await handleSkipRedemption\(userKey, event\);[\s\S]{0,40}return;/,
+    'skip redemption must be routed before the music check');
+  assert.match(t, /try \{ await ensureSkipReward\(userKey, true\); \}/,
+    'reward sync must create/update the skip reward');
 });
 
 test('worker exposes only session keys on the per-key KV route', () => {

@@ -12,7 +12,7 @@ process.env.STATE_URL = '';
 process.env.STATE_KEY = '';
 
 const rewards = require('../lib/twitch-rewards');
-const { isMusicRedemption } = rewards;
+const { isMusicRedemption, isSkipRedemption } = rewards;
 const queue = require('../lib/queue');
 const store = require('../lib/store-cloud');
 
@@ -53,6 +53,23 @@ test('пока награда не настроена, принимается т
   assert.equal(isMusicRedemption({
     wantId: '', wantName: '', evId: 'x', evName: 'вкусняшки', input: 'просто текст'
   }), false);
+});
+
+test('скип-награда матчится по id или точному названию, но не путается с музыкой', () => {
+  assert.equal(isSkipRedemption({
+    skipId: 'skip-id', skipName: 'скип трека',
+    evId: 'skip-id', evName: 'Скип трека'
+  }), true);
+  assert.equal(isSkipRedemption({
+    skipId: 'old-id', skipName: 'скип трека',
+    evId: 'new-id', evName: 'СКИП ТРЕКА'
+  }), true);
+  assert.equal(isSkipRedemption({
+    skipId: 'skip-id', skipName: 'скип трека',
+    evId: 'music-id', evName: 'Заказать музыку'
+  }), false);
+  // Пустое имя не должно совпадать с пустым событием.
+  assert.equal(isSkipRedemption({ skipId: '', skipName: '', evId: '', evName: '' }), false);
 });
 
 test('EventSub redemption закреплён за каналом своего websocket', () => {

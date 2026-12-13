@@ -587,6 +587,9 @@ function render(s) {
     }
     setField('#rewardName', s.settings.rewardName || '');
     setField('#rewardCost', s.settings.rewardCost || 100);
+    setField('#skipRewardName', s.settings.skipRewardName || 'Скип трека');
+    setField('#skipRewardCost', s.settings.skipRewardCost ?? 300);
+    setCheck('#skipRewardEnabled', s.settings.skipRewardEnabled !== false);
     setField('#setCooldown', s.settings.cooldownSec ?? 10);
     setField('#setMaxQueue', s.settings.maxQueue ?? 50);
     setCheck('#setDuplicates', s.settings.allowDuplicates);
@@ -787,6 +790,23 @@ $('#rewardForm').addEventListener('submit', e => {
       })
     });
     toast('Настройки баллов сохранены и отправлены в Twitch');
+    scheduleLoad();
+  });
+});
+
+$('#skipRewardForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/rewards/settings', {
+      method: 'POST',
+      body: JSON.stringify({
+        skipRewardEnabled: $('#skipRewardEnabled').checked,
+        skipRewardName: $('#skipRewardName').value.trim(),
+        skipRewardCost: Number($('#skipRewardCost').value),
+        sync: true
+      })
+    });
+    toast('Награда «Скип трека» сохранена и отправлена в Twitch');
     scheduleLoad();
   });
 });

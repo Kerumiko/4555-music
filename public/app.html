@@ -222,6 +222,13 @@
               <button class="primary" type="submit">Сохранить</button>
               <button type="button" class="sm" id="btnRewardSync" title="Обновить награду в Twitch"><svg class="ic"><use href="#i-refresh"/></svg>Синхр.</button>
             </form>
+            <form class="row end mt" id="skipRewardForm" style="border-top:1px solid rgba(255,255,255,.08);padding-top:12px;margin-top:12px">
+              <label class="field check" style="flex:0 0 auto"><input id="skipRewardEnabled" type="checkbox"><span class="check-txt">Награда «Скип трека»</span></label>
+              <label class="field" style="flex:2 1 180px">Название<input id="skipRewardName" placeholder="Скип трека" maxlength="45"></label>
+              <label class="field" style="flex:1 1 120px">Цена, баллов<input id="skipRewardCost" type="number" min="1" max="100000" placeholder="300"></label>
+              <button class="primary" type="submit">Сохранить</button>
+            </form>
+            <div class="hint">Зритель тратит баллы канала и снимает текущий трек. Создаётся кнопкой «Синхр.» вместе с музыкальной наградой.</div>
           </div>
         </div>
 
