@@ -76,6 +76,18 @@ test('revoked bot key from env is replaced with a fresh one', async () => {
   } finally { s.stop(); }
 });
 
+test('public test bot key is revoked even from KV', async () => {
+  const key = 'test-bot-key';
+  const s = await boot({ BOT_KEY: key });
+  try {
+    assert.equal(await s.heartbeat(key), 401);
+    const m = s.out().match(/\[bot\] (?:новый ключ агента|использую ключ агента из KV): (\S+)/);
+    assert.ok(m, 'сервер должен выдать действующий ключ');
+    assert.notEqual(m[1], key);
+    assert.equal(await s.heartbeat(m[1]), 404);
+  } finally { s.stop(); }
+});
+
 test('env bot key still wins when it is not revoked', async () => {
   const key = 'good-key-for-test';
   const s = await boot({ BOT_KEY: key, BOT_KEY_REVOKED: '' });

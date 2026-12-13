@@ -128,6 +128,8 @@ async function main() {
   // Дополнительные отпечатки можно передать в BOT_KEY_REVOKED (через запятую).
   const REVOKED_BOT_KEYS = new Set([
     '6d58e0e2caf9a40335716c9a1a5ecc9ea891caa3c882f8601a8c8fa1778bde6b',
+    // 'test-bot-key' из открытых тестов попал в боевой KV — он тоже публичен.
+    'dd5ed36caff0616fe2f2a06c0bb19152d07c5be12b5ae7aad0d9de51245cc2bb',
     ...String(process.env.BOT_KEY_REVOKED || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
   ]);
   const keyPrint = s => crypto.createHash('sha256').update(String(s || '')).digest('hex');
@@ -687,7 +689,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261213-14',
+    ok: true, now: Date.now(), v: '20261213-15',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
