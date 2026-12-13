@@ -662,23 +662,61 @@ body.page-player.frame-on #raccoon { display: block; }
 body.page-player.frame-off #raccoon, body.page-player.frame-off #caption { display: none !important; }
 body.page-player #caption {
   position: fixed;
-  left: 50%; bottom: 2.5%;
-  transform: translateX(-50%);
+  left: 10%; right: 10%; bottom: 3%;
   z-index: 9;
   display: none;
-  max-width: 82%;
+  max-width: none;
+  padding: 2px 16px;
+  border-radius: 12px;
+  background: rgba(12, 8, 22, .38);
   text-align: center;
-  font-size: 17px;
+  font-size: 21px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
+  letter-spacing: .2px;
   color: #fff;
   text-shadow: 0 1px 3px #000, 0 2px 14px rgba(0, 0, 0, .8);
   pointer-events: none;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-body.page-player #caption b { color: #d8d1f7; }
+/* Длинное название не обрезается многоточием, а аккуратно уезжает влево
+   и возвращается — за время трека виден весь текст. Короткий остаётся
+   по центру. Сдвиг и длительность считает player.js (fitCaption). */
+body.page-player #caption .cap-inner {
+  display: inline-block;
+  max-width: none;
+  will-change: transform;
+}
+body.page-player #caption.marquee {
+  /* Широкий inline-block в центрированном родителе обрезался бы слева,
+     поэтому для бегущей строки прижимаем её к левому краю. */
+  text-align: left;
+}
+body.page-player #caption.marquee .cap-inner {
+  animation: cap-scroll var(--cap-dur, 12s) ease-in-out infinite alternate;
+}
+@keyframes cap-scroll {
+  0%, 10% { transform: translateX(0); }
+  90%, 100% { transform: translateX(calc(-1 * var(--cap-shift, 0px))); }
+}
+body.page-player #caption b {
+  background: linear-gradient(90deg, #d8d1f7, #ff9de2, #8fe6ff, #b9a1ff, #d8d1f7);
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: cap-hue 9s linear infinite;
+}
+@keyframes cap-hue {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.page-player #caption.marquee .cap-inner,
+  body.page-player #caption b { animation: none; }
+}
 body.page-player.frame-on #caption { display: block; }
 body.page-player .stage {
   position: fixed;

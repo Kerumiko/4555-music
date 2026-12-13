@@ -303,6 +303,12 @@ function stop() {
   $('#fill').style.width = '0%';
   $('#pos').textContent = '0:00';
   $('#dur').textContent = '--:--';
+  const cap = document.getElementById('caption');
+  if (cap) {
+    cap.classList.remove('marquee');
+    cap.removeAttribute('data-key');
+    cap.textContent = '';
+  }
   $('#card').classList.remove('playing');
   document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on');
   const v = $('#visual');
@@ -338,6 +344,63 @@ function syncDrift() {
 }
 
 /* ---------- Отрисовка ---------- */
+/* ---------- Текст на рамке ----------
+   Полное название не должно обрезаться: если строка шире рамки, она плавно
+   уезжает влево и возвращается (бегущая строка туда-обратно). Короткая
+   строка остаётся по центру. Пересчитываем после смены трека и ресайза. */
+let capFitRaf = 0;
+function fitCaption() {
+  const cap = document.getElementById('caption');
+  const inner = cap && cap.firstElementChild;
+  if (!cap || !inner) return;
+  // Рамка (и подпись) скрыты до старта воспроизведения: у скрытого элемента
+  // ширина нулевая, и сдвиг получился бы во всю длину строки. Дождёмся показа
+  // через ResizeObserver ниже.
+  if (!cap.clientWidth) return;
+  cap.classList.remove('marquee');
+  inner.style.removeProperty('--cap-shift');
+  inner.style.removeProperty('--cap-dur');
+  // Перезапуск измерения без оглядки на текущую анимацию.
+  void inner.offsetWidth;
+  // clientWidth включает горизонтальные отступы — их нужно вычесть,
+  // иначе текст уедет чуть дальше, чем нужно.
+  const cs = getComputedStyle(cap);
+  const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const shift = Math.round(inner.scrollWidth - (cap.clientWidth - pad));
+  if (shift < 8) return;
+  inner.style.setProperty('--cap-shift', shift + 'px');
+  // Тот же сдвиг при 45 px/с плюс пауза на краях, но не дольше 40 с.
+  inner.style.setProperty('--cap-dur', Math.min(40, 7 + shift / 45) + 's');
+  cap.classList.add('marquee');
+}
+function setCaption(html, key) {
+  const cap = document.getElementById('caption');
+  if (!cap) return;
+  // Тот же трек — не перезапускаем бегущую строку с начала.
+  if (key && cap.dataset.key === key && cap.firstElementChild) return;
+  if (key) cap.dataset.key = key;
+  cap.innerHTML = `<span class="cap-inner">${html}</span>`;
+  cancelAnimationFrame(capFitRaf);
+  // Ждём кадр, чтобы шрифт и ширина уже были посчитаны.
+  capFitRaf = requestAnimationFrame(fitCaption);
+}
+window.addEventListener('resize', () => {
+  cancelAnimationFrame(capFitRaf);
+  capFitRaf = requestAnimationFrame(fitCaption);
+});
+/* Подпись показывается вместе с рамкой (класс frame-on) уже после старта
+   трека — ловим этот момент и меряем строку, когда она реально видна. */
+if (typeof ResizeObserver === 'function') {
+  const cap = document.getElementById('caption');
+  if (cap) {
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(capFitRaf);
+      capFitRaf = requestAnimationFrame(fitCaption);
+    });
+    ro.observe(cap);
+  }
+}
+
 function render() {
   if (!cur) return;
   $('#title').textContent = cur.title || 'Без названия';
@@ -346,7 +409,10 @@ function render() {
   const src = safeUrl(cur.thumb);
   if (src) thumb.src = src; else thumb.removeAttribute('src');
   $('#card').classList.remove('idle');
-  $('#caption').innerHTML = `${esc(cur.title || 'Без названия')} · заказал <b>${esc(cur.requester || 'гость')}</b>`;
+  setCaption(
+    `${esc(cur.title || 'Без названия')} · заказал <b>${esc(cur.requester || 'гость')}</b>`,
+    `${cur.id}|${cur.title || ''}|${cur.requester || ''}`
+  );
 }
 
 function renderQueue() {
