@@ -146,14 +146,17 @@ function notice(text) {
 }
 
 /* Рамка приходит из настроек канала. Свои картинки — только по https,
-   встроенные — свои же файлы /frames/. Всё остальное игнорируем: в <img>
-   нельзя подсунуть script: или data: со встроенным HTML. */
+   встроенные — свои же файлы /frames/, загруженные через панель — /frames/custom/.
+   Всё остальное игнорируем: в <img> нельзя подсунуть script: или data: со
+   встроенным HTML. */
 const DEFAULT_FRAME = '/frames/raccoon_player_frame_1920x1080.png';
+// Свой файл лежит рядом с сайтом: /frames/<img> или /frames/custom/<hash>.<ext>.
+const FRAME_PATH = /^\/frames\/(?:custom\/)?[A-Za-z0-9._-]+$/;
 let appliedFrame = null;
 function safeFrameUrl(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
-  if (/^\/frames\/[A-Za-z0-9._-]+$/.test(s)) return s;
+  if (FRAME_PATH.test(s)) return s;
   try {
     const u = new URL(s);
     if (u.protocol === 'https:' && u.username === '' && u.password === '') return s;

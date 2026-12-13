@@ -13,6 +13,28 @@ test('player state exposes the content-hash asset version', () => {
   assert.match(q, /settings: \{ frameUrl: frameUrl\(ctx\.s\.playerFrame\) \}, asset: s\.asset/, 'HTTP state must forward the hash');
 });
 
+test('uploaded custom frame URL is accepted by the player', () => {
+  // Рамка из панели живёт по адресу /frames/custom/<hash>.<ext>. Плеер обязан
+  // её принять, иначе загруженная стримером рамка молча выключается.
+  const m = p.match(/const FRAME_PATH = (\/.*?\/);/);
+  assert.ok(m, 'player must define FRAME_PATH');
+  const re = eval(m[1]);
+  const hash = 'a'.repeat(64);
+  for (const ok of [
+    `/frames/custom/${hash}.png`,
+    `/frames/custom/${hash}.webp`,
+    '/frames/frame-neon.svg',
+    '/frames/raccoon_player_frame_1920x1080.png'
+  ]) assert.equal(re.test(ok), true, 'должна приниматься: ' + ok);
+  for (const bad of [
+    '/frames/custom/../../etc/passwd',
+    '/frames/custom/' + hash + '.png?x=1',
+    'frames/custom/' + hash + '.png',
+    '/frames/',
+    'https://evil.example/frames/x.png'
+  ]) assert.equal(re.test(bad), false, 'должна отклоняться: ' + bad);
+});
+
 test('OBS player reloads itself when a new asset version is deployed', () => {
   assert.match(p, /const ASSET = \(\(\) => \{/, 'player must read its own ?v= hash');
   assert.match(p, /checkAsset\(s\.asset\)/, 'every state must be checked for a new hash');
