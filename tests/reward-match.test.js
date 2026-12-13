@@ -68,6 +68,24 @@ test('EventSub redemption закреплён за каналом своего we
   assert.equal(rewards.channelByBroadcaster('some-other-channel', 'redeem-b'), null);
 });
 
+test('dead redemption (404) is dropped instead of retried forever', async () => {
+  queue.settingsFor('redeem-gone').twitch = { broadcasterId: 'gone-channel' };
+  store.set('secrets', { 'redeem-gone': { accessToken: 'test-token' } });
+  rewards.registerRedemption('gone-item', 'gone-event', 'gone-reward', 'redeem-gone', 'viewer');
+
+  const originalFetch = global.fetch;
+  let attempts = 0;
+  global.fetch = async () => { attempts++; return { ok: false, status: 404 }; };
+  try {
+    assert.equal(await rewards.resolveRedemption('gone-item', 'CANCELED'), false);
+    assert.equal(attempts, 1, '404 is terminal: no point retrying forever');
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(store.get('redemptions', {})['gone-item'], undefined,
+    'dead redemption must be removed from the retry list');
+});
+
 test('неудачный возврат CANCELED остаётся сохранён для повтора', async () => {
   queue.settingsFor('redeem-refund').twitch = { broadcasterId: 'refund-channel' };
   store.set('secrets', { 'redeem-refund': { accessToken: 'test-token' } });
