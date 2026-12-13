@@ -26,6 +26,35 @@ const QS = new URLSearchParams(location.search);
 if (!QS.has('transparent')) document.body.classList.add('bg');
 if (QS.get('fit') === '1') document.body.classList.add('fit-frame');
 const KEY = QS.get('key') || '';
+
+/* Автообновление OBS-источника. Версия ассетов — хеш всех CSS/JS, он же стоит
+   в ссылке на player.js (?v=...). Сервер отдаёт текущий хеш в состоянии; как
+   только он разошёлся с загруженным, страница перезагружается один раз сама.
+   Так новый оверлей доезжает до эфира без действий стримера. */
+const ASSET = (() => {
+  const own = [...document.scripts].find(s => /\/js\/player\.js(?:[?#]|$)/.test(s.src || ''));
+  try { return new URL(own.src, location.href).searchParams.get('v') || ''; } catch { return ''; }
+})();
+let assetReloading = false;
+let pendingAsset = '';
+function reloadForAsset(serverAsset) {
+  if (assetReloading || !serverAsset) return;
+  // Если после перезагрузки версия та же (кэш), второй раз не дёргаемся.
+  try {
+    if (sessionStorage.getItem('assetReload') === serverAsset) return;
+    sessionStorage.setItem('assetReload', serverAsset);
+  } catch { /* приватный режим — обновимся один раз за сессию */ }
+  assetReloading = true;
+  const u = new URL(location.href);
+  u.searchParams.set('_r', serverAsset);
+  location.replace(u.toString());
+}
+function checkAsset(serverAsset) {
+  if (assetReloading || !ASSET || !serverAsset || serverAsset === ASSET) return;
+  // Играющий трек не рвём: обновление применится в паузе между треками.
+  if (cur) { pendingAsset = serverAsset; return; }
+  reloadForAsset(serverAsset);
+}
 // OBS: transparent=1 / auto=1 / obs=1. Звук там разрешён без клика.
 const OBS = QS.get('obs') === '1' || QS.has('transparent') || QS.has('auto');
 
@@ -186,6 +215,9 @@ function startOffset(t) {
 
 /* ---------- Воспроизведение ---------- */
 function startTrack(t) {
+  // Обновление, отложенное до конца трека, применяем на смене трека:
+  // старый уже доиграл, новый после перезагрузки начнётся с начала.
+  if (pendingAsset && loadedId && loadedId !== t.id) { reloadForAsset(pendingAsset); return; }
   cur = t;
   render();
 
@@ -314,6 +346,8 @@ function stop() {
   const v = $('#visual');
   v.classList.remove('show', 'playing');
   setTimeout(() => { if (!cur) v.hidden = true; }, 500);
+  // Вышло обновление, пока играл трек — применяем в паузе, а не на середине.
+  if (pendingAsset) reloadForAsset(pendingAsset);
 }
 
 function expectedPos() {
@@ -451,6 +485,7 @@ function stateSignature(now, next) {
 }
 function applyState(s) {
   if (!s) return;
+  checkAsset(s.asset);
   if (s.settings) applyFrame(s.settings.frameUrl);
   // Вердикт живёт в истории очереди часами. При перезагрузке плеера (OBS
   // переподключил источник) старый «отклонён» всплывал бы снова — показываем
