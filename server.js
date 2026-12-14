@@ -183,7 +183,7 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 // бот нужен только для /api/deep/* и служебных туннелей.
 const isOwner = u => !!u && u.role === 'owner';
 const isBot = u => !!u && u.role === 'bot';
-const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider, accountType: u.accountType || (u.role === 'owner' ? 'streamer' : 'viewer') });
+const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider, accountType: u.accountType || (u.role === 'owner' ? 'streamer' : 'viewer'), avatar: u.avatar || '' });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
 const roleFor = (name, id) => (OWNER_ID ? String(id) === OWNER_ID : String(name).toLowerCase() === OWNER) ? 'owner' : 'user';
@@ -689,7 +689,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261214-19',
+    ok: true, now: Date.now(), v: '20261214-20',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -698,11 +698,32 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+// Аватар профиля. У новых входов он сохраняется сразу из Helix; у старых
+// аккаунтов подтягиваем лениво по токену подключённого канала и кешируем
+// на неделю, чтобы не дёргать Twitch на каждую загрузку панели.
+const USER_AVATAR_TTL = 7 * 24 * 60 * 60 * 1000;
+async function ensureUserAvatar(u) {
+  if (!u || !u.twitchId) return;
+  if (u.avatar && u.avatarAt && Date.now() - u.avatarAt < USER_AVATAR_TTL) return;
+  try {
+    const r = await twitchRewards.api(u.id,
+      '/users?id=' + encodeURIComponent(String(u.twitchId)));
+    if (!r || !r.ok) return;
+    const p = (await r.json()).data?.[0];
+    if (p && p.profile_image_url) {
+      u.avatar = String(p.profile_image_url);
+      u.avatarAt = Date.now();
+      saveDb();
+    }
+  } catch { /* без аватара страница всё равно работает */ }
+}
+
 // кто я
-app.get('/api/auth/me', (req, res) => {
+app.get('/api/auth/me', wrap(async (req, res) => {
   const u = currentUser(req);
+  if (u) await ensureUserAvatar(u);
   res.json({ user: u ? pub(u) : null });
-});
+}));
 
 // вход через Twitch: шаг 1. State хранится в KV — перезапуск сервера
 // не должен обрывать начатый логин.
@@ -814,6 +835,11 @@ async function twitchCallback(req, res) {
     const t = require('./lib/queue').settingsFor(owner.id).twitch || {};
     t.broadcasterId = String(profile.id);
     t.login = profile.login || '';
+    // Аватар владельца берём из того же ответа Helix.
+    if (profile.profile_image_url) {
+      owner.avatar = String(profile.profile_image_url);
+      owner.avatarAt = Date.now();
+    }
     owner.accountType = 'streamer';
     saveDb();
     require('./lib/queue').saveUsettings();
@@ -836,15 +862,26 @@ async function twitchCallback(req, res) {
       role, provider: 'twitch',
       accountType: role === 'owner' ? 'streamer' : 'viewer',
       twitchId: profile.id, twitchLogin: profile.login || '',
+      avatar: profile.profile_image_url || '', avatarAt: Date.now(),
       createdAt: Date.now()
     };
     db.users.push(user);
     saveDb();
-  } else if (profile.login && user.twitchLogin !== profile.login) {
-    // Логин Twitch мог смениться — старый заказ всё равно должен находиться
-    // по twitchId, но в поиске и кабинете показываем актуальный логин.
-    user.twitchLogin = profile.login;
-    saveDb();
+  } else {
+    // Профиль Twitch мог обновиться (логин, аватар) — сохраняем свежие данные.
+    let touched = false;
+    if (profile.login && user.twitchLogin !== profile.login) {
+      // Логин Twitch мог смениться — старый заказ всё равно должен находиться
+      // по twitchId, но в поиске и кабинете показываем актуальный логин.
+      user.twitchLogin = profile.login;
+      touched = true;
+    }
+    if (profile.profile_image_url && user.avatar !== profile.profile_image_url) {
+      user.avatar = String(profile.profile_image_url);
+      user.avatarAt = Date.now();
+      touched = true;
+    }
+    if (touched) saveDb();
   }
   // Для владельца Twitch — первый фактор, TOTP — второй.
   const ownerCfg = isOwner(user) ? mfaFor(user.id) : null;

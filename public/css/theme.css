@@ -266,6 +266,10 @@ body.page-app .ava {
   display: grid; place-items: center;
   color: #fff; font-size: 18px; font-weight: 500;
   background: var(--acc);
+  overflow: hidden;
+}
+body.page-app .ava img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
 }
 body.page-app .me-t { min-width: 0; }
 body.page-app .me-n, body.page-app .me-r { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

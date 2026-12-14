@@ -159,6 +159,16 @@ test('скип/ошибка возвращают баллы, FULFILLED — то�
     'reward sync must create/update the skip reward');
 });
 
+test('Twitch avatar is exposed and rendered in the account card', () => {
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /avatar: u\.avatar \|\| ''/, 'public user object must carry the avatar');
+  assert.match(srv, /profile\.profile_image_url/, 'Twitch profile image must be saved');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function paintUserAvatar/, 'account card must render the avatar');
+  assert.match(ui, /paintUserAvatar\(\$\('#ava'\), me\)/, 'top bar avatar must use it');
+  assert.match(ui, /paintUserAvatar\(\$\('#avaBig'\), me\)/, 'cabinet avatar must use it');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');

@@ -1493,6 +1493,19 @@ function connectApp() {
 }
 window.addEventListener('beforeunload', () => { wsStopped = true; });
 
+// Аватар пользователя от Twitch; без него — прежняя буква в кружке.
+function paintUserAvatar(el, user) {
+  if (!el) return;
+  const url = String((user && user.avatar) || '');
+  if (/^https:\/\/static-cdn\.jtvnw\.net\//.test(url)) {
+    el.innerHTML = `<img src="${esc(url)}" alt="" referrerpolicy="no-referrer">`;
+    el.classList.add('has-img');
+  } else {
+    el.textContent = String((user && user.username) || '?').slice(0, 1).toUpperCase() || '?';
+    el.classList.remove('has-img');
+  }
+}
+
 async function init() {
   // Текст чекбоксов заворачиваем в span — иначе flex не даёт ему перенестись и буквы вылезают
   document.querySelectorAll('label.check').forEach(l => {
@@ -1510,10 +1523,10 @@ async function init() {
   const who = me.role === 'owner' ? 'владелец' : streamer ? 'стример' : 'зритель';
   $('#meName').textContent = me.username;
   $('#meRole').textContent = who;
-  $('#ava').textContent = me.username.slice(0, 1).toUpperCase();
+  paintUserAvatar($('#ava'), me);
   $('#meName2').textContent = me.username;
   $('#meRole2').textContent = who;
-  $('#avaBig').textContent = me.username.slice(0, 1).toUpperCase();
+  paintUserAvatar($('#avaBig'), me);
   paintTheme();
   loadMyOrders();
   // Инструменты канала — только стримерам. Зритель видит очередь и кабинет,
