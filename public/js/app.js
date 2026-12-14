@@ -338,7 +338,7 @@ $('#pModal').addEventListener('click', e => {
   if (p) openProfile(p.dataset.pmprofile);
 });
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeProfile();
+  if (e.key === 'Escape') { closeProfile(); closeShopDetail(); }
 });
 
 async function loadMyOrders() {
@@ -901,23 +901,147 @@ document.addEventListener('click', e => {
 
 // Переключение вкладок: видна только активная секция.
 function showTab(id) {
-  const titles = { 'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет', 'sec-library': 'Библиотека', 'sec-owner': 'Админ' };
+  const titles = {
+    'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет',
+    'sec-library': 'Библиотека', 'sec-shop': 'Магазин', 'sec-owner': 'Админ'
+  };
   if (!titles[id]) id = 'sec-queue';
   document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
   document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === id));
   $('#pageTitle').textContent = titles[id];
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
+  if (id === 'sec-shop') loadShop();
 }
 // Поиск людей вынесен на отдельную страницу — на публичных профилях он мешал.
 const navSearch = $('#navSearch');
 if (navSearch) navSearch.addEventListener('click', () => { location.href = '/search'; });
 
 // Магазин инструментов: витрина открыта всем, подключение — только стримерам.
-const navShop = $('#navShop');
-if (navShop) navShop.addEventListener('click', () => {
-  document.body.classList.remove('menu-open');
-  location.href = '/shop';
+// Живёт прямо в панели отдельной вкладкой, отдельная страница /shop осталась
+// для гостей и прямых ссылок.
+let shopMe = null;
+let shopLoaded = false;
+const SHOP_DETAILS = { rating: '#shopDetail-rating', frames: '#shopDetail-frames' };
+function shopSay(text, isErr) {
+  for (const id of ['#shopMsg', '#shopMsg2']) {
+    const el = $(id);
+    if (!el) continue;
+    el.className = 'msg' + (text && !isErr ? ' ok' : '');
+    el.textContent = text || '';
+  }
+}
+function shopStreamer() {
+  return !!(shopMe && shopMe.user && shopMe.user.accountType === 'streamer');
+}
+function paintShopRole() {
+  const box = $('#shopRole');
+  if (!box) return;
+  if (shopStreamer()) {
+    box.innerHTML = '<span class="shop-free">Стример</span> Все инструменты бесплатны — подключай в один клик.';
+  } else if (shopMe && shopMe.user) {
+    box.innerHTML = '<span class="shop-soon">Зритель</span> Пока здесь инструменты для стримеров.';
+  } else {
+    box.innerHTML = '<span class="shop-soon">Гость</span> Войди в кабинет как стример, чтобы подключить инструмент.';
+  }
+  document.querySelectorAll('#sec-shop .shop-tile').forEach(t => t.classList.toggle('locked', !shopStreamer()));
+}
+function setShopLinks() {
+  const user = (shopMe && shopMe.user) || {};
+  const name = shopStreamer() ? (user.channel || user.username || '') : '';
+  const link = location.origin + '/widget/rating' +
+    (name ? '?channel=' + encodeURIComponent(name) + '&theme=dark' : '');
+  const wu = $('#widgetUrl');
+  if (wu) wu.value = link;
+  const pi = $('#panelImg');
+  if (pi) pi.value = location.origin + '/panels/rating-panel.png';
+  const pm = $('#panelMd');
+  if (pm) pm.value = '[Рейтинг заказов 4555](' + link + ')';
+  const ot = $('#shopOpenTwitch');
+  if (ot) ot.href = name ? 'https://www.twitch.tv/' + encodeURIComponent(name) : 'https://www.twitch.tv/';
+}
+async function loadShop() {
+  if (shopLoaded) { setShopLinks(); return; }
+  shopLoaded = true;
+  try { shopMe = await api('/api/shop/me', { noRedirect: true }); }
+  catch { shopMe = null; }
+  paintShopRole();
+  setShopLinks();
+}
+function openShopDetail(id) {
+  const sheet = $('#shopSheet');
+  const target = SHOP_DETAILS[id];
+  if (!sheet || !target) return;
+  Object.values(SHOP_DETAILS).forEach(sel => {
+    const el = $(sel);
+    if (el) el.hidden = sel !== target;
+  });
+  sheet.hidden = false;
+  document.body.classList.add('pm-open');
+  shopSay('');
+  const x = sheet.querySelector('.ss-x');
+  if (x) x.focus();
+}
+function closeShopDetail() {
+  const sheet = $('#shopSheet');
+  if (!sheet || sheet.hidden) return;
+  sheet.hidden = true;
+  Object.values(SHOP_DETAILS).forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
+  document.body.classList.remove('pm-open');
+  shopSay('');
+}
+async function copyShopField(input, okText) {
+  if (!input || !input.value) return;
+  try { await navigator.clipboard.writeText(input.value); }
+  catch {
+    input.select();
+    document.execCommand('copy');
+  }
+  shopSay(okText);
+  toast(okText);
+}
+async function connectShopTool(raw, btn) {
+  if (!shopStreamer()) { shopSay('Эти инструменты пока только для стримеров.', true); return; }
+  const id = String(raw || '').replace(/^frame:/, '');
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Подключаю…';
+  try {
+    await api('/api/shop/connect', { method: 'POST', body: JSON.stringify({ id }) });
+    btn.textContent = 'Подключено';
+    btn.classList.add('ok');
+    shopSay('Инструмент подключён — он в библиотеке кабинета');
+    await loadLibrary();
+  } catch (err) {
+    shopSay(err.message || 'Не удалось подключить', true);
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
+document.addEventListener('click', e => {
+  const open = e.target.closest('[data-shop-open]');
+  if (open) { openShopDetail(open.dataset.shopOpen); return; }
+  if (e.target.closest('[data-shop-close]')) { closeShopDetail(); return; }
+  const cat = e.target.closest('[data-shop-cat]');
+  if (cat) {
+    $('#shopCats').querySelectorAll('button').forEach(b => b.classList.toggle('on', b === cat));
+    document.querySelectorAll('#sec-shop .shop-tile').forEach(tile => {
+      tile.hidden = cat.dataset.shopCat !== 'all' && tile.dataset.cat !== cat.dataset.shopCat;
+    });
+    return;
+  }
+  const copy = e.target.closest('[data-shop-copy]');
+  if (copy) {
+    const input = document.getElementById(copy.dataset.shopCopy);
+    copyShopField(input, copy.dataset.shopCopy === 'panelImg'
+      ? 'Адрес картинки скопирован — вставь в «Ссылка-изображения на»'
+      : copy.dataset.shopCopy === 'panelMd'
+        ? 'Ссылка скопирована — вставь в «Описание» панели'
+        : 'Ссылка скопирована');
+    return;
+  }
+  const conn = e.target.closest('[data-shop-connect]');
+  if (conn) connectShopTool(conn.dataset.shopConnect, conn);
 });
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));

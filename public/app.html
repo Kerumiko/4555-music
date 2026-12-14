@@ -65,7 +65,7 @@
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
       <button class="mi" id="navLibrary" data-go="sec-library"><svg class="ic"><use href="#i-list"/></svg><span class="mi-t">Библиотека</span></button>
       <button class="mi" id="navSearch" type="button" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
-      <button class="mi" id="navShop" type="button" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
+      <button class="mi" id="navShop" type="button" data-go="sec-shop" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
     <div class="side-bottom">
@@ -415,7 +415,55 @@
           <div class="admin-title" style="margin-bottom:8px">Библиотека</div>
           <div class="hint" style="margin-top:0">Все инструменты и рамки, которые подключены к твоему каналу. Всё бесплатно — покупка не нужна. Включённое можно выключить и включить обратно.</div>
           <div class="list mt" id="libList"><div class="empty">Загрузка…</div></div>
-          <div class="mt"><a class="primary sm" href="/shop?tool=rating">Открыть магазин</a></div>
+          <div class="mt"><button class="primary sm" type="button" data-go="sec-shop">Открыть магазин</button></div>
+        </div>
+      </section>
+
+      <section id="sec-shop">
+        <div class="panel shop-hero">
+          <div class="shop-hero-l">
+            <span class="shop-hero-ic"><svg class="ic"><use href="#i-shop"/></svg></span>
+            <div>
+              <div class="admin-title" style="margin-bottom:4px">Магазин инструментов</div>
+              <div class="strong">Инструменты для эфира — бесплатно</div>
+              <div class="muted">Виджет рейтинга и рамки плеера. Подключение в один клик, покупка не нужна.</div>
+            </div>
+          </div>
+          <div class="shop-role" id="shopRole">Проверяем роль…</div>
+        </div>
+        <div class="shop-cats" id="shopCats">
+          <button type="button" class="on" data-shop-cat="all">Все</button>
+          <button type="button" data-shop-cat="widget">Виджеты</button>
+          <button type="button" data-shop-cat="frame">Рамки плеера</button>
+        </div>
+        <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
+        <div class="shop-tiles">
+          <article class="panel shop-tile" data-cat="widget" data-shop-open="rating">
+            <div class="shop-tile-top">
+              <span class="shop-tile-logo">#</span>
+              <span class="shop-free">Бесплатно</span>
+              <span class="muted">покупка не нужна</span>
+            </div>
+            <div class="shop-tile-n">Рейтинг заказов</div>
+            <p>Топ заказов канала, обновление раз в 5 секунд. В OBS, на Twitch и в описании.</p>
+            <div class="shop-tile-foot">
+              <span>Виджет · стримеры</span>
+              <button class="sm" type="button" data-shop-open="rating">Открыть</button>
+            </div>
+          </article>
+          <article class="panel shop-tile" data-cat="frame" data-shop-open="frames">
+            <div class="shop-tile-top">
+              <span class="shop-tile-logo">F</span>
+              <span class="shop-free">Бесплатно</span>
+              <span class="muted">покупка не нужна</span>
+            </div>
+            <div class="shop-tile-n">Рамки для плеера</div>
+            <p>Пять рамок в один клик. «Енот» уникальна и доступна только каналу enenot_.</p>
+            <div class="shop-tile-foot">
+              <span>Плеер · стримеры</span>
+              <button class="sm" type="button" data-shop-open="frames">Открыть</button>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -507,6 +555,114 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<div class="ss-wrap" id="shopSheet" hidden>
+  <div class="ss-bg" data-shop-close></div>
+  <div class="ss-card" role="dialog" aria-modal="true" aria-label="Карточка инструмента">
+    <button class="ss-x" type="button" data-shop-close aria-label="Закрыть">×</button>
+    <div class="ss-body">
+    <div class="msg" id="shopMsg2" role="alert" aria-live="polite"></div>
+
+    <section class="ss-detail" id="shopDetail-rating" hidden>
+      <div class="ss-head">
+        <span class="shop-tile-logo">#</span>
+        <div class="ss-head-t">
+          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Виджет · пока только стримеры</span></div>
+          <div class="ss-title">Рейтинг заказов</div>
+          <div class="ss-sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете. Покупать не нужно.</div>
+        </div>
+      </div>
+
+      <div class="ss-grid">
+        <div class="ss-box">
+          <div class="ss-label">Так выглядит панель</div>
+          <img class="ss-panel-img" src="/panels/rating-panel.png" alt="Готовая картинка панели Рейтинг заказов">
+          <div class="hint">Картинка для панели Twitch. Живой рейтинг — только в OBS.</div>
+        </div>
+        <div class="ss-box">
+          <label class="ss-label" for="widgetUrl">Ссылка на виджет</label>
+          <div class="ss-inline">
+            <input id="widgetUrl" readonly>
+            <button class="sm" type="button" data-shop-copy="widgetUrl">Копировать</button>
+          </div>
+          <div class="hint">Подставляется автоматически — вставляй в OBS или ставь ссылкой на панели.</div>
+          <div class="ss-fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
+          <div class="ss-fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
+          <div class="ss-row">
+            <button class="primary" type="button" data-shop-connect="rating">Подключить</button>
+            <a class="ss-link" id="shopOpenTwitch" href="https://www.twitch.tv/" target="_blank" rel="noopener">открыть канал Twitch</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="ss-box ss-twitch">
+        <div class="ss-label">Панель на Twitch — скопируй два значения</div>
+        <div class="ss-grid">
+          <div>
+            <label class="ss-label" for="panelImg">Ссылка-изображения на</label>
+            <div class="ss-inline">
+              <input id="panelImg" readonly>
+              <button class="sm" type="button" data-shop-copy="panelImg">Копировать</button>
+            </div>
+          </div>
+          <div>
+            <label class="ss-label" for="panelMd">Описание</label>
+            <div class="ss-inline">
+              <input id="panelMd" readonly>
+              <button class="sm" type="button" data-shop-copy="panelMd">Копировать</button>
+            </div>
+          </div>
+        </div>
+        <div class="hint">Название панели — «Рейтинг заказов». В описании ссылка должна быть в квадратных скобках, иначе Twitch покажет голый адрес.</div>
+      </div>
+
+      <div class="ss-steps">
+        <div class="ss-step"><span class="ss-step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета.</p></div></div>
+        <div class="ss-step"><span class="ss-step-n">2</span><div><b>Панель на Twitch</b><p>Канал → «Редактировать панели» → «+». Название: «Рейтинг заказов». В «Ссылка-изображения на» вставь ссылку на картинку, в «Описание» — готовую ссылку из скобок.</p></div></div>
+        <div class="ss-step"><span class="ss-step-n">3</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → ссылка на виджет, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
+      </div>
+    </section>
+
+    <section class="ss-detail" id="shopDetail-frames" hidden>
+      <div class="ss-head">
+        <span class="shop-tile-logo">F</span>
+        <div class="ss-head-t">
+          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Плеер · пока только стримеры</span></div>
+          <div class="ss-title">Рамки для плеера</div>
+          <div class="ss-sub">Все рамки бесплатны и подключаются кнопкой. «Енот» уникальна — она доступна только каналу enenot_.</div>
+        </div>
+      </div>
+      <div class="ss-frames">
+        <div class="ss-frame exclusive">
+          <img src="/frames/raccoon_player_frame_1920x1080.png" alt="Рамка Енот">
+          <div class="ss-frame-n">Енот <span class="ss-soon">только enenot_</span></div>
+          <button class="sm" type="button" data-shop-connect="frame:enot">Подключить</button>
+        </div>
+        <div class="ss-frame">
+          <img src="/frames/frame-neon.svg" alt="Рамка Неон">
+          <div class="ss-frame-n">Неон</div>
+          <button class="sm" type="button" data-shop-connect="frame:neon">Подключить</button>
+        </div>
+        <div class="ss-frame">
+          <img src="/frames/frame-gold.svg" alt="Рамка Золото">
+          <div class="ss-frame-n">Золото</div>
+          <button class="sm" type="button" data-shop-connect="frame:gold">Подключить</button>
+        </div>
+        <div class="ss-frame">
+          <img src="/frames/frame-ice.svg" alt="Рамка Лёд">
+          <div class="ss-frame-n">Лёд</div>
+          <button class="sm" type="button" data-shop-connect="frame:ice">Подключить</button>
+        </div>
+        <div class="ss-frame">
+          <div class="ss-frame-n">Без рамки</div>
+          <button class="sm" type="button" data-shop-connect="frame:none">Подключить</button>
+        </div>
+      </div>
+      <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
+    </section>
+    </div>
+  </div>
+</div>
 
 <div class="pm-wrap" id="pModal" hidden>
   <div class="pm-bg" data-pclose></div>

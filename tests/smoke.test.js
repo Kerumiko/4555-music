@@ -183,6 +183,22 @@ test('public profile opens inside the cabinet instead of a separate page', () =>
   assert.match(css, /\.pm-card/, 'dialog styles must exist');
 });
 
+test('the tools shop lives inside the panel, not only on a separate page', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /<section id="sec-shop">/, 'shop section must be in the panel');
+  assert.match(html, /id="shopSheet"/, 'shop item dialog must be in the panel');
+  assert.match(html, /data-shop-connect="rating"/, 'connect buttons must stay available');
+  assert.match(html, /data-go="sec-shop"[^>]*title="Магазин инструментов"/, 'nav item must switch the tab');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function loadShop\(\)/, 'shop loader must exist');
+  assert.match(ui, /function openShopDetail\(id\)/, 'detail dialog opener must exist');
+  assert.match(ui, /'\/api\/shop\/connect'/, 'shop connect must reuse the API');
+  assert.match(ui, /'sec-shop': 'Магазин'/, 'tab title must be registered');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.shop-tile/, 'shop tile styles must exist');
+  assert.match(css, /\.ss-card/, 'shop dialog styles must exist');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');
