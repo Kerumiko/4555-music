@@ -237,9 +237,9 @@ async function interpret(meta = {}, opts = {}) {
     'ТЕКСТ ПЕСНИ: ' + String(opts.lyricsText || '').slice(0, 1800),
     'РЕЧЬ ИЗ АУДИО: ' + String(opts.heardText || '').slice(0, 800)
   ];
-  const content = await chat({
+  const msg = await chatFull({
     model: VLM,
-    max_tokens: 1000,
+    max_tokens: 1400,
     temperature: 0,
     messages: [{
       role: 'user',
@@ -248,7 +248,10 @@ async function interpret(meta = {}, opts = {}) {
         '\n\nДАННЫЕ РОЛИКА:\n' + parts.join('\n')
     }]
   }, 60000);
-  const j = parseJson(content) || {};
+  // Модель иногда кладёт ответ в reasoning_content, а content оставляет пустым.
+  const content = String(msg.content || '').trim() || String(msg.reasoning_content || '').trim();
+  const j = parseJson(content);
+  if (!j) return null;
   const flags = {};
   for (const f of (Array.isArray(j.flags) ? j.flags : [])) {
     const cat = String(f && f.cat || '').toLowerCase().trim();

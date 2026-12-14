@@ -63,6 +63,21 @@ test('official audio is recognised as a static-visual track', () => {
   assert.equal(p.staticVisual, true);
 });
 
+test('a sing-along description does not turn an official video into karaoke', () => {
+  const p = musicProfile({
+    title: 'Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)',
+    channel: 'Rick Astley',
+    categories: ['Music'],
+    tags: ['rick astley', 'never gonna give you up lyrics'],
+    description: 'The official video. Sing along with the lyrics and follow the playlist.',
+    duration: 213
+  });
+  assert.equal(p.isMusic, true);
+  assert.equal(p.kind, 'song');
+  assert.equal(p.needsLyrics, true);
+  assert.equal(p.needsEars, true);
+});
+
 test('audio profile separates vocals from an instrumental / silence', () => {
   const song = audioProfile(
     'we were dancing in the moonlight all night long and every little star was singing our favorite song again and again until the morning came',

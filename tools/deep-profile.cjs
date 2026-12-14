@@ -21,7 +21,7 @@ function tokens(meta) {
 // Маркеры в названии/описании/тегах. Порядок важен: более точный тип идёт
 // раньше, чтобы «instrumental cover» остался инструменталом, а не кавером.
 const KIND_RULES = [
-  { kind: 'karaoke', re: /(karaoke|караоке|минус(?:овка)?\b|поём вместе|sing[\s-]?along)/i, music: 0.9, why: 'караоке/минус' },
+  { kind: 'karaoke', re: /(karaoke|караоке|минусовк|минус(?:овка)?\s*(?:трек|версия|песни))/i, music: 0.9, why: 'караоке/минус' },
   { kind: 'instrumental', re: /(instrumental|инструментал|no vocals|без слов|backing track|off[\s-]?vocal|минусовк)/i, music: 0.9, why: 'инструментал' },
   { kind: 'amv', re: /(\bamv\b|\bmad\b|anime music video|аниме клип)/i, music: 0.75, why: 'AMV' },
   { kind: 'remix', re: /(\bremix\b|\bmashup\b|\bedit\b|nightcore|sped up|slowed|phonk|hardstyle|bootleg)/i, music: 0.8, why: 'ремикс/эдит' },
