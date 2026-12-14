@@ -227,9 +227,119 @@ function bindProfileButtons(box) {
   box.addEventListener('click', e => {
     const b = e.target.closest('button[data-profile]');
     if (!b || !b.dataset.profile) return;
-    location.href = '/p/' + encodeURIComponent(b.dataset.profile);
+    openProfile(b.dataset.profile);
   });
 }
+
+// Публичный профиль прямо в кабинете: из панели никуда не уходим, а страница
+// /p/ остаётся для внешних ссылок и поиска.
+let pmData = null;
+let pmTab = 'requesters';
+function pmRow(i, title, value, profileName) {
+  const t = profileName
+    ? `<button class="pm-name" type="button" data-pmprofile="${esc(profileName)}">${esc(title)}</button>`
+    : `<span class="pm-name">${esc(title)}</span>`;
+  return `<div class="pm-row"><span class="pm-rank">${i + 1}</span>${t}` +
+    `<span class="pm-val">${esc(value)}</span></div>`;
+}
+function renderPmList() {
+  if (!pmData) return;
+  const list = Array.isArray(pmData[pmTab]) ? pmData[pmTab] : [];
+  $('#pmList').innerHTML = list.length ? list.map((x, i) => {
+    if (pmTab === 'tracks') return pmRow(i, x.title || x.youtubeId, (Number(x.count) || 0) + ' раз');
+    if (pmTab === 'spenders') return pmRow(i, x.name, (Number(x.points) || 0) + ' б.');
+    return pmRow(i, x.name, (Number(x.orders) || 0) + ' зак.');
+  }).join('') : '<div class="pm-empty">Пока нет данных</div>';
+}
+function renderPm() {
+  if (!pmData) return;
+  const streamer = pmData.accountType === 'streamer';
+  const total = Number(pmData.total) || 0;
+  const listened = (pmData.requesters || []).reduce((n, x) => n + (Number(x.played) || 0), 0);
+  const spent = pmData.points != null ? Number(pmData.points) || 0
+    : (pmData.spenders || []).reduce((n, x) => n + (Number(x.points) || 0), 0);
+  $('#pmName').textContent = '@' + pmData.username;
+  $('#pmRole').textContent = (streamer ? 'стример' : 'зритель') +
+    (pmData.channel && pmData.channel !== pmData.username ? ` · канал ${pmData.channel}` : '');
+  $('#pmBadges').innerHTML =
+    `<span class="pm-badge">${streamer ? 'стример' : 'зритель'}</span>` +
+    `<span class="pm-badge">${(pmData.requesters || []).length} в рейтинге</span>`;
+  $('#pmStats').innerHTML =
+    `<div class="pm-stat"><b>${pmData.rank ? '#' + pmData.rank : '—'}</b><span>место</span></div>` +
+    `<div class="pm-stat"><b>${total}</b><span>заказов</span></div>` +
+    `<div class="pm-stat"><b>${listened}</b><span>прослушано</span></div>` +
+    `<div class="pm-stat"><b>${spent}</b><span>потрачено баллов</span></div>`;
+  $('#pmToTitle').textContent = streamer ? 'Где заказывал сам' : 'Где заказывал';
+  const to = Array.isArray(pmData.to) ? pmData.to : [];
+  $('#pmTo').innerHTML = to.length ? to.map((x, i) =>
+    pmRow(i, x.name, (Number(x.orders) || 0) + ' зак.', x.name)).join('')
+    : '<div class="pm-empty">Пока нет данных</div>';
+  const top = Array.isArray(pmData.tracks) ? pmData.tracks.slice(0, 5) : [];
+  $('#pmTop').innerHTML = top.length ? top.map((x, i) =>
+    pmRow(i, x.title || x.youtubeId, (Number(x.count) || 0) + ' раз')).join('')
+    : '<div class="pm-empty">Пока нет данных</div>';
+  renderPmList();
+}
+async function openProfile(name) {
+  if (!name) return;
+  const wrap = $('#pModal');
+  if (!wrap) return;
+  const wasHidden = wrap.hidden;
+  wrap.hidden = false;
+  document.body.classList.add('pm-open');
+  if (wasHidden) {
+    const x = wrap.querySelector('.pm-x');
+    if (x) x.focus();
+  }
+  $('#pmName').textContent = '@' + name;
+  $('#pmRole').textContent = 'Загрузка…';
+  $('#pmBadges').innerHTML = '';
+  $('#pmStats').innerHTML = '';
+  const loading = '<div class="pm-empty">Загрузка…</div>';
+  $('#pmTop').innerHTML = loading;
+  $('#pmTo').innerHTML = loading;
+  $('#pmList').innerHTML = loading;
+  const own = me && String(me.username || '').toLowerCase() === String(name).toLowerCase();
+  paintUserAvatar($('#pmAva'), { username: name, avatar: own ? me.avatar : '' });
+  try {
+    const r = await fetch('/api/public/profile/' + encodeURIComponent(name), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status === 404 ? 'Профиль не найден' : 'Не удалось загрузить профиль');
+    pmData = await r.json();
+    pmTab = 'requesters';
+    document.querySelectorAll('#pmTabs [data-pm-tab]')
+      .forEach(b => b.classList.toggle('on', b.dataset.pmTab === 'requesters'));
+    renderPm();
+  } catch (e) {
+    pmData = null;
+    $('#pmRole').textContent = e.message || 'Не удалось загрузить профиль';
+    $('#pmTop').innerHTML = '';
+    $('#pmTo').innerHTML = '';
+    $('#pmList').innerHTML = '';
+  }
+}
+function closeProfile() {
+  const wrap = $('#pModal');
+  if (!wrap || wrap.hidden) return;
+  wrap.hidden = true;
+  pmData = null;
+  document.body.classList.remove('pm-open');
+}
+$('#pModal').addEventListener('click', e => {
+  if (e.target.closest('[data-pclose]')) { closeProfile(); return; }
+  const tab = e.target.closest('[data-pm-tab]');
+  if (tab) {
+    pmTab = tab.dataset.pmTab || 'requesters';
+    document.querySelectorAll('#pmTabs [data-pm-tab]')
+      .forEach(b => b.classList.toggle('on', b === tab));
+    renderPmList();
+    return;
+  }
+  const p = e.target.closest('[data-pmprofile]');
+  if (p) openProfile(p.dataset.pmprofile);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeProfile();
+});
 
 async function loadMyOrders() {
   const box = $('#myOrders');
@@ -282,7 +392,7 @@ $('#moMore').addEventListener('click', () => { moShown += MO_PAGE; renderMyOrder
 $('#myOrders').addEventListener('click', e => {
   const row = e.target.closest('.mo-row[data-profile]');
   if (!row || !row.dataset.profile) return;
-  location.href = '/p/' + encodeURIComponent(row.dataset.profile);
+  openProfile(row.dataset.profile);
 });
 
 const LIB_NAMES = {

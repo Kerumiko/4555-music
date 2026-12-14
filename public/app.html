@@ -508,5 +508,40 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="pm-wrap" id="pModal" hidden>
+  <div class="pm-bg" data-pclose></div>
+  <div class="pm-card" role="dialog" aria-modal="true" aria-labelledby="pmName">
+    <button class="pm-x" type="button" data-pclose aria-label="Закрыть">×</button>
+    <div class="pm-head">
+      <div class="pm-ava" id="pmAva" aria-hidden="true">?</div>
+      <div class="pm-id">
+        <div class="pm-name" id="pmName">@…</div>
+        <div class="pm-role" id="pmRole">Загрузка…</div>
+      </div>
+    </div>
+    <div class="pm-badges" id="pmBadges"></div>
+    <div class="pm-stats" id="pmStats"></div>
+    <div class="pm-cols">
+      <div class="pm-col">
+        <div class="pm-h">Топ-треки</div>
+        <div id="pmTop"><div class="pm-empty">Загрузка…</div></div>
+      </div>
+      <div class="pm-col">
+        <div class="pm-h" id="pmToTitle">Где заказывал</div>
+        <div id="pmTo"><div class="pm-empty">Загрузка…</div></div>
+      </div>
+    </div>
+    <div class="pm-h">Рейтинг</div>
+    <div class="pm-tabs" id="pmTabs">
+      <button type="button" class="on" data-pm-tab="requesters">Заказы</button>
+      <button type="button" data-pm-tab="tracks">Треки</button>
+      <button type="button" data-pm-tab="spenders">Баллы</button>
+      <button type="button" data-pm-tab="viewers">Зрители</button>
+      <button type="button" data-pm-tab="streamers">Стримеры</button>
+    </div>
+    <div id="pmList"><div class="pm-empty">Загрузка…</div></div>
+  </div>
+</div>
+
 </body>
 </html>

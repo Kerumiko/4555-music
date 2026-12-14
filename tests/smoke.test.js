@@ -170,6 +170,19 @@ test('Twitch avatar is exposed and rendered in the account card', () => {
   assert.match(ui, /paintUserAvatar\(\$\('#avaBig'\), me\)/, 'cabinet avatar must use it');
 });
 
+test('public profile opens inside the cabinet instead of a separate page', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /async function openProfile\(name\)/, 'profile modal loader must exist');
+  assert.match(ui, /openProfile\(b\.dataset\.profile\)/, 'profile buttons must open the modal');
+  assert.match(ui, /openProfile\(row\.dataset\.profile\)/, 'order rows must open the modal');
+  assert.match(ui, /\/api\/public\/profile\//, 'modal must reuse the public profile API');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="pModal"/, 'cabinet page must contain the profile dialog');
+  assert.match(html, /data-pm-tab="requesters"/, 'dialog must keep the rating tabs');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.pm-card/, 'dialog styles must exist');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');
