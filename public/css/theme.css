@@ -313,8 +313,10 @@ body.page-app .wrap {
   margin: 0 auto;
   padding: 16px 20px 48px;
 }
-body.page-app section { display: none; }
-body.page-app section.on { display: block; animation: tabIn .22s ease both; }
+/* Только вкладки панели: общий `section` прятал и секции внутри модалок
+   (например, карточки магазина .ss-detail), из-за чего окно открывалось пустым. */
+body.page-app .wrap > section { display: none; }
+body.page-app .wrap > section.on { display: block; animation: tabIn .22s ease both; }
 body.page-app .panel {
   background: var(--surface);
   border-radius: var(--r-lg);

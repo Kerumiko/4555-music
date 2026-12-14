@@ -227,6 +227,14 @@ test('the tools shop lives inside the panel, not only on a separate page', () =>
   assert.match(css, /\.ss-card/, 'shop dialog styles must exist');
 });
 
+test('tab sections hide only inside the panel wrap, not modal content', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /body\.page-app \.wrap > section \{ display: none; \}/, 'tab hiding must be scoped to panel sections');
+  assert.ok(!/body\.page-app section \{ display: none; \}/.test(css), 'a global section rule blanks out the shop detail cards');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /<section class="ss-detail" id="shopDetail-frames" hidden>/, 'shop details live inside the modal');
+});
+
 test('browser Back closes shop cards and the profile dialog instead of leaving the page', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /history\.pushState\(\{ shopDetail: id \}/, 'opening a shop card must add a history entry');
