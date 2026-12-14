@@ -1221,6 +1221,15 @@ body.page-app .mo-cost { color: var(--warn); font-weight: 500; }
 body.page-app .mo-date { color: var(--dim); }
 body.page-app .mo-list > .empty { padding: 18px 12px; text-align: center; color: var(--mut); }
 
+body.page-app .mo-tips { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+body.page-app .mo-tip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: var(--r); background: var(--surface-2); border: 1px solid var(--line); }
+body.page-app .mo-tip-ic { width: 38px; height: 38px; flex: none; border-radius: 10px; display: grid; place-items: center; background: var(--surface-3); color: var(--mut); }
+body.page-app .mo-tip-ic.acc { background: var(--acc-soft); color: var(--acc); }
+body.page-app .mo-tip-txt { flex: 1; min-width: 0; }
+body.page-app .mo-tip-t { font-weight: 500; }
+body.page-app .mo-tip-s { font-size: 12.5px; color: var(--mut); margin-top: 2px; }
+body.page-app .mo-tip > .sm { flex: none; }
+
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

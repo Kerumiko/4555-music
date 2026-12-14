@@ -1612,6 +1612,8 @@ async function init() {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
+  const tipObs = document.getElementById('tipObs');
+  if (tipObs) tipObs.hidden = !streamer;
   if (streamer) loadLibrary();
   $('#qAdminWrap').hidden = me.role !== 'owner';
   $('#adminPendingWrap').hidden = me.role !== 'owner';

@@ -481,7 +481,23 @@
           <button class="li" id="btnDaily"><span class="li-ic green"><svg class="ic"><use href="#i-gift"/></svg></span><span class="li-t"><span class="li-n">Ежедневный бонус</span><span class="li-s">Забрать монеты</span></span></button>
           <button class="li" id="btnOut2"><span class="li-ic red"><svg class="ic"><use href="#i-out"/></svg></span><span class="li-t"><span class="li-n">Выйти из аккаунта</span></span></button>
         </div>
-        <div class="hint">Плеер открывается в новой вкладке. Для OBS используйте адрес с ключом.</div>
+        <div class="panel mo-tips">
+          <div class="mo-tip">
+            <span class="mo-tip-ic"><svg class="ic"><use href="#i-play"/></svg></span>
+            <div class="mo-tip-txt">
+              <div class="mo-tip-t">Плеер — в новой вкладке</div>
+              <div class="mo-tip-s">Открой его, чтобы проверить, как заказ выглядит в эфире, не трогая OBS.</div>
+            </div>
+          </div>
+          <div class="mo-tip" id="tipObs">
+            <span class="mo-tip-ic acc"><svg class="ic"><use href="#i-obs"/></svg></span>
+            <div class="mo-tip-txt">
+              <div class="mo-tip-t">OBS — адрес с ключом</div>
+              <div class="mo-tip-s">Добавь его в источник «Браузер», ключ подставится сам.</div>
+            </div>
+            <button class="sm" type="button" data-go="sec-obs">Настроить</button>
+          </div>
+        </div>
         <div id="subBox" hidden aria-live="polite"></div>
         <div id="analyticsBox" class="mt"></div>
       </section>
