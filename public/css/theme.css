@@ -157,15 +157,20 @@ body.page-welcome input::placeholder, body.page-order input::placeholder { color
 body.page-welcome .hint, body.page-order .hint { font-size: 12.5px; color: var(--mut); margin-top: 7px; line-height: 1.5; }
 body.page-welcome button.main, body.page-order button {
   width: 100%; height: 46px; margin-top: 20px;
-  border: 0; border-radius: var(--r-sm);
+  border: 0; border-radius: 10px;
   font-size: 15px; font-weight: 500; letter-spacing: .02em;
-  color: #fff; background: var(--acc);
+  color: #fff; background: linear-gradient(180deg, #9788ea, #7d6ad9);
   text-transform: uppercase;
-  transition: background .15s, transform .1s;
+  box-shadow: 0 4px 16px rgba(135, 116, 225, .3), inset 0 1px 0 rgba(255, 255, 255, .18);
+  transition: background .15s, transform .1s, box-shadow .15s;
 }
-body.page-welcome button.main:hover, body.page-order button:hover { background: var(--acc-hi); }
-body.page-welcome button.main:active, body.page-order button:active { transform: scale(.985); }
-body.page-welcome button.main:disabled, body.page-order button:disabled { opacity: .5; cursor: default; }
+body.page-welcome button.main:hover, body.page-order button:hover {
+  background: linear-gradient(180deg, #a497f0, #8875e2);
+  box-shadow: 0 6px 22px rgba(135, 116, 225, .42), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+body.page-welcome button.main:active, body.page-order button:active { transform: translateY(1px) scale(.99); }
+body.page-welcome button.main:focus-visible, body.page-order button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+body.page-welcome button.main:disabled, body.page-order button:disabled { opacity: .5; cursor: default; box-shadow: none; }
 body.page-welcome .or { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
 body.page-welcome .or::before, body.page-welcome .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 body.page-welcome .twitch {
@@ -228,11 +233,12 @@ body.page-app .mi {
   border: 0; border-radius: var(--r-sm);
   background: transparent; color: var(--txt);
   font-weight: 500; text-align: left;
-  transition: background .15s, color .15s;
+  transition: background .15s, color .15s, box-shadow .15s;
 }
-body.page-app .mi .ic { color: var(--mut); }
+body.page-app .mi .ic { color: var(--mut); transition: color .15s; }
 body.page-app .mi:hover { background: var(--surface-2); }
-body.page-app .mi.on { background: var(--acc-soft); color: var(--acc); }
+body.page-app .mi:hover .ic { color: var(--txt); }
+body.page-app .mi.on { background: var(--acc-soft); color: var(--acc); box-shadow: inset 2px 0 0 var(--acc); }
 body.page-app .mi.on .ic { color: var(--acc); }
 body.page-app .mi .mi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.page-app .badge {
@@ -347,31 +353,40 @@ body.page-app .empty { color: var(--mut); font-size: 14px; padding: 14px 4px; }
 /* Buttons */
 body.page-app button {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  height: 38px; padding: 0 14px;
-  border: 0; border-radius: var(--r-sm);
+  height: 38px; padding: 0 15px;
+  border: 1px solid transparent; border-radius: 10px;
   background: var(--surface-2); color: var(--txt);
-  font-weight: 500; white-space: nowrap;
-  transition: background .15s, color .15s, transform .08s;
+  font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .01em;
+  white-space: nowrap;
+  transition: background .15s, border-color .15s, color .15s, transform .1s, box-shadow .15s;
 }
-body.page-app button:hover { background: var(--surface-3); }
-body.page-app button:active { transform: scale(.98); }
-body.page-app button:disabled { opacity: .5; cursor: default; transform: none; }
+body.page-app button:hover { background: var(--surface-3); border-color: var(--line); }
+body.page-app button:active { transform: translateY(1px) scale(.99); }
+body.page-app button:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+body.page-app button:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
 body.page-app button .ic { width: 18px; height: 18px; }
-body.page-app button.primary { background: var(--acc); color: #fff; }
-body.page-app button.primary:hover { background: var(--acc-hi); }
-body.page-app button.bad { background: var(--bad-soft); color: var(--bad); }
-body.page-app button.bad:hover { background: var(--bad); color: #fff; }
-body.page-app button.ok { background: var(--ok-soft); color: var(--ok); }
-body.page-app button.ok:hover { background: var(--ok); color: #fff; }
-body.page-app button.sm { height: 32px; padding: 0 11px; font-size: 13.5px; border-radius: 8px; }
+body.page-app button.primary {
+  background: linear-gradient(180deg, #9788ea, #7d6ad9); color: #fff;
+  box-shadow: 0 2px 10px rgba(135, 116, 225, .32), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+body.page-app button.primary:hover {
+  background: linear-gradient(180deg, #a497f0, #8875e2);
+  box-shadow: 0 5px 18px rgba(135, 116, 225, .42), inset 0 1px 0 rgba(255, 255, 255, .22);
+}
+body.page-app button.primary:active { transform: translateY(1px); }
+body.page-app button.bad { background: var(--bad-soft); color: var(--bad); border-color: rgba(255, 95, 95, .28); }
+body.page-app button.bad:hover { background: var(--bad); color: #fff; border-color: transparent; }
+body.page-app button.ok { background: var(--ok-soft); color: var(--ok); border-color: rgba(112, 213, 114, .28); }
+body.page-app button.ok:hover { background: var(--ok); color: #fff; border-color: transparent; }
+body.page-app button.sm { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
 body.page-app button.sm .ic { width: 16px; height: 16px; }
 body.page-app .icon-btn {
   width: 40px; height: 40px; padding: 0; flex: none;
-  border-radius: 50%; background: transparent; color: var(--mut);
+  border-radius: 50%; background: transparent; color: var(--mut); border-color: transparent;
 }
-body.page-app .icon-btn:hover { background: var(--surface-2); color: var(--txt); }
-body.page-app .link-btn { background: transparent; color: var(--acc); padding: 0 10px; height: 34px; }
-body.page-app .link-btn:hover { background: var(--acc-soft); }
+body.page-app .icon-btn:hover { background: var(--surface-2); color: var(--txt); border-color: transparent; }
+body.page-app .link-btn { background: transparent; color: var(--acc); padding: 0 10px; height: 34px; border-color: transparent; }
+body.page-app .link-btn:hover { background: var(--acc-soft); border-color: transparent; }
 body.page-app button.wide { width: 100%; justify-content: center; margin-top: 14px; }
 
 /* Все настройки развёрнуты прямо в странице очереди. */
@@ -384,11 +399,15 @@ body.page-app input:not([type=checkbox]):not([type=radio]), body.page-app select
   border: 1px solid var(--line-strong);
   background: var(--field); color: var(--txt);
   font-size: 15px; outline: none;
-  transition: border-color .15s;
+  transition: border-color .15s, box-shadow .15s, background .15s;
 }
 body.page-app textarea { height: auto; min-height: 76px; padding: 10px 12px; line-height: 1.45; resize: vertical; }
 body.page-app input::placeholder, body.page-app textarea::placeholder { color: var(--dim); }
-body.page-app input:focus, body.page-app select:focus, body.page-app textarea:focus { border-color: var(--acc); }
+body.page-app input:not([type=checkbox]):not([type=radio]):hover,
+body.page-app select:hover, body.page-app textarea:hover { border-color: var(--mut); }
+body.page-app input:focus, body.page-app select:focus, body.page-app textarea:focus {
+  border-color: var(--acc); box-shadow: 0 0 0 3px var(--acc-soft);
+}
 body.page-app select { cursor: pointer; }
 body.page-app select option { background: var(--surface); color: var(--txt); }
 body.page-app label.field {
@@ -414,6 +433,8 @@ body.page-app input[type=checkbox]::after {
 }
 body.page-app input[type=checkbox]:checked { background: var(--acc); border-color: var(--acc); }
 body.page-app input[type=checkbox]:checked::after { transform: translateY(-1px) rotate(-45deg) scale(1); }
+body.page-app input[type=checkbox]:hover { border-color: var(--acc); }
+body.page-app input[type=checkbox]:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 body.page-app .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
 
 /* Рамка плеера: предпросмотр и подсказки в настройках канала. */
@@ -1338,7 +1359,7 @@ body.page-app .pm-tabs {
 }
 body.page-app .pm-tabs button {
   flex: 1 0 auto; height: 30px; padding: 0 12px; border-radius: 8px;
-  font-size: 12.5px; background: transparent; color: var(--mut);
+  border-color: transparent; font-size: 12.5px; background: transparent; color: var(--mut);
 }
 body.page-app .pm-tabs button:hover { background: var(--surface-3); color: var(--txt); }
 body.page-app .pm-tabs button.on { background: var(--acc); color: #fff; }
