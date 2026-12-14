@@ -183,7 +183,7 @@ const newId = () => crypto.randomBytes(16).toString('hex');
 // бот нужен только для /api/deep/* и служебных туннелей.
 const isOwner = u => !!u && u.role === 'owner';
 const isBot = u => !!u && u.role === 'bot';
-const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider, accountType: u.accountType || (u.role === 'owner' ? 'streamer' : 'viewer'), avatar: u.avatar || '' });
+const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.provider, accountType: u.accountType || (u.role === 'owner' ? 'streamer' : 'viewer'), avatar: u.provider === 'twitch' ? (u.avatar || '') : '' });
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
 const roleFor = (name, id) => (OWNER_ID ? String(id) === OWNER_ID : String(name).toLowerCase() === OWNER) ? 'owner' : 'user';
@@ -689,7 +689,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261214-20',
+    ok: true, now: Date.now(), v: '20261214-21',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -703,7 +703,8 @@ app.get('/api/health', (req, res) => {
 // на неделю, чтобы не дёргать Twitch на каждую загрузку панели.
 const USER_AVATAR_TTL = 7 * 24 * 60 * 60 * 1000;
 async function ensureUserAvatar(u) {
-  if (!u || !u.twitchId) return;
+  // Аватар Twitch показываем только тем, кто через Twitch и вошёл.
+  if (!u || u.provider !== 'twitch' || !u.twitchId) return;
   if (u.avatar && u.avatarAt && Date.now() - u.avatarAt < USER_AVATAR_TTL) return;
   try {
     const r = await twitchRewards.api(u.id,
@@ -835,8 +836,9 @@ async function twitchCallback(req, res) {
     const t = require('./lib/queue').settingsFor(owner.id).twitch || {};
     t.broadcasterId = String(profile.id);
     t.login = profile.login || '';
-    // Аватар владельца берём из того же ответа Helix.
-    if (profile.profile_image_url) {
+    // Аватар владельца берём из того же ответа Helix, но только если он
+    // входит через Twitch (парольные аккаунты не подменяем).
+    if (owner.provider === 'twitch' && profile.profile_image_url) {
       owner.avatar = String(profile.profile_image_url);
       owner.avatarAt = Date.now();
     }
@@ -876,7 +878,7 @@ async function twitchCallback(req, res) {
       user.twitchLogin = profile.login;
       touched = true;
     }
-    if (profile.profile_image_url && user.avatar !== profile.profile_image_url) {
+    if (user.provider === 'twitch' && profile.profile_image_url && user.avatar !== profile.profile_image_url) {
       user.avatar = String(profile.profile_image_url);
       user.avatarAt = Date.now();
       touched = true;

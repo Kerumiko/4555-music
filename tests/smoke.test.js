@@ -161,7 +161,8 @@ test('скип/ошибка возвращают баллы, FULFILLED — то�
 
 test('Twitch avatar is exposed and rendered in the account card', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.match(srv, /avatar: u\.avatar \|\| ''/, 'public user object must carry the avatar');
+  assert.match(srv, /avatar: u\.provider === 'twitch' \? \(u\.avatar \|\| ''\) : ''/,
+    'public user object must carry the avatar only for Twitch logins');
   assert.match(srv, /profile\.profile_image_url/, 'Twitch profile image must be saved');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /function paintUserAvatar/, 'account card must render the avatar');
