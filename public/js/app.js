@@ -1575,7 +1575,9 @@ function voPaintCost() {
   $('#voCost').textContent = num(cost);
   $('#voHint').textContent = cur
     ? `Заказ на канале @${cur.name} · ${cost > 0 ? cost + ' монет' : 'бесплатно'} · ${cur.rewardName || 'Заказ трека'}`
-    : 'Стримеры с включённой страницей заказа появятся здесь.';
+    : voChannels.length
+      ? 'Выбери стримера из списка.'
+      : 'Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.';
 }
 async function loadViewerOrder() {
   const card = $('#viewerOrderCard');

@@ -313,6 +313,7 @@
           <div class="panel">
             <form id="extraSettingsForm">
               <label class="field check"><input id="setPublicOrders" type="checkbox"><span class="check-txt">Публичная страница заказа для зрителей</span></label>
+              <div class="hint" style="margin:4px 0 12px">Включи, чтобы зрители могли заказывать треки с сайта за монеты: ты появишься в списке «Заказать музыку» и получишь страницу /u/твой_ник. Награда за баллы Twitch работает независимо от этой галочки.</div>
               <div class="hint" id="publicLinkHint" style="margin:4px 0 12px"></div>
               <div class="form-grid">
                 <label class="field">Цена заказа, монет<input id="setOrderPrice" type="number" min="0" max="1000000" placeholder="общая цена сайта"></label>
@@ -546,7 +547,7 @@
             </label>
             <button class="primary vo-go" id="voGo" type="submit">Заказать · <span id="voCost">0</span> монет</button>
           </form>
-          <div class="hint" id="voHint">Стримеры с включённой страницей заказа появятся здесь.</div>
+          <div class="hint" id="voHint">Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.</div>
           <div class="hint">Выкупаешь треки за баллы Twitch? Монеты капают автоматически: 6% от баллов канала (150 баллов = 9 монет).</div>
         </div>
         <div class="panel daily-card" id="dailyCard" hidden>
