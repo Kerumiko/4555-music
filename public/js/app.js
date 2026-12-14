@@ -1356,14 +1356,18 @@ $('#btnObsCopy').addEventListener('click', async () => {
   }
 });
 // Мягкое обновление: не трогает OBS и не рвёт эфир, страница плеера
-// перезагрузится сама при следующем снимке состояния.
-$('#btnPlayerReload').addEventListener('click', () => {
-  withButton($('#btnPlayerReload'), async () => {
+// перезагрузится сама при следующем снимке состояния. Кнопок две: в разделе
+// OBS и в быстрых действиях очереди — обе шлют одну команду.
+function reloadPlayer(btn) {
+  withButton(btn, async () => {
     const r = await api('/api/player/reload', { method: 'POST' });
     toast(r.players
       ? `Плеер обновляется (онлайн: ${r.players})`
       : 'Команда отправлена — плеер не в сети, обновится при подключении');
   });
+}
+document.querySelectorAll('[data-player-reload]').forEach(btn => {
+  btn.addEventListener('click', () => reloadPlayer(btn));
 });
 
 $('#queueSettingsForm').addEventListener('submit', e => {

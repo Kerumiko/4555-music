@@ -365,7 +365,7 @@
           <div class="row mt">
             <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
             <button id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
-            <button id="btnPlayerReload" type="button">Обновить плеер</button>
+            <button id="btnPlayerReload" data-player-reload type="button">Обновить плеер</button>
           </div>
           <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
           <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Если браузер блокирует ws://127.0.0.1, укажи свой wss-туннель. Адрес туннеля владельца подставляется только в панели владельца и доступен только ему.</div>
@@ -597,6 +597,7 @@
           <button class="li" id="btnAddTrack"><span class="li-ic blue"><svg class="ic"><use href="#i-plus"/></svg></span><span class="li-t"><span class="li-n">Добавить трек</span><span class="li-s">Ссылка на YouTube</span></span></button>
           <button class="li" id="btnSkip"><span class="li-ic grey"><svg class="ic"><use href="#i-skip"/></svg></span><span class="li-t"><span class="li-n">Пропустить текущий</span><span class="li-s">Перейти к следующему в очереди</span></span></button>
           <button class="li" id="btnPlayer"><span class="li-ic orange"><svg class="ic"><use href="#i-play"/></svg></span><span class="li-t"><span class="li-n">Открыть плеер</span><span class="li-s">В новой вкладке</span></span></button>
+          <button class="li" id="btnPlayerReloadQuick" data-player-reload><span class="li-ic orange"><svg class="ic"><use href="#i-refresh"/></svg></span><span class="li-t"><span class="li-n">Обновить плеер</span><span class="li-s">Если завис на стриме — перезагрузить</span></span></button>
           <button class="li" id="btnObsQuick"><span class="li-ic"><svg class="ic"><use href="#i-obs"/></svg></span><span class="li-t"><span class="li-n">Подключить OBS</span><span class="li-s">Найти или создать источник плеера</span></span></button>
           <button class="li" id="btnSub"><span class="li-ic green"><svg class="ic"><use href="#i-star"/></svg></span><span class="li-t"><span class="li-n">Подписка</span><span class="li-s">Планы за монеты</span></span></button>
           <button class="li" id="btnOut2"><span class="li-ic red"><svg class="ic"><use href="#i-out"/></svg></span><span class="li-t"><span class="li-n">Выйти из аккаунта</span></span></button>
