@@ -1583,6 +1583,119 @@ body.page-app .pm-body::-webkit-scrollbar-corner { background: transparent; }
 }
 
 
+/* ==================== Очередь: живая лента заказов ==================== */
+body.page-app #nowBox { margin-bottom: 6px; }
+body.page-app .now-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 11px 18px 3px;
+  text-transform: uppercase; letter-spacing: .06em;
+  font-size: 12px; font-weight: 600; color: var(--acc);
+}
+body.page-app .live-dot {
+  width: 7px; height: 7px; border-radius: 50%; flex: none;
+  background: var(--ok); box-shadow: 0 0 0 0 rgba(74, 222, 128, .55);
+  animation: livePulse 1.8s ease-out infinite;
+}
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .5); }
+  70% { box-shadow: 0 0 0 7px rgba(74, 222, 128, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+}
+body.page-app #nowBox .card.now {
+  position: relative; overflow: hidden;
+  padding: 14px 18px 16px 16px;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(130% 150% at 0% 0%, var(--acc-soft), transparent 62%),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+  box-shadow: inset 0 0 0 1px var(--line-strong), 0 16px 38px rgba(0, 0, 0, .26);
+}
+body.page-app #nowBox .card.now::after {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--acc) 35%, #b9a9ff 65%, transparent);
+  opacity: .85;
+}
+body.page-app #nowBox .card.now:hover { background:
+  radial-gradient(130% 150% at 0% 0%, var(--acc-soft), transparent 62%),
+  linear-gradient(180deg, var(--surface-2), var(--surface)); }
+body.page-app #nowBox .card.now .thumb {
+  width: 168px; height: 94px; border-radius: 12px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+}
+body.page-app #nowBox .card.now .t { font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+body.page-app #nowBox .card.now .m { margin-top: 5px; }
+body.page-app #nowBox .card.now .bar {
+  height: 4px; margin-top: 11px; background: rgba(255, 255, 255, .08);
+}
+body.page-app #nowBox .card.now .bar i {
+  background: linear-gradient(90deg, var(--acc), #b9a9ff);
+  box-shadow: 0 0 12px rgba(151, 136, 234, .65);
+}
+body.page-app #nowBox .card.now .times { margin-top: 5px; }
+
+body.page-app #queueBox { counter-reset: qpos; padding: 6px; }
+body.page-app #queueBox .card {
+  counter-increment: qpos;
+  padding: 10px 14px 10px 12px;
+  border-radius: 12px;
+  transition: background .15s, transform .15s;
+}
+body.page-app #queueBox .card + .card { box-shadow: none; }
+body.page-app #queueBox .card:hover { background: var(--surface-2); transform: translateX(2px); }
+body.page-app #queueBox .card.mine { box-shadow: inset 3px 0 0 var(--acc); }
+body.page-app #queueBox .thumb { position: relative; border-radius: 10px; }
+body.page-app #queueBox .thumb::after {
+  content: counter(qpos);
+  position: absolute; left: 4px; top: 4px;
+  min-width: 18px; height: 18px; padding: 0 4px;
+  display: grid; place-items: center;
+  border-radius: 6px; background: rgba(8, 9, 13, .8);
+  color: #fff; font-size: 11px; font-weight: 600; line-height: 1;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+body.page-app #queueBox .card.mine .thumb::after { background: var(--acc); }
+
+body.page-app #pendingBox { padding: 6px; }
+body.page-app #pendingBox .card { border-radius: 12px; box-shadow: inset 3px 0 0 var(--warn); }
+body.page-app #pendingBox .card:hover { background: var(--surface-2); }
+body.page-app #pendingBox .card + .card { box-shadow: inset 3px 0 0 var(--warn); }
+
+body.page-app h2.sec-title { display: flex; align-items: center; gap: 8px; }
+body.page-app #queueCount, body.page-app #pendingCount {
+  padding: 1px 8px; border-radius: 999px;
+  background: var(--surface-3); color: var(--txt);
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0; text-transform: none;
+}
+body.page-app #sec-queue > .panel {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 90px), var(--surface);
+}
+
+/* ==================== Настройки: спокойные карточки ==================== */
+body.page-app #allSettings { padding-top: 4px; }
+body.page-app .settings-block { margin: 0 0 22px; }
+body.page-app .subpage-head { position: relative; padding-left: 14px; margin: 4px 0 10px; }
+body.page-app .subpage-head::before {
+  content: ""; position: absolute; left: 0; top: 4px; bottom: 4px;
+  width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, var(--acc), rgba(151, 136, 234, 0));
+}
+body.page-app .subpage-head h3 { font-size: 15.5px; letter-spacing: -.01em; }
+body.page-app #allSettings .panel {
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .022), transparent 100px), var(--surface);
+}
+body.page-app #allSettings label.field { font-size: 12.5px; }
+body.page-app #allSettings .hint { font-size: 13px; }
+body.page-app #allSettings .admin-block { border-top-color: var(--line); }
+
+@media (max-width: 560px) {
+  body.page-app #nowBox .card.now { padding: 12px 14px 14px; }
+  body.page-app #nowBox .card.now .thumb { width: 104px; height: 58px; }
+  body.page-app #nowBox .card.now .t { font-size: 15px; }
+  body.page-app .now-head { padding: 10px 14px 2px; }
+}
+
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

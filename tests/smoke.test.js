@@ -214,6 +214,17 @@ test('people search opens inside the panel too', () => {
   assert.match(css, /\.search-hit/, 'search result styles must exist');
 });
 
+test('queue and settings got the livelier layout', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /now-head/, 'playing card must have its own caption');
+  assert.match(ui, /live-dot/, 'playing caption must carry the live dot');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /#queueBox \.card \{[^}]*counter-increment: qpos/, 'queue rows must be numbered');
+  assert.match(css, /#queueBox \.thumb::after/, 'queue number badge must be drawn on the thumb');
+  assert.match(css, /#nowBox \.card\.now/, 'playing card must stand out');
+  assert.match(css, /\.subpage-head::before/, 'settings blocks need the accent marker');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');

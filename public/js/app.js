@@ -645,7 +645,8 @@ function render(s) {
   };
 
   $('#nowBox').innerHTML = s.now
-    ? card(s.now,
+    ? `<div class="list-head now-head"><span class="live-dot" aria-hidden="true"></span>Сейчас в эфире</div>` +
+      card(s.now,
         s.now.status === 'starting' ? 'запускается' : 'играет',
         s.now.status === 'starting' ? 'starting' : 'playing',
         `<button class="sm" data-act="skip">${ic('skip')}Пропустить</button>` + actsFor(s.now), true)
