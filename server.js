@@ -70,6 +70,9 @@ async function main() {
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
   const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
+  // Сохранённые выкупы Twitch поднимаем ДО mountQueue: стартовая чистка
+  // очереди вызывает хуки возврата, и они должны найти запись выкупа.
+  twitchRewards.init();
 
   let db = store.get('users', { users: [], sessions: [] });
   function saveDb() { store.set('users', db); }
@@ -706,7 +709,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261214-44',
+    ok: true, now: Date.now(), v: '20261214-45',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
