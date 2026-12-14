@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { applySnapshot, recordJoins } = require('../lib/chat-watch.cjs');
+const { applySnapshot, recordJoins, pruneAbsent } = require('../lib/chat-watch.cjs');
 
 const viewers = names => names.map(n => ({ user_login: n, user_name: n.toUpperCase() }));
 
@@ -36,4 +36,32 @@ test('логины приводятся к нижнему регистру, пу
   applySnapshot(rec, [{ user_login: 'Alice', user_name: 'ALICE' }, { user_login: '' }, null], 1000);
   assert.deepEqual(Object.keys(rec.seen), ['alice']);
   assert.equal(rec.seen.alice.name, 'ALICE');
+});
+
+test('id зрителя сохраняется для загрузки аватара', () => {
+  const rec = { seen: {}, joins: [], present: [] };
+  applySnapshot(rec, [{ user_login: 'alice', user_name: 'Alice', user_id: '42' }], 1000);
+  assert.equal(rec.seen.alice.id, '42');
+});
+
+test('очистка убирает только тех, кого нет в чате', () => {
+  const rec = {
+    seen: {
+      alice: { name: 'Alice', first: 100, last: 500, avatar: 'https://static-cdn.jtvnw.net/a.png' },
+      bob: { name: 'Bob', first: 100, last: 100 }
+    },
+    present: ['alice'],
+    joins: [{ name: 'bob', at: 100 }]
+  };
+  assert.equal(pruneAbsent(rec), 1);
+  assert.deepEqual(Object.keys(rec.seen), ['alice'], 'находящийся в чате остаётся');
+  assert.equal(rec.seen.alice.avatar, 'https://static-cdn.jtvnw.net/a.png', 'аватар не теряется');
+  assert.deepEqual(rec.joins, [], 'история приходов очищается');
+  assert.deepEqual(rec.present, ['alice']);
+});
+
+test('очистка пустой/битой записи не падает', () => {
+  assert.equal(pruneAbsent(null), 0);
+  assert.equal(pruneAbsent({}), 0);
+  assert.equal(pruneAbsent({ seen: { x: { last: 1 } } }), 1);
 });

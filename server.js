@@ -689,7 +689,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261213-18',
+    ok: true, now: Date.now(), v: '20261214-19',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1052,6 +1052,16 @@ app.post('/api/admin/chatwatch/clear', (req, res) => {
   if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
   chatWatch.clear(req.body && req.body.channel);
   res.json({ ok: true });
+});
+// Ручной опрос Twitch, не дожидаясь минутного таймера. Данные отдаём сразу,
+// чтобы кнопка «Обновить» показывала свежий список без второго запроса.
+app.post('/api/admin/chatwatch/refresh', async (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  try { await chatWatch.tick(twitchRewards); } catch (e) {
+    console.warn('[chat-watch] ручное обновление:', e.message);
+  }
+  res.json(chatWatch.summary());
 });
 
 app.use('/api', (req, res) => {

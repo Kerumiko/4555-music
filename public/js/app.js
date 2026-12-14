@@ -1319,52 +1319,101 @@ document.addEventListener('click', async e => {
   }
 });
 let cwChannel = '';
+let cwSig = '';
+let cwBusy = false;
+let cwSummary = null;
+let cwSummaryAt = 0;
 const cwTime = ts => {
   const n = Number(ts);
   if (!n) return '—';
   return new Date(n).toLocaleString('ru-RU', {
-    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
   });
 };
+// Аватар показываем только с CDN Twitch; иначе — кружок с первой буквой.
+const cwAvatarOk = u => /^https:\/\/static-cdn\.jtvnw\.net\//.test(String(u || ''));
+const cwInitial = name => String(name || '?').replace(/^@/, '').slice(0, 1).toUpperCase() || '?';
+function cwCard(v) {
+  const name = v.name || v.login || '?';
+  const avatar = cwAvatarOk(v.avatar)
+    ? `<img class="cw-av" src="${esc(v.avatar)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : `<span class="cw-av cw-av-ph" aria-hidden="true">${esc(cwInitial(name))}</span>`;
+  return `<div class="cw-card${v.here ? ' here' : ''}">
+    ${avatar}
+    <div class="cw-body">
+      <div class="cw-name">${esc(name)}</div>
+      <div class="cw-login">@${esc(v.login || '')}</div>
+      <div class="cw-when">зашёл ${esc(cwTime(v.first))} · был ${esc(cwTime(v.last))}</div>
+    </div>
+    ${v.here ? '<span class="pill on cw-badge">в чате</span>' : ''}
+  </div>`;
+}
 async function loadChatWatch() {
+  if (cwBusy) return;
+  cwBusy = true;
   try {
-    const s = await api('/api/admin/chatwatch');
+    // Список каналов (select) перезапрашиваем раз в 5 с; карточки — каждую
+    // секунду, но данные всё равно берутся из памяти сервера.
+    if (!cwSummary || Date.now() - cwSummaryAt > 5000) {
+      cwSummary = await api('/api/admin/chatwatch');
+      cwSummaryAt = Date.now();
+    }
+    const s = cwSummary;
     const channels = Array.isArray(s.channels) ? s.channels : [];
     if (!channels.some(c => c.login === cwChannel)) cwChannel = channels.length ? channels[0].login : '';
-    const sel = $('#cwChannel');
-    sel.innerHTML = '<option value="">— выбери канал —</option>' + channels.map(c =>
-      `<option value="${esc(c.login)}">@${esc(c.login)} · ${num(c.total)} зрителей${c.error ? ' ⚠' : ''}</option>`).join('');
-    sel.value = cwChannel;
+    // Пересобираем select только при реальном изменении, иначе открытый
+    // список каналов закрывался бы каждую секунду.
+    const sig = channels.map(c => `${c.login}:${c.total}:${c.present || 0}:${c.error ? 1 : 0}`).join('|');
+    if (sig !== cwSig) {
+      cwSig = sig;
+      const sel = $('#cwChannel');
+      sel.innerHTML = '<option value="">— выбери канал —</option>' + channels.map(c =>
+        `<option value="${esc(c.login)}">@${esc(c.login)} · ${num(c.present || 0)} в чате · ${num(c.total)} в истории${c.error ? ' ⚠' : ''}</option>`).join('');
+      sel.value = cwChannel;
+    }
     if (!cwChannel) {
       $('#cwStatus').textContent = channels.length ? 'Нет данных по каналам' : 'Нет подключённых каналов';
       $('#cwList').innerHTML = '';
       return;
     }
     const d = await api('/api/admin/chatwatch/detail?channel=' + encodeURIComponent(cwChannel) + '&limit=500');
+    // Пока шли запросы, могли переключить канал — устаревший ответ не рисуем.
+    if (cwChannel.toLowerCase() !== String(d.login || cwChannel).toLowerCase()) return;
     const meta = channels.find(c => c.login === cwChannel) || {};
     const live = meta.live || {};
+    const presentNow = Array.isArray(d.viewers) ? d.viewers.filter(v => v.here).length : 0;
     $('#cwStatus').textContent =
       (live.on ? `стрим LIVE · ${num(live.viewers)} зрителей` : 'стрим оффлайн')
-      + ` · в чате сейчас ${num(meta.present)} · в истории ${num(d.viewers && d.viewers.length)}`
-      + ` · опрос раз в ${num(s.pollMs / 1000)} с`
+      + ` · в чате сейчас ${num(presentNow)} · в истории ${num(d.viewers && d.viewers.length)}`
+      + ` · опрос Twitch раз в ${num(s.pollMs / 1000)} с · обновление карточек 1 с`
       + (d.error ? ` · ${d.error} — переподключи канал с новым правом` : '');
-    const viewers = Array.isArray(d.viewers) ? d.viewers : [];
-    $('#cwList').innerHTML = viewers.length ? viewers.map(v => `
-      <div class="li">
-        <span class="li-t">
-          <span class="li-n">@${esc(v.name || v.login)}</span>
-          <span class="li-s">зашёл ${esc(cwTime(v.first))} · последний раз ${esc(cwTime(v.last))}</span>
-        </span>
-        ${v.here ? '<span class="pill on">в чате</span>' : ''}
-      </div>`).join('') : '<div class="empty">Пока никто не заходил в чат</div>';
+    const viewers = (Array.isArray(d.viewers) ? d.viewers : []).slice()
+      .sort((a, b) => (b.here ? 1 : 0) - (a.here ? 1 : 0) || (b.last || 0) - (a.last || 0));
+    $('#cwList').innerHTML = viewers.length
+      ? viewers.map(cwCard).join('')
+      : '<div class="empty">Пока никто не заходил в чат</div>';
   } catch (e) { $('#cwStatus').textContent = e.message; }
+  finally { cwBusy = false; }
 }
-$('#cwChannel').addEventListener('change', e => { cwChannel = e.target.value; loadChatWatch(); });
+$('#cwChannel').addEventListener('change', e => {
+  cwChannel = e.target.value;
+  cwSig = '';
+  loadChatWatch();
+});
+$('#cwRefresh').addEventListener('click', () => withButton($('#cwRefresh'), async () => {
+  await api('/api/admin/chatwatch/refresh', { method: 'POST' });
+  cwSummary = null;
+  cwSig = '';
+  await loadChatWatch();
+  toast('Монитор обновлён');
+}));
 $('#cwClear').addEventListener('click', () => withButton($('#cwClear'), async () => {
   await api('/api/admin/chatwatch/clear', {
     method: 'POST', body: JSON.stringify({ channel: cwChannel })
   });
-  toast('Список зрителей очищен');
+  toast('Убраны из истории все, кого нет в чате');
+  cwSummary = null;
+  cwSig = '';
   loadChatWatch();
 }));
 
@@ -1518,9 +1567,12 @@ async function init() {
   setPoll(5000);
   connectApp();
   // Монитор зрителей обновляем только когда открыт раздел «Админ».
+  // Карточки перерисовываем раз в секунду (данные берутся из памяти сервера),
+  // а сам Twitch опрашивается реже и по кнопке «Обновить».
   setInterval(() => {
+    if (document.hidden) return;
     if (me && me.role === 'owner' && $('#sec-owner').classList.contains('on')) loadChatWatch();
-  }, 15000);
+  }, 1000);
 }
 // 2FA владельца: настройка TOTP и резервные ключи показываются один раз.
 async function loadMfaStatus() {

@@ -383,10 +383,11 @@
           <div class="row end mt">
             <label class="field">Канал<select id="cwChannel"><option value="">— выбери канал —</option></select></label>
             <a class="sm primary" href="/auth/twitch?link=1">Переподключить канал</a>
-            <button class="sm bad" id="cwClear" type="button">Очистить</button>
+            <button class="sm" id="cwRefresh" type="button" title="Опросить Twitch прямо сейчас"><svg class="ic"><use href="#i-refresh"/></svg>Обновить</button>
+            <button class="sm bad" id="cwClear" type="button" title="Убрать из истории всех, кого сейчас нет в чате">Очистить ушедших</button>
           </div>
           <div class="muted mt" id="cwStatus">Загрузка…</div>
-          <div class="list mt" id="cwList"></div>
+          <div class="cw-grid mt" id="cwList"></div>
         </div>
         <div class="panel">
           <div class="panel-title">Пользователи</div>
