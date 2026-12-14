@@ -373,6 +373,16 @@ test('ежедневный бонус и заказ музыки у выбран
   const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
   assert.equal(mine.stats.total, 1);
   assert.equal(mine.orders[0].channel, 'bonus_chan');
+
+  // Стример видит, что его канал есть в списке у зрителей, но заказать себе не может.
+  const own = await (await fetch(base + '/api/viewer/order', { headers: { cookie: streamer.cookie } })).json();
+  assert.equal(own.self && own.self.name, 'bonus_chan', 'streamer sees own channel as listed for viewers');
+  assert.ok(!own.channels.some(x => x.name === 'bonus_chan'), 'own channel is not offered to itself');
+  const selfOrder = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'bonus_chan', url: 'https://youtu.be/dQw4w9WgXcQ' })
+  });
+  assert.equal(selfOrder.status, 400, 'ordering on your own channel is rejected');
 });
 
 test('владелец переключает режим стример/зритель, админка остаётся', async t => {

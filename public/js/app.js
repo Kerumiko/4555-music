@@ -939,6 +939,7 @@ function showTab(id) {
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
   if (id === 'sec-shop') loadShop();
+  if (id === 'sec-cabinet') loadViewerOrder();
 }
 // Поиск людей — прямо в панели; профиль из результата открывается в окне.
 let searchTimer = null;
@@ -1445,6 +1446,7 @@ $('#extraSettingsForm').addEventListener('submit', e => {
       orderPrice: ($('#setOrderPrice').value || '').trim() === '' ? null : Number($('#setOrderPrice').value)
     }) });
     toast('Сохранено');
+    loadViewerOrder();
     scheduleLoad();
   });
 });
@@ -1590,18 +1592,28 @@ function renderDaily(d) {
 }
 
 // Заказ зрителя на чужом канале: выбираешь стримера и платишь монетами.
+// Карточка доступна и стримерам: свой канал в выбор не попадает, но видно,
+// что зрители его в этом списке видят (self).
 let voChannels = [];
+let voSelf = null;
 function voPaintCost() {
   const sel = $('#voChannel');
   if (!sel) return;
   const cur = voChannels.find(x => x.name === sel.value);
   const cost = cur ? num(cur.cost) : 0;
   $('#voCost').textContent = num(cost);
+  const selfOn = voSelf
+    ? ` Ты принимаешь заказы с сайта — зрители видят @${voSelf.name} в списке «Заказать музыку».`
+    : '';
   $('#voHint').textContent = cur
     ? `Заказ на канале @${cur.name} · ${cost > 0 ? cost + ' монет' : 'бесплатно'} · ${cur.rewardName || 'Заказ трека'}`
     : voChannels.length
-      ? 'Выбери стримера из списка.'
-      : 'Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.';
+      ? 'Выбери стримера из списка.' + selfOn
+      : voSelf
+        ? `Ты принимаешь заказы с сайта — зрители видят @${voSelf.name} в списке «Заказать музыку». Свой канал в выборе не показывается.`
+        : (typeof me !== 'undefined' && me && me.accountType === 'streamer')
+          ? 'Твой канал пока не принимает заказы с сайта — включи «Публичная страница заказа для зрителей» в настройках.'
+          : 'Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.';
 }
 async function loadViewerOrder() {
   const card = $('#viewerOrderCard');
@@ -1610,10 +1622,11 @@ async function loadViewerOrder() {
   try {
     const d = await api('/api/viewer/order');
     voChannels = Array.isArray(d.channels) ? d.channels : [];
+    voSelf = d.self || null;
     $('#voBalance').textContent = num(d.balance);
     sel.innerHTML = voChannels.length
       ? voChannels.map(c => `<option value="${esc(c.name)}">@${esc(c.name)} · ${num(c.cost)} монет</option>`).join('')
-      : '<option value="">Пока никто не принимает заказы</option>';
+      : `<option value="">${voSelf ? 'Ты принимаешь заказы с сайта' : 'Пока никто не принимает заказы'}</option>`;
     sel.disabled = !voChannels.length;
     $('#voGo').disabled = !voChannels.length;
     voPaintCost();
@@ -2135,9 +2148,11 @@ async function init() {
   if (tipObs) tipObs.hidden = !streamer;
   const viewerNote = document.getElementById('viewerNote');
   if (viewerNote) viewerNote.hidden = streamer;
+  // Карточку «Заказать музыку» показываем всем: стример так видит, что его
+  // канал реально есть в списке у зрителей (свой канал в выборе не показываем).
   const viewerOrderCard = document.getElementById('viewerOrderCard');
-  if (viewerOrderCard) viewerOrderCard.hidden = streamer;
-  if (!streamer) loadViewerOrder();
+  if (viewerOrderCard) viewerOrderCard.hidden = false;
+  loadViewerOrder();
   if (streamer) loadLibrary();
   const roleModeWrap = document.getElementById('roleModeWrap');
   if (roleModeWrap && isAdmin) {
