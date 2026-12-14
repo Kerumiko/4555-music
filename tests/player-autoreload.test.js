@@ -39,6 +39,8 @@ test('OBS player reloads itself when a new asset version is deployed', () => {
   assert.match(p, /const ASSET = \(\(\) => \{/, 'player must read its own ?v= hash');
   assert.match(p, /checkAsset\(s\.asset\)/, 'every state must be checked for a new hash');
   assert.match(p, /location\.replace\(u\.toString\(\)\)/, 'new hash must reload the page');
+  assert.match(p, /function swapStyles\(serverAsset\)/, 'styles must hot-swap without touching the track');
+  assert.match(p, /swapStyles\(serverAsset\);\s*\n\s*\/\/ JS/, 'checkAsset must apply new styles immediately');
   assert.match(p, /if \(cur\) \{ pendingAsset = serverAsset; return; \}/, 'a playing track must not be cut');
   assert.match(p, /if \(pendingAsset\) reloadForAsset\(pendingAsset\)/, 'pending update must apply between tracks');
   assert.match(p, /if \(pendingAsset && loadedId && loadedId !== t\.id\)/, 'pending update must apply on a track change too');

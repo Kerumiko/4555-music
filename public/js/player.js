@@ -37,6 +37,23 @@ const ASSET = (() => {
 })();
 let assetReloading = false;
 let pendingAsset = '';
+// Ссылка на стили версионируется тем же хешем. Обновляем её на лету, чтобы
+// новая вёрстка доехала до эфира сразу, не дожидаясь конца трека.
+const cssLink = () => document.querySelector('link[rel="stylesheet"][href*="/css/"]');
+let cssAsset = (() => {
+  try { return new URL(cssLink().href, location.href).searchParams.get('v') || ''; } catch { return ''; }
+})();
+function swapStyles(serverAsset) {
+  if (!serverAsset || serverAsset === cssAsset) return;
+  cssAsset = serverAsset;
+  const link = cssLink();
+  if (!link) return;
+  try {
+    const u = new URL(link.href, location.href);
+    u.searchParams.set('v', serverAsset);
+    link.href = u.toString();
+  } catch { /* оставим старые стили, полная перезагрузка всё равно сработает */ }
+}
 function reloadForAsset(serverAsset) {
   if (assetReloading || !serverAsset) return;
   // Если после перезагрузки версия та же (кэш), второй раз не дёргаемся.
@@ -50,8 +67,10 @@ function reloadForAsset(serverAsset) {
   location.replace(u.toString());
 }
 function checkAsset(serverAsset) {
-  if (assetReloading || !ASSET || !serverAsset || serverAsset === ASSET) return;
-  // Играющий трек не рвём: обновление применится в паузе между треками.
+  if (assetReloading || !serverAsset || serverAsset === ASSET) return;
+  // Стили подхватываем сразу: играющий трек не трогаем.
+  swapStyles(serverAsset);
+  // JS так не заменить — перезагрузка ждёт паузы между треками.
   if (cur) { pendingAsset = serverAsset; return; }
   reloadForAsset(serverAsset);
 }
