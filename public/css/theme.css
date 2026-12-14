@@ -735,8 +735,23 @@ body.page-player #caption b {
   -webkit-text-fill-color: #fff;
   padding: 0 9px;
   border-radius: 999px;
-  animation: none;
+  animation: garland 3.2s linear infinite;
   text-shadow: 0 1px 3px #000;
+}
+/* Гирлянда: каждая буква ника мерцает своим цветом, соседние — в противофазе. */
+body.page-player .gl {
+  font-style: normal;
+  display: inline-block;
+  -webkit-text-fill-color: currentColor;
+  animation: garland 3.2s linear infinite;
+  animation-delay: calc(var(--i, 0) * -0.22s);
+  text-shadow: 0 1px 3px #000;
+}
+@keyframes garland {
+  0%, 100% { color: #ffd76a; text-shadow: 0 0 6px rgba(255, 215, 106, .95), 0 0 16px rgba(255, 180, 40, .55); }
+  25% { color: #8fe6ff; text-shadow: 0 0 6px rgba(143, 230, 255, .95), 0 0 16px rgba(60, 180, 255, .55); }
+  50% { color: #ff9de2; text-shadow: 0 0 6px rgba(255, 157, 226, .95), 0 0 16px rgba(255, 80, 190, .55); }
+  75% { color: #9dffb0; text-shadow: 0 0 6px rgba(157, 255, 176, .95), 0 0 16px rgba(60, 220, 120, .55); }
 }
 /* Карточка трека поднимается над бегущей строкой, иначе ник заказчика
    наезжает на подпись и текст двоится. */
@@ -744,6 +759,9 @@ body.page-player.frame-on .stage { padding-bottom: 88px; }
 @media (prefers-reduced-motion: reduce) {
   body.page-player #caption.marquee .cap-inner,
   body.page-player #caption b { animation: none; }
+  body.page-player .who b,
+  body.page-player .v-who,
+  body.page-player .gl { animation: none; color: #fff; text-shadow: 0 1px 3px #000; }
 }
 body.page-player.frame-on #caption { display: block; }
 body.page-player .stage {
@@ -806,6 +824,7 @@ body.page-player .who b {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  animation: garland 3.2s linear infinite;
 }
 body.page-player .bar { position: relative; height: 4px; margin-top: 14px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 body.page-player .fill {
@@ -886,6 +905,7 @@ body.page-player .v-who {
   background: rgba(10, 7, 20, .62);
   border: 1px solid rgba(190, 175, 255, .35);
   text-shadow: 0 1px 3px #000;
+  animation: garland 3.2s linear infinite;
 }
 @media (max-width: 560px) {
   body.page-player .stage { padding: 16px; flex-direction: column; align-items: flex-end; justify-content: flex-end; }

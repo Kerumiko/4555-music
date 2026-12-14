@@ -64,12 +64,26 @@ test('player overlay keeps the requester nickname readable', () => {
     'card requester nick needs a contrast chip');
   assert.match(css, /body\.page-player #caption b \{[\s\S]{0,420}-webkit-text-fill-color: #fff/,
     'caption nick must be solid instead of a transparent gradient');
-  assert.match(css, /body\.page-player #caption b \{[\s\S]{0,420}animation: none/,
-    'caption nick must not fade with the hue animation');
+  assert.match(css, /body\.page-player #caption b \{[\s\S]{0,420}animation: garland 3\.2s linear infinite/,
+    'caption nick must twinkle through garland colors');
   assert.match(css, /body\.page-player \.v-who \{[\s\S]{0,320}border-radius: 999px/,
     'visual-mode requester needs a readable pill');
   assert.match(css, /body\.page-player\.frame-on \.stage \{ padding-bottom: 88px; \}/,
     'the track card must clear the caption strip');
+  assert.match(css, /@keyframes garland \{[\s\S]{0,700}rgba\(157, 255, 176, \.95\)/,
+    'requester nick must twinkle through festive garland colors');
+  assert.match(css, /body\.page-player \.gl \{[\s\S]{0,320}animation-delay: calc\(var\(--i, 0\) \* -0\.22s\)/,
+    'each letter must blink out of phase like a garland');
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]{0,260}body\.page-player \.gl \{ animation: none;/,
+    'garland animation must respect reduced motion');
+  const pjs = fs.readFileSync(path.join(ROOT, 'public/js/player.js'), 'utf8');
+  assert.match(pjs, /function garlandName\(name\)/, 'player must build the per-letter garland');
+  assert.match(pjs, /ch === ' ' \? ' ' : `<i class="gl" style="--i:\$\{i\}">\$\{esc\(ch\)\}<\/i>`/,
+    'garland letters must be escaped and indexed');
+  assert.match(pjs, /\$\('#who'\)\.innerHTML = `заказал <b>\$\{garlandName\(cur\.requester\)\}<\/b>`/,
+    'track card must render the garland nick');
+  assert.match(pjs, /\$\('#vwho'\)\.innerHTML = 'заказал ' \+ garlandName\(t\.requester\)/,
+    'visual mode must render the garland nick');
 });
 
 test('bad player key is rejected instead of showing an empty player', () => {

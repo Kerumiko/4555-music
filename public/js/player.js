@@ -27,6 +27,15 @@ if (!QS.has('transparent')) document.body.classList.add('bg');
 if (QS.get('fit') === '1') document.body.classList.add('fit-frame');
 const KEY = QS.get('key') || '';
 
+/* Ник заказчика мерцает как новогодняя гирлянда: каждая буква светится
+   своим цветом, соседние — в противофазе. Буквы в отдельных <i>, чтобы
+   анимация шла по одной, а не разом всей строкой. */
+function garlandName(name) {
+  return [...String(name || 'гость')].map((ch, i) =>
+    ch === ' ' ? ' ' : `<i class="gl" style="--i:${i}">${esc(ch)}</i>`
+  ).join('');
+}
+
 /* Автообновление OBS-источника. Версия ассетов — хеш всех CSS/JS, он же стоит
    в ссылке на player.js (?v=...). Сервер отдаёт текущий хеш в состоянии; как
    только он разошёлся с загруженным, страница перезагружается один раз сама.
@@ -285,7 +294,7 @@ function startTrack(t) {
       v.hidden = false;
       v.classList.add('show');
       $('#vtitle').textContent = t.title || 'Без названия';
-      $('#vwho').textContent = 'заказал ' + (t.requester || 'гость');
+      $('#vwho').innerHTML = 'заказал ' + garlandName(t.requester);
       const vt = $('#vthumb');
       const thumb = safeUrl(t.thumb);
       if (thumb) vt.src = thumb; else vt.removeAttribute('src');
@@ -460,13 +469,13 @@ if (typeof ResizeObserver === 'function') {
 function render() {
   if (!cur) return;
   $('#title').textContent = cur.title || 'Без названия';
-  $('#who').innerHTML = `заказал <b>${esc(cur.requester)}</b>`;
+  $('#who').innerHTML = `заказал <b>${garlandName(cur.requester)}</b>`;
   const thumb = $('#thumb');
   const src = safeUrl(cur.thumb);
   if (src) thumb.src = src; else thumb.removeAttribute('src');
   $('#card').classList.remove('idle');
   setCaption(
-    `${esc(cur.title || 'Без названия')} · заказал <b>${esc(cur.requester || 'гость')}</b>`,
+    `${esc(cur.title || 'Без названия')} · заказал <b>${garlandName(cur.requester || 'гость')}</b>`,
     `${cur.id}|${cur.title || ''}|${cur.requester || ''}`
   );
 }
