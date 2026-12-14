@@ -131,3 +131,34 @@ test('неудачный возврат CANCELED остаётся сохранё
     global.fetch = originalFetch;
   }
 });
+
+test('истёкший pending возвращает баллы и пишет в чат, что заказ снят автоматически', async () => {
+  queue.settingsFor('redeem-exp').twitch = { broadcasterId: 'exp-channel' };
+  store.set('secrets', { 'redeem-exp': { accessToken: 'test-token' } });
+  rewards.registerRedemption('exp-item', 'exp-event', 'exp-reward', 'redeem-exp', 'viewer');
+
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, opts = {}) => {
+    calls.push({
+      url: String(url),
+      method: String(opts.method || 'GET').toUpperCase(),
+      body: opts.body ? String(opts.body) : ''
+    });
+    return { ok: true, status: 204 };
+  };
+  try {
+    await rewards.rejectionNotice('exp-item', 'авто: не дождался подтверждения за 10 мин');
+  } finally {
+    global.fetch = originalFetch;
+  }
+
+  const patch = calls.find(c => c.method === 'PATCH');
+  assert.ok(patch, 'redemption must be canceled on Twitch');
+  assert.equal(JSON.parse(patch.body).status, 'CANCELED');
+  const chat = calls.find(c => c.url.includes('/chat/messages'));
+  assert.ok(chat, 'viewer must be told in chat');
+  const text = JSON.parse(chat.body).message;
+  assert.match(text, /снят автоматически: не дождался подтверждения/);
+  assert.doesNotMatch(text, /авто:/, 'служебный префикс не должен попадать в чат');
+});
