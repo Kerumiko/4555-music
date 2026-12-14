@@ -65,6 +65,7 @@ const FRAME_PRESETS = Object.freeze({
   neon: '/frames/frame-neon.svg',
   gold: '/frames/frame-gold.svg',
   ice: '/frames/frame-ice.svg',
+  fantasy: '/frames/frame-fantasy.png',
   none: ''
 });
 function safeCustomFrame(raw) {
@@ -405,7 +406,7 @@ $('#myOrders').addEventListener('click', e => {
 
 const LIB_NAMES = {
   rating: 'Рейтинг заказов', enot: 'Енот (уникальная)', neon: 'Неон',
-  gold: 'Золото', ice: 'Лёд', none: 'Без рамки'
+  gold: 'Золото', ice: 'Лёд', fantasy: 'Фэнтези', none: 'Без рамки'
 };
 let libItems = {};
 

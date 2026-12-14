@@ -24,6 +24,7 @@ test('normalizeFrame keeps built-ins and direct HTTPS images only', () => {
   assert.equal(normalizeFrame('neon'), 'neon');
   assert.equal(normalizeFrame('gold'), 'gold');
   assert.equal(normalizeFrame('ice'), 'ice');
+  assert.equal(normalizeFrame('fantasy'), 'fantasy');
   assert.equal(normalizeFrame('enot'), 'enot');
   assert.equal(normalizeFrame(' https://cdn.example.com/frames/my.webp?x=1 '), 'https://cdn.example.com/frames/my.webp?x=1');
 
@@ -127,7 +128,7 @@ test('frame setting is per channel and player sees only its own frame URL', asyn
     assert.equal((await api('/api/queue', {}, a)).body.settings.playerFrame, 'neon', 'плохая ссылка не затирает рамку');
     assert.equal((await playerState(keyB)).settings.frameUrl, custom, 'соседний канал не задет');
 
-    for (const name of ['frame-neon.svg', 'frame-gold.svg', 'frame-ice.svg', 'raccoon_player_frame_1920x1080.png']) {
+    for (const name of ['frame-neon.svg', 'frame-gold.svg', 'frame-ice.svg', 'frame-fantasy.png', 'raccoon_player_frame_1920x1080.png']) {
       const r = await fetch(`${base}/frames/${name}`);
       assert.equal(r.status, 200, name + ' должен отдаваться статикой');
     }

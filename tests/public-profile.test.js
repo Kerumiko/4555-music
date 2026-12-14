@@ -217,6 +217,7 @@ test('поиск по нику, магазин и история заказов 
   assert.match(shopHtml, /data-cat="frame"/);
   assert.match(shopHtml, /data-connect="rating"/);
   assert.match(shopHtml, /data-connect="frame:enot"/);
+  assert.match(shopHtml, /data-connect="frame:fantasy"/);
   assert.match(shopHtml, /data-open="rating"/);
   assert.match(shopHtml, /data-open="frames"/);
   assert.match(shopHtml, /id="shopSheet"/);
