@@ -118,6 +118,37 @@ let queue = [], skew = 0, noticeTimer = null;
 let lastAppliedAt = -Infinity, lastSig = null, lastVerdictAt = 0;
 const sent = new Set();
 
+/* Самообновление по кнопке из панели. Сервер увеличивает число reload в
+   состоянии; плеер видит новое число и перезагружается. Первый снимок после
+   загрузки только запоминается — иначе была бы петля перезагрузок. */
+const RELOAD_KEY = '4555:playerReload:' + (KEY || 'anon');
+let reloadPrimed = false;
+let lastStateAt = Date.now();
+function applyReload(seq) {
+  seq = n(seq);
+  if (!seq) return;
+  let seen = 0;
+  try { seen = n(localStorage.getItem(RELOAD_KEY)); } catch { /* приватный режим */ }
+  if (seq === seen) return;
+  try { localStorage.setItem(RELOAD_KEY, String(seq)); } catch { /* не критично */ }
+  if (!reloadPrimed) { reloadPrimed = true; return; }
+  location.reload();
+}
+
+/* Сторож: если сервер молчит дольше 90 секунд (завис вкладка, отвалился
+   интернет, умер WebSocket и HTTP), страница перезагружается сама. Повторно
+   не чаще раза в 2 минуты, чтобы не устраивать шторм при падении сервера. */
+function watchdogTick() {
+  if (document.visibilityState === 'hidden' || !navigator.onLine) return;
+  if (Date.now() - lastStateAt < 90 * 1000) return;
+  try {
+    const last = n(sessionStorage.getItem('4555:watchdogReload'));
+    if (Date.now() - last < 120 * 1000) return;
+    sessionStorage.setItem('4555:watchdogReload', String(Date.now()));
+  } catch { /* без sessionStorage всё равно попробуем один раз */ }
+  location.reload();
+}
+
 const RISK_RU = {
   adult: 'неприемлемый/сексуальный контент', profanity: 'мат и грубая брань',
   hate: 'ненависть и оскорбления', gambling: 'казино и ставки', violence: 'насилие и кровь',
@@ -516,6 +547,8 @@ function stateSignature(now, next) {
 }
 function applyState(s) {
   if (!s) return;
+  lastStateAt = Date.now();
+  applyReload(s.reload);
   checkAsset(s.asset);
   if (s.settings) applyFrame(s.settings.frameUrl);
   // Вердикт живёт в истории очереди часами. При перезагрузке плеера (OBS
@@ -639,6 +672,16 @@ async function boot() {
   setInterval(syncDrift, 3000);
   setInterval(confirmPlaying, 1500);
   setInterval(poll, 4000);
+  setInterval(watchdogTick, 15000);
+  // Вкладка вернулась из фона — сразу возобновляем звук и сбрасываем сторож.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    lastStateAt = Date.now();
+    if (!cur) return;
+    if (engine === 'yt' && ytReady) { try { yt.playVideo(); } catch {} }
+    if (engine === 'audio' && audio.paused) audio.play().catch(() => {});
+    if (engine === 'media' && media.paused) media.play().catch(() => {});
+  });
   setTimeout(() => { if (!OBS && !isPlaying() && cur) notice('Нажми на экран, чтобы включить звук'); }, 2500);
 }
 boot();

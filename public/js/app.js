@@ -1355,6 +1355,16 @@ $('#btnObsCopy').addEventListener('click', async () => {
     prompt('Скопируй ссылку для OBS:', url);
   }
 });
+// Мягкое обновление: не трогает OBS и не рвёт эфир, страница плеера
+// перезагрузится сама при следующем снимке состояния.
+$('#btnPlayerReload').addEventListener('click', () => {
+  withButton($('#btnPlayerReload'), async () => {
+    const r = await api('/api/player/reload', { method: 'POST' });
+    toast(r.players
+      ? `Плеер обновляется (онлайн: ${r.players})`
+      : 'Команда отправлена — плеер не в сети, обновится при подключении');
+  });
+});
 
 $('#queueSettingsForm').addEventListener('submit', e => {
   e.preventDefault();
