@@ -20,28 +20,60 @@ if (!validChan) {
   msg.textContent = 'Не удалось определить канал. Открой ссылку ещё раз.';
 }
 
+let source = 'youtube';
+for (const tab of document.querySelectorAll('#sources [data-source]')) {
+  tab.addEventListener('click', () => {
+    source = tab.dataset.source;
+    for (const b of document.querySelectorAll('#sources [data-source]')) b.dataset.active = b === tab ? '1' : '0';
+    $('#url').hidden = source === 'file';
+    $('#file').hidden = source !== 'file';
+    $('#url').placeholder = source === 'tiktok' ? 'Ссылка на TikTok' : 'Ссылка на YouTube';
+  });
+}
+const fileData = file => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result || ''));
+  r.onerror = () => reject(new Error('Не удалось прочитать файл'));
+  r.readAsDataURL(file);
+});
+
 go.addEventListener('click', async () => {
   if (!validChan) return;
   const url = $('#url').value.trim();
   const name = $('#name').value.trim();
-  if (!url) { msg.className = 'msg err'; msg.textContent = 'Вставь ссылку на YouTube'; return; }
+  if (source !== 'file' && !url) {
+    msg.className = 'msg err';
+    msg.textContent = source === 'tiktok' ? 'Вставь ссылку на TikTok' : 'Вставь ссылку на YouTube';
+    return;
+  }
+  let body;
+  if (source === 'file') {
+    const f = $('#file').files[0];
+    if (!f) { msg.className = 'msg err'; msg.textContent = 'Выбери аудио или видео с устройства'; return; }
+    body = { user: chan, name, fileName: f.name, data: await fileData(f) };
+  } else {
+    body = { user: chan, name, url, source };
+  }
   go.disabled = true;
   msg.className = 'msg';
   msg.textContent = 'Отправляю…';
   try {
-    const r = await fetch('/api/public/order', {
+    const r = await fetch(source === 'file' ? '/api/public/order/file' : '/api/public/order', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ user: chan, name, url })
+      body: JSON.stringify(body)
     });
     let d;
     try { d = await r.json(); }
     catch { throw new Error('Не удалось прочитать ответ сервера. Попробуй ещё раз.'); }
     if (!r.ok) throw new Error(d.error || 'Ошибка');
     msg.className = 'msg ok';
-    msg.textContent = d.item && d.item.status === 'pending'
-      ? 'Принято — трек на проверке у стримера'
-      : 'Готово — трек в очереди!';
+    msg.textContent = source !== 'youtube'
+      ? 'Принято — бот проверит кадры и звук, затем трек выйдёт в эфир'
+      : d.item && d.item.status === 'pending'
+        ? 'Принято — трек на проверке у стримера'
+        : 'Готово — трек в очереди!';
     $('#url').value = '';
+    if (source === 'file') $('#file').value = '';
   } catch (e) {
     msg.className = 'msg err';
     msg.textContent = e.message || 'Не удалось отправить заказ. Попробуй ещё раз.';

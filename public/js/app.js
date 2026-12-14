@@ -530,12 +530,15 @@ function card(item, statusText, tagClass, acts, now = false) {
   const mine = me && item.userId && item.userId === me.id;
   const thumb = thumbUrl(item.youtubeId);
   const deep = deepLabel(item);
+  const srcTag = item.source && item.source !== 'youtube'
+    ? `<span class="tag">${esc(item.sourceLabel || item.source)}</span>` : '';
   return `<div class="card${mine ? ' mine' : ''}${now ? ' now' : ''}">
     <div class="thumb">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ic('queue')}</div>
     <div class="info">
       <div class="t">${esc(item.title || item.youtubeId)}</div>
       <div class="m">
         <span>${esc(item.requester)}${mine ? ' · вы' : ''}</span>
+        ${srcTag}
         <span class="tag ${esc(tagClass)}">${esc(statusText)}</span>
         ${deep ? `<span class="tag ${item.deep.state === 'flagged' || item.deep.state === 'error' ? 'flagged' : item.deep.state === 'clean' ? 'clean' : ''}">${esc(deep)}</span>` : ''}
       </div>
@@ -1596,6 +1599,31 @@ function renderDaily(d) {
 // что зрители его в этом списке видят (self).
 let voChannels = [];
 let voSelf = null;
+let voSource = 'youtube';
+function voSetSource(next) {
+  voSource = next;
+  const tabs = document.querySelectorAll('#voSources [data-vo-source]');
+  for (const b of tabs) b.dataset.active = b.dataset.voSource === next ? '1' : '0';
+  const urlWrap = $('#voUrlWrap'), fileWrap = $('#voFileWrap');
+  if (urlWrap) urlWrap.hidden = next === 'file';
+  if (fileWrap) fileWrap.hidden = next !== 'file';
+  const url = $('#voUrl');
+  if (url) {
+    url.required = next !== 'file';
+    url.placeholder = next === 'tiktok' ? 'https://www.tiktok.com/@…/video/…' : 'https://youtu.be/…';
+    url.labels && (url.labels[0].firstChild.textContent = next === 'tiktok' ? 'Ссылка на TikTok' : 'Ссылка на YouTube');
+  }
+  const file = $('#voFile');
+  if (file) file.required = next === 'file' && !file.files.length;
+}
+function readAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    r.readAsDataURL(file);
+  });
+}
 function voPaintCost() {
   const sel = $('#voChannel');
   if (!sel) return;
@@ -1639,22 +1667,46 @@ async function loadViewerOrder() {
 {
   const sel = $('#voChannel');
   if (sel) sel.addEventListener('change', voPaintCost);
+  for (const tab of document.querySelectorAll('#voSources [data-vo-source]')) {
+    tab.addEventListener('click', () => voSetSource(tab.dataset.voSource));
+  }
+  voSetSource('youtube');
   const form = $('#viewerOrderForm');
   if (form) form.addEventListener('submit', e => {
     e.preventDefault();
     const channel = $('#voChannel').value;
     const url = $('#voUrl').value.trim();
     if (!channel) return toast('Пока не у кого заказать', true);
-    if (!url) return toast('Вставь ссылку на YouTube', true);
+    if (voSource === 'file') {
+      const f = $('#voFile') && $('#voFile').files[0];
+      if (!f) return toast('Выбери аудио или видео с устройства', true);
+      const btn = $('#voGo');
+      withButton(btn, async () => {
+        try {
+          const d = await api('/api/viewer/order/file', {
+            method: 'POST', body: JSON.stringify({ channel, name: f.name, data: await readAsDataUrl(f) })
+          });
+          $('#voFile').value = '';
+          $('#voBalance').textContent = num(d.balance);
+          toast(`Файл ушёл на проверку ботом, затем в очередь @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
+          loadCoins(true); loadMyOrders(); loadDaily();
+        } catch (err) {
+          toast(err.message || 'Не удалось заказать', true);
+          if (err.status === 402) loadViewerOrder();
+        }
+      });
+      return;
+    }
+    if (!url) return toast(voSource === 'tiktok' ? 'Вставь ссылку на TikTok' : 'Вставь ссылку на YouTube', true);
     const btn = $('#voGo');
     withButton(btn, async () => {
       try {
         const d = await api('/api/viewer/order', {
-          method: 'POST', body: JSON.stringify({ channel, url })
+          method: 'POST', body: JSON.stringify({ channel, url, source: voSource })
         });
         $('#voUrl').value = '';
         $('#voBalance').textContent = num(d.balance);
-        toast(`Трек ушёл в очередь @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
+        toast(`${voSource === 'tiktok' ? 'TikTok ушёл на проверку ботом' : 'Трек ушёл в очередь'} @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
         loadCoins(true);
         loadMyOrders();
         loadDaily();
@@ -1707,7 +1759,7 @@ function renderSub(d, box) {
     const r = await api('/api/sub/buy', { method: 'POST', body: JSON.stringify({ plan: b.dataset.buy }) });
     toast(`Подписка ${String(r.plan || '').toUpperCase()} активна! −${r.cost} монет`);
     loadCoins(true);
-    // Переоткрыть с новыми данными: один клик에는 одна загрузка.
+    // Переоткрыть с новыми данными: один клик — одна загрузка.
     subOpen = false;
     box.hidden = true;
     $('#btnSub').click();

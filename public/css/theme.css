@@ -2065,6 +2065,13 @@ body.page-app .empty-ic {
 body.page-app .empty-ic .ic { width: 20px; height: 20px; }
 body.page-app #queueBox .card + .card { box-shadow: none; }
 
+/* Источники заказа: YouTube / TikTok / файл со устройства. */
+.vo-src { display: flex; flex-wrap: wrap; gap: 6px; }
+.vo-src button[data-active="1"] {
+  outline: 1px solid var(--acc); color: var(--acc);
+}
+body.page-app #voFileWrap[hidden] { display: none; }
+
 @media (max-width: 560px) {
   body.page-app #allSettings .settings-block { padding: 14px; }
   body.page-app #queueBox .card,

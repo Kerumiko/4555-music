@@ -4,7 +4,7 @@
 //   node tools/deep-agent.cjs
 const fs = require('fs');
 const path = require('path');
-const { check, warm } = require('./deep-check.cjs');
+const { check, warm, sourceMeta, downloadSource } = require('./deep-check.cjs');
 const learn = require('./deep-learn.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -81,8 +81,29 @@ async function api(p, opts = {}) {
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-// Ролики, которые агент уже смотрит: тот же ролик дважды брать нельзя.
+// Заказы, которые агент уже смотрит: ключ по id заказа, а не по youtubeId —
+// один и тот же TikTok/файл могут заказать разные зрители одновременно.
 const inFlight = new Set();
+
+async function downloadBlob(mediaUrl) {
+  let last = null;
+  for (const base of BASES) {
+    try {
+      const r = await fetch(base + mediaUrl, {
+        headers: { 'x-bot-key': KEY }, signal: AbortSignal.timeout(120000)
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return Buffer.from(await r.arrayBuffer());
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('не удалось скачать файл заказа');
+}
+
+function mimeOf(name) {
+  const ext = String(name || '').toLowerCase().split('.').pop();
+  return ({ mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+    mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg' })[ext] || 'video/mp4';
+}
 
 async function worker(n) {
   const tag = `#${n}`;
@@ -102,7 +123,7 @@ async function worker(n) {
     if (!job) { await sleep(3000 + n * 700); continue; }
 
     // Тот же ролик уже проверяется другим воркером — вернём его в очередь.
-    if (inFlight.has(job.youtubeId)) {
+    if (inFlight.has(job.id || job.youtubeId)) {
       await api('/api/deep/error', {
         method: 'POST',
         body: JSON.stringify({ id: job.id, token: job.token, error: 'ролик уже проверяется' })
@@ -110,7 +131,7 @@ async function worker(n) {
       await sleep(1500);
       continue;
     }
-    inFlight.add(job.youtubeId);
+    inFlight.add(job.id || job.youtubeId);
 
     log(`${tag} взял ${job.youtubeId} «${job.title}»`);
     let lastPost = 0;
@@ -128,11 +149,30 @@ async function worker(n) {
         method: 'POST', body: JSON.stringify({ id: job.id, token: job.token })
       }).catch(() => {});
     }, 10000);
+    // TikTok и файл: сначала получаем локальный файл, иначе проверять нечего.
+    // Источник скачивается/поднимается с сервера только агентом — зритель
+    // не может подменить уже проверенное медиа.
+    let localFile = null, sourceInfo = null, srcDir = null;
+    const generic = job.source && job.source !== 'youtube';
     try {
+      if (generic) {
+        srcDir = path.join(RUNTIME, 'sources', job.id);
+        fs.mkdirSync(srcDir, { recursive: true });
+        if (job.source === 'tiktok') {
+          sourceInfo = await sourceMeta(job.sourceUrl);
+          localFile = await downloadSource(job.sourceUrl, path.join(srcDir, 'src.mp4'));
+        } else {
+          const ext = String(job.fileName || '').toLowerCase().split('.').pop();
+          localFile = path.join(srcDir, `src.${/^[a-z0-9]{2,4}$/.test(ext) ? ext : 'mp4'}`);
+          fs.writeFileSync(localFile, await downloadBlob(job.mediaUrl));
+          sourceInfo = { title: job.fileName || job.title || job.id, duration: 0 };
+        }
+      }
       let timer;
       const res = await Promise.race([
         check(job.youtubeId, onProgress, !!job.force, path.join(ROOT, 'data', 'deep', `${job.id}-${n}`),
-          { disabled: job.modDisabled || [] }),
+          { disabled: job.modDisabled || [], localFile, meta: sourceInfo || undefined,
+            fileName: job.fileName || '' }),
         new Promise((_, rej) => {
           timer = setTimeout(() => rej(new Error(`досмотр занял больше ${Math.round(JOB_TIMEOUT_MS / 60000)} минут`)), JOB_TIMEOUT_MS);
         })
@@ -142,6 +182,18 @@ async function worker(n) {
       const kind = res.profile && res.profile.kind ? ` [${res.profile.kind}]` : '';
       const ai = res.understanding && res.understanding.summary ? ` — ${res.understanding.summary}` : '';
       log(`${tag} итог ${job.youtubeId}${kind}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}${ai}`);
+      // Проверенное медиа заливаем на сервер только после вердикта: до этого
+      // зритель не может получить прямой /media/<id> для TikTok.
+      let playUrl = '';
+      if (generic) {
+        const buf = fs.readFileSync(localFile);
+        if (buf.length > 40 * 1024 * 1024) throw new Error('проверенный файл больше 40 МБ');
+        const name = job.source === 'tiktok' ? 'tiktok.mp4' : (job.fileName || 'file.mp4');
+        const up = await api('/api/media/blob', { method: 'POST', body: JSON.stringify({
+          data: `data:${mimeOf(name)};base64,${buf.toString('base64')}`, name
+        }) });
+        playUrl = up.url;
+      }
       // Заказ могли одобрить/снять вручную, пока шла проверка. Тогда сервер
       // ответит 404 — это НЕ сбой проверки, повторять досмотр не нужно.
       try {
@@ -151,7 +203,9 @@ async function worker(n) {
             id: job.id, token: job.token, youtubeId: job.youtubeId,
             verdict: res.verdict, reasons: res.reasons || [],
             frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0,
-            profile: res.profile || null, understanding: res.understanding || null
+            profile: res.profile || null, understanding: res.understanding || null,
+            playUrl, title: generic ? String(sourceInfo && sourceInfo.title || job.title || '') : '',
+            duration: generic ? Number(sourceInfo && sourceInfo.duration) || 0 : 0
           })
         });
       } catch (e) {
@@ -176,7 +230,8 @@ async function worker(n) {
         }) });
       } catch {}
     }
-    inFlight.delete(job.youtubeId);
+    if (srcDir) { try { fs.rmSync(srcDir, { recursive: true, force: true }); } catch {} }
+    inFlight.delete(job.id || job.youtubeId);
   }
 }
 

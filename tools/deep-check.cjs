@@ -446,6 +446,44 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
   if (wantFrames) fs.rmSync(work, { recursive: true, force: true });
   fs.mkdirSync(path.join(work, 'frames'), { recursive: true });
 
+  // TikTok и файл со устройства уже скачаны агентом в локальный файл:
+  // youtube-превью и yt-dlp-клиенты здесь не нужны и только мешают.
+  if (opts.localFile) {
+    if (!fs.existsSync(opts.localFile)) throw new Error('локальный файл проверки не найден');
+    const ext = path.extname(opts.localFile).slice(0, 8) || '.mp4';
+    src = path.join(work, `source${ext}`);
+    fs.copyFileSync(opts.localFile, src);
+    if (wantFrames) {
+      progress('download');
+      const section = dur > 0 ? Math.min(60, Math.max(30, Math.ceil(dur))) : 60;
+      const step = Math.max(5, Math.round(section / 10));
+      frameStep = step;
+      // У аудио-файла нет видеодорожки — кадров не будет, и это не ошибка.
+      try {
+        await run(['-nostdin', '-y', '-ss', '0', '-t', String(section), '-i', src,
+          '-vf', `fps=1/${step},scale=384:-2`, '-q:v', '4',
+          path.join(work, 'frames', 'f_%05d.jpg')], { timeout: 90000 });
+      } catch {}
+    }
+    if (wantAudio) {
+      progress('download');
+      await run(['-nostdin', '-y', '-t', String(listenSec), '-i', src,
+        '-vn', '-ac', '1', '-ar', '16000', '-f', 'f32le', audio], { timeout: 90000 });
+      if (nv.enabled()) {
+        for (let at = 0; at < listenSec; at += 45) {
+          const wav = path.join(work, `audio_${at}.wav`);
+          await run(['-nostdin', '-y', '-f', 'f32le', '-ar', '16000', '-ac', '1', '-i', audio,
+            '-ss', String(at), '-t', '50', '-c:a', 'pcm_s16le', wav], { timeout: 60000 });
+          wavs.push(wav);
+        }
+      }
+    }
+    const files = fs.readdirSync(path.join(work, 'frames')).sort();
+    const times = files.filter(f => f.startsWith('f_')).map(f => Math.round((Number(f.slice(2, 7)) || 1) * frameStep));
+    return { dir: work, src, audio, wavs, interval: frameStep, times,
+      audioTruncated: dur > listenSec, frames: files };
+  }
+
   if (full) {
     // Полный режим для спорных роликов: всё видео + кадры по нему.
     src = path.join(work, 'src.mp4');
@@ -901,9 +939,13 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const started = Date.now();
   // Фильтры владельца канала: что бот не считает нарушением.
   const disabled = modCats.normalizeDisabled(options.disabled);
+  // TikTok и файл проверяются по локальному файлу: кэш по youtube-id здесь
+  // недействителен, иначе одна TikTok-ссылка или чужой файл мог получить
+  // вердикт другого ролика.
+  const generic = !!options.localFile;
   // Уже проверяли этот ролик недавно — отдаём готовый вердикт мгновенно.
   // При явной перепроверке кэш игнорируем.
-  try {
+  if (!generic) try {
     const prev = JSON.parse(fs.readFileSync(path.join(WORK, id, 'result.json'), 'utf8'));
     const age = Date.now() - fs.statSync(path.join(WORK, id, 'result.json')).mtimeMs;
     if (!force && prev && prev.verdict && age < 12 * 3600e3) {
@@ -1007,18 +1049,20 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     const s = Date.now();
     try { return await fn(); } finally { timings[name] = Math.round((Date.now() - s) / 1000); }
   };
-  const meta = await ytFetch('https://youtu.be/' + id, {
-    dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
-  }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
+  const meta = generic
+    ? (options.meta || { title: options.fileName || id, duration: 0, description: '', tags: [] })
+    : await ytFetch('https://youtu.be/' + id, {
+      dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
+    }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
   // Сначала дешёвый разбор метаданных: что это за ролик. Текст песни ищем
   // только у музыки с вокалом — инструменталу и подкасту это не нужно.
   const baseProfile = musicProfile(meta, { duration: meta.duration });
   const plan = checkPlan(baseProfile, { confidentNonMusic: baseProfile.confidence >= 0.6 });
   // Официальный текст песни — точные слова вместо «на слух».
-  const lyrics = plan.lyrics ? await fetchLyrics(meta).catch(() => '') : '';
+  const lyrics = !generic && plan.lyrics ? await fetchLyrics(meta).catch(() => '') : '';
   // Текст песни может быть и в описании ролика — вырезаем его оттуда.
   const desc = splitLyrics(meta.description);
-  const lyricText = plan.lyrics ? [lyrics, desc.lyrics].filter(Boolean).join('\n') : '';
+  const lyricText = !generic && plan.lyrics ? [lyrics, desc.lyrics].filter(Boolean).join('\n') : '';
   // Уточняем профиль уже с найденным текстом: наличие текста — сильный признак.
   const profile = musicProfile(meta, { lyricsText: lyricText, duration: meta.duration });
   profile.channel = meta.channel || meta.uploader || '';
@@ -1026,9 +1070,13 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   // Звук не качаем сразу: слова трека канал не заблокируют, а звук стоит
   // полминуты. Скачиваем его только если по кадрам и метаданным есть
   // подозрение — тогда проверка идёт в два захода.
-  const pre = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: false }));
+  const pre = await timed('download', () => prepare(id, meta, onProgress, workDir,
+    { audio: false, localFile: options.localFile }));
   onProgress('verify');
-  const seen = await timed('eyes', () => lookFrames(pre, meta, desc, disabled, onProgress));
+  // Чисто аудио: смотреть нечего, но звук и текст проверяются как обычно.
+  const seen = generic && !pre.frames.length
+    ? { frames: 0, hits: {}, model: 'none', interval: 0, times: [] }
+    : await timed('eyes', () => lookFrames(pre, meta, desc, disabled, onProgress));
   // Разрешённые владельцем категории выкидываем из кадров в любом случае.
   for (const cat of disabled) if (seen && seen.hits) delete seen.hits[cat];
   onProgress('internet');
@@ -1079,7 +1127,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const frameFlags = Object.keys(first.flags || {}).length &&
     Object.keys(seen.hits || {}).length > 0;
   const suspicious = Object.keys(first.flags || {}).length > 0;
-  const needSound = suspicious && !frameFlags && !!plan.ears;
+  // У аудио-файла кадров нет — проверяем звук в любом случае.
+  const needSound = (generic && !pre.frames.length) || (suspicious && !frameFlags && !!plan.ears);
 
   // ---- Шаг 2: звук и смысловая проверка ИИ ----
   // Тянутём только когда есть что подтвердить или снять: подозрение в
@@ -1099,7 +1148,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   });
   if (needSound) {
     onProgress('ears');
-    const audio = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: true, frames: false }));
+    const audio = await timed('download', () => prepare(id, meta, onProgress, workDir,
+      { audio: true, frames: false, localFile: options.localFile }));
     heard = await timed('ears', () => transcribe(audio.audio, audio.wavs, meta));
     // Что именно услышали: вокал или инструментал. Если слов почти нет,
     // миссхёр Whisper не должен превращаться в «нарушение».
@@ -1219,6 +1269,26 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   return out;
 }
 
+// Метаданные и файл не-YouTube источника (TikTok): yt-dlp умеет и то, и другое.
+async function sourceMeta(url) {
+  return ytFetch(String(url || ''), {
+    dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true
+  }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 });
+}
+
+async function downloadSource(url, dest) {
+  await ytFetch(String(url || ''), {
+    format: 'best[height<=720][ext=mp4]/best[height<=720]/best',
+    mergeOutputFormat: 'mp4', output: dest,
+    ffmpegLocation: path.dirname(ffmpeg()),
+    noPlaylist: true, noWarnings: true, concurrentFragments: 4
+  }, { timeout: 180000, maxBuffer: 32 * 1024 * 1024 });
+  if (fs.existsSync(dest)) return dest;
+  const alt = fs.readdirSync(path.dirname(dest)).find(f => path.basename(f).startsWith(path.basename(dest) + '.'));
+  if (alt) { fs.renameSync(path.join(path.dirname(dest), alt), dest); return dest; }
+  throw new Error('не удалось скачать источник');
+}
+
 // Прогрев: заранее поднять модель речи, чтобы первый трек не ждал загрузки.
 async function warm() {
   const { pipeline, env, modelPath } = require('./transformers.cjs');
@@ -1231,7 +1301,7 @@ async function warm() {
 }
 
 module.exports = {
-  check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb,
+  check, warm, sourceMeta, downloadSource, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb,
   fetchLyrics, titleCandidates, titleRelated, splitLyrics,
   musicProfile, audioProfile, checkPlan
 };

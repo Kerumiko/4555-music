@@ -380,9 +380,13 @@ app.set('trust proxy', 1);
 // Обычные API остаются на 4 КБ. Только загрузка рамки получает 3 МБ:
 // картинка до 2 МБ в base64 занимает чуть больше, чем в бинарном виде.
 const jsonSmall = express.json({ limit: '4kb' });
-const jsonUpload = express.json({ limit: '3mb' });
+const jsonUpload = express.json({ limit: '12mb' });
+const jsonBlob = express.json({ limit: '60mb' });
 app.use((req, res, next) =>
-  (req.path === '/api/frame/upload' ? jsonUpload : jsonSmall)(req, res, next));
+  (req.path === '/api/media/blob' ? jsonBlob
+    : (req.path === '/api/frame/upload' || req.path === '/api/viewer/order/file'
+      || req.path === '/api/public/order/file' ? jsonUpload : jsonSmall))
+  (req, res, next));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
 app.use((req, res, next) => { if (req.body === undefined) req.body = {}; next(); });
@@ -709,7 +713,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261214-53',
+    ok: true, now: Date.now(), v: '20261214-54',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,

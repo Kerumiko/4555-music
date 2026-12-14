@@ -334,7 +334,8 @@ function startTrack(t) {
       const v = $('#visual');
       v.hidden = false;
       v.classList.add('show');
-      $('#vtitle').textContent = t.title || 'Без названия';
+      $('#vtitle').textContent = (t.title || 'Без названия')
+        + (t.source && t.source !== 'youtube' ? ` · ${t.sourceLabel || t.source}` : '');
       $('#vwho').innerHTML = 'заказал ' + garlandName(t.requester);
       const vt = $('#vthumb');
       const thumb = safeUrl(t.thumb);
@@ -509,7 +510,9 @@ if (typeof ResizeObserver === 'function') {
 
 function render() {
   if (!cur) return;
-  $('#title').textContent = cur.title || 'Без названия';
+  const srcName = cur.source && cur.source !== 'youtube'
+    ? ` · ${cur.sourceLabel || (cur.source === 'tiktok' ? 'TikTok' : 'файл зрителя')}` : '';
+  $('#title').textContent = (cur.title || 'Без названия') + srcName;
   $('#who').innerHTML = `заказал <b>${garlandName(cur.requester)}</b>`;
   const thumb = $('#thumb');
   const src = safeUrl(cur.thumb);
