@@ -332,7 +332,7 @@ test('ежедневный бонус и заказ музыки у выбран
 
   const set = await fetch(base + '/api/settings', {
     method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' },
-    body: JSON.stringify({ publicOrders: true, rewardCost: 1 })
+    body: JSON.stringify({ publicOrders: true, rewardCost: 1, orderPrice: 1 })
   });
   assert.equal(set.status, 200);
 

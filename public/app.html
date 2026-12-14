@@ -313,6 +313,10 @@
             <form id="extraSettingsForm">
               <label class="field check"><input id="setPublicOrders" type="checkbox"><span class="check-txt">Публичная страница заказа для зрителей</span></label>
               <div class="hint" id="publicLinkHint" style="margin:4px 0 12px"></div>
+              <div class="form-grid">
+                <label class="field">Цена заказа, монет<input id="setOrderPrice" type="number" min="0" max="1000000" placeholder="общая цена сайта"></label>
+              </div>
+              <div class="hint" id="orderPriceHint" style="margin:4px 0 12px"></div>
               <label class="field">Fallback — ссылки на YouTube, по одной в строке (играют по кругу, когда очередь пуста)<textarea id="setFallback" rows="3"></textarea></label>
               <div class="form-grid mt">
                 <label class="field">Монет за трек<input id="setEarn" type="number" min="0" max="100000"></label>
@@ -403,6 +407,23 @@
           </div>
           <div class="muted mt" id="cwStatus">Загрузка…</div>
           <div class="cw-grid mt" id="cwList"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Экономика сайта</div>
+          <div class="hint" style="margin-top:0">Цена заказа по умолчанию и доли с каждого оплаченного заказа. Стример может поставить свою цену, твоё переопределение важнее. Сумма долей стримера, сайта и кэшбэка должна быть 100%.</div>
+          <form id="economyForm" class="mt">
+            <div class="form-grid">
+              <label class="field">Цена по умолчанию, монет<input id="ecoPrice" type="number" min="0" max="1000000"></label>
+              <label class="field">Стримеру, %<input id="ecoStreamer" type="number" min="0" max="100"></label>
+              <label class="field">Сайту, %<input id="ecoSite" type="number" min="0" max="100"></label>
+              <label class="field">Зрителю кэшбэк, %<input id="ecoCashback" type="number" min="0" max="100"></label>
+              <label class="field">Баллы Twitch → монеты, %<input id="ecoPoints" type="number" min="0" max="100"></label>
+            </div>
+            <div class="mt"><button class="primary" type="submit">Сохранить экономику</button></div>
+          </form>
+          <div class="admin-title mt">Цены стримеров</div>
+          <div class="hint" style="margin-top:0">Пусто — цена сайта по умолчанию. Введи число, чтобы переопределить цену стримера.</div>
+          <div class="list mt" id="ecoStreamers"><div class="empty">Загрузка…</div></div>
         </div>
         <div class="panel">
           <div class="panel-title">Пользователи</div>

@@ -796,6 +796,14 @@ function render(s) {
     setField('#setEarn', s.settings.earnPerTrack ?? 5);
     setField('#setPriorityCost', s.settings.priorityCost ?? 50);
     setField('#setDaily', s.settings.dailyBonus ?? 50);
+    setField('#setOrderPrice', s.settings.orderPrice ?? '');
+    {
+      const eff = num(s.settings.effectiveOrderPrice);
+      const own = s.settings.orderPrice;
+      $('#orderPriceHint').textContent = own === null || own === undefined || own === ''
+        ? `Сейчас действует общая цена сайта: ${eff} монет за заказ. Впиши свою, чтобы поставить другую цену.`
+        : `Своя цена: ${eff} монет за заказ. Пусто — вернуться к общей цене сайта.`;
+    }
     if (!frameDirty) applyFrameFields(s.settings.playerFrame || '');
     if (!filtersDirty) applyModFilters(s.settings.modDisabled || []);
     $('#publicLinkHint').textContent = s.settings.publicOrders && me
@@ -1408,7 +1416,8 @@ $('#extraSettingsForm').addEventListener('submit', e => {
       fallbackUrls: ($('#setFallback').value || '').split('\n'),
       earnPerTrack: Number($('#setEarn').value),
       priorityCost: Number($('#setPriorityCost').value),
-      dailyBonus: Number($('#setDaily').value)
+      dailyBonus: Number($('#setDaily').value),
+      orderPrice: ($('#setOrderPrice').value || '').trim() === '' ? null : Number($('#setOrderPrice').value)
     }) });
     toast('Сохранено');
     scheduleLoad();
@@ -1906,11 +1915,66 @@ $('#cwClear').addEventListener('click', () => withButton($('#cwClear'), async ()
   loadChatWatch();
 }));
 
+async function loadEconomy() {
+  try {
+    const d = await api('/api/admin/economy');
+    setField('#ecoPrice', d.defaultPrice ?? 20);
+    setField('#ecoStreamer', d.streamerShare ?? 70);
+    setField('#ecoSite', d.siteShare ?? 24);
+    setField('#ecoCashback', d.viewerCashback ?? 6);
+    setField('#ecoPoints', d.pointsPercent ?? 6);
+    const box = $('#ecoStreamers');
+    const list = Array.isArray(d.streamers) ? d.streamers : [];
+    box.innerHTML = list.map(st => `<div class="card adm-row" data-eco-id="${esc(st.id)}">
+      <div class="info">
+        <div class="t">${esc(st.username)} ${st.login ? '<span class="tag">@' + esc(st.login) + '</span>' : ''}</div>
+        <div class="m"><span>своя цена: ${st.ownPrice === null ? '—' : esc(num(st.ownPrice))}</span><span>сейчас: ${esc(num(st.effectivePrice))} монет</span></div>
+      </div>
+      <div class="acts">
+        <input type="number" min="0" max="1000000" placeholder="цена сайта" data-eco-input value="${st.override === null || st.override === undefined ? '' : esc(st.override)}">
+        <button class="sm primary" type="button" data-eco-save>Сохранить</button>
+        ${st.override === null || st.override === undefined ? '' : '<button class="sm" type="button" data-eco-clear>Сброс</button>'}
+      </div>
+    </div>`).join('') || '<div class="empty">Стримеров пока нет</div>';
+  } catch (e) {
+    $('#ecoStreamers').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>';
+  }
+}
+if ($('#economyForm')) $('#economyForm').addEventListener('submit', e => {
+  e.preventDefault();
+  withButton(submitButton(e), async () => {
+    await api('/api/admin/economy', { method: 'POST', body: JSON.stringify({
+      defaultPrice: Number($('#ecoPrice').value),
+      streamerShare: Number($('#ecoStreamer').value),
+      siteShare: Number($('#ecoSite').value),
+      viewerCashback: Number($('#ecoCashback').value),
+      pointsPercent: Number($('#ecoPoints').value)
+    }) });
+    toast('Экономика сохранена');
+    loadEconomy();
+  });
+});
+if ($('#ecoStreamers')) $('#ecoStreamers').addEventListener('click', async e => {
+  const row = e.target.closest('[data-eco-id]');
+  if (!row) return;
+  const clear = e.target.closest('[data-eco-clear]');
+  const save = e.target.closest('[data-eco-save]');
+  if (!save && !clear) return;
+  const input = row.querySelector('[data-eco-input]');
+  const val = clear || (input.value || '').trim() === '' ? null : Number(input.value);
+  try {
+    await api('/api/admin/economy', { method: 'POST', body: JSON.stringify({ overrides: { [row.dataset.ecoId]: val } }) });
+    toast(val === null ? 'Цена снова общая' : 'Цена стримера обновлена');
+    loadEconomy();
+  } catch (err) { toast(err.message, true); }
+});
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
   loadBlocklist();
   loadChatWatch();
+  loadEconomy();
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
