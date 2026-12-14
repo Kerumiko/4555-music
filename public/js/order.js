@@ -52,6 +52,21 @@ go.addEventListener('click', async () => {
 
 $('#url').addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
 
+// Вошедшему зрителю имя подставляем из аккаунта: такой заказ привяжется к
+// кабинету и появится в «Мои заказы», а не останется анонимным.
+fetch('/api/auth/me', { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null)
+  .then(d => {
+    const user = d && d.user;
+    if (!user || !user.username) return;
+    const input = $('#name');
+    input.value = user.username;
+    input.readOnly = true;
+    input.classList.add('linked');
+    input.title = 'Заказ привяжется к аккаунту @' + user.username;
+  })
+  .catch(() => {});
+
 /* Публичный рейтинг заказов: тот же блок, что и у стримера, но доступен всем. */
 let lbTab = 'requesters';
 let lbData = null;

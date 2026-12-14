@@ -251,7 +251,11 @@ test('owner can preview the viewer mode without losing admin', () => {
   assert.match(ui, /const streamer = me\.accountType === 'streamer'/, 'mode must follow accountType');
   assert.match(ui, /const isAdmin = me\.role === 'owner'/, 'admin rights must survive viewer mode');
   assert.match(ui, /'navQueue'/, 'viewers must not see the streamer queue nav');
+  assert.match(ui, /'navShop'/, 'viewers must not see the shop nav');
   assert.match(ui, /ord\.href = '\/u\/'/, 'profile order link must point to the public order page');
+  const orderJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'order.js'), 'utf8');
+  assert.match(orderJs, /\/api\/auth\/me/, 'order page must link orders to the signed-in viewer');
+  assert.match(orderJs, /input\.readOnly = true/, 'signed-in viewers must not overwrite their account name');
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /app\.post\('\/api\/account\/type'/, 'mode API must exist');
   assert.match(srv, /Переключать режим может только владелец/, 'mode switch is owner-only');

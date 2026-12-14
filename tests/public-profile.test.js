@@ -268,6 +268,44 @@ test('поиск по нику, магазин и история заказов 
   assert.match(profileJs, /\$\('#pTo'\)/);
 });
 
+test('заказ зрителя с сайта привязывается к кабинету и профилю', async t => {
+  const { base } = await boot(t);
+  const register = async (username, accountType) => {
+    const r = await fetch(base + '/api/auth/register', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password: 'pass12345', accountType })
+    });
+    assert.equal(r.status, 200);
+    const cookie = (r.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+    return { cookie };
+  };
+  const streamer = await register('order_chan', 'streamer');
+  const viewer = await register('order_viewer', 'viewer');
+
+  const enable = await fetch(base + '/api/settings', {
+    method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ publicOrders: true })
+  });
+  assert.equal(enable.status, 200);
+
+  const page = await fetch(base + '/u/order_chan');
+  assert.equal(page.status, 200, 'страница заказа открыта после включения');
+
+  const placed = await fetch(base + '/api/public/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ user: 'order_chan', name: 'кто-то другой', url: 'https://youtu.be/dQw4w9WgXcQ' })
+  });
+  assert.equal(placed.status, 200);
+  const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
+  assert.equal(mine.stats.total, 1, 'заказ должен появиться в кабинете');
+  assert.equal(mine.orders[0].channel, 'order_chan');
+  assert.equal(mine.rating.accountType, 'viewer');
+  const prof = await (await fetch(base + '/api/public/profile/order_viewer')).json();
+  assert.equal(prof.accountType, 'viewer');
+  assert.equal(prof.total, 1, 'публичный профиль видит тот же заказ');
+  assert.equal(prof.to[0].name, 'order_chan');
+});
+
 test('владелец переключает режим стример/зритель, админка остаётся', async t => {
   const salt = '0123456789abcdef0123456789abcdef';
   const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');

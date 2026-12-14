@@ -1907,11 +1907,12 @@ async function init() {
   loadMyOrders();
   // Инструменты канала — только стримерам. Зритель видит кабинет, поиск,
   // магазин и админку (если он владелец).
-  for (const id of ['navQueue', 'navSettings', 'navObs', 'navLibrary']) {
+  // Магазин зрителям пока не нужен: он вернётся при переключении на стримера.
+  for (const id of ['navQueue', 'navSettings', 'navObs', 'navLibrary', 'navShop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
-  for (const id of ['allSettings', 'sec-obs', 'sec-library']) {
+  for (const id of ['allSettings', 'sec-obs', 'sec-library', 'sec-shop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
