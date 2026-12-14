@@ -58,6 +58,20 @@ test('one WebSocket socket stays bound to one tenant', () => {
   assert.match(p, /if \(m\.key !== boundTenant\) return/, 'client must ignore other tenant state');
 });
 
+test('player overlay keeps the requester nickname readable', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'public/css/theme.css'), 'utf8');
+  assert.match(css, /body\.page-player \.who b \{[\s\S]{0,420}background: rgba\(124, 101, 216, \.55\)/,
+    'card requester nick needs a contrast chip');
+  assert.match(css, /body\.page-player #caption b \{[\s\S]{0,420}-webkit-text-fill-color: #fff/,
+    'caption nick must be solid instead of a transparent gradient');
+  assert.match(css, /body\.page-player #caption b \{[\s\S]{0,420}animation: none/,
+    'caption nick must not fade with the hue animation');
+  assert.match(css, /body\.page-player \.v-who \{[\s\S]{0,320}border-radius: 999px/,
+    'visual-mode requester needs a readable pill');
+  assert.match(css, /body\.page-player\.frame-on \.stage \{ padding-bottom: 88px; \}/,
+    'the track card must clear the caption strip');
+});
+
 test('bad player key is rejected instead of showing an empty player', () => {
   const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
   assert.match(q, /app\.get\('\/api\/player\/state'[\s\S]{0,400}res\.status\(403\)/, 'state must 403');

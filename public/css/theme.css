@@ -725,19 +725,22 @@ body.page-player #caption.marquee .cap-inner {
   0%, 10% { transform: translateX(0); }
   90%, 100% { transform: translateX(calc(-1 * var(--cap-shift, 0px))); }
 }
+/* Ник в бегущей строке — сплошной светлый текст на тёмной плашке.
+   Раньше это был градиент с прозрачной заливкой: на светлом видео он сливался. */
 body.page-player #caption b {
-  background: linear-gradient(90deg, #d8d1f7, #ff9de2, #8fe6ff, #b9a1ff, #d8d1f7);
-  background-size: 300% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  animation: cap-hue 9s linear infinite;
+  background: rgba(10, 7, 20, .78);
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  padding: 0 9px;
+  border-radius: 999px;
+  animation: none;
+  text-shadow: 0 1px 3px #000;
 }
-@keyframes cap-hue {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 300% 50%; }
-}
+/* Карточка трека поднимается над бегущей строкой, иначе ник заказчика
+   наезжает на подпись и текст двоится. */
+body.page-player.frame-on .stage { padding-bottom: 88px; }
 @media (prefers-reduced-motion: reduce) {
   body.page-player #caption.marquee .cap-inner,
   body.page-player #caption b { animation: none; }
@@ -778,8 +781,32 @@ body.page-player .cover img { width: 100%; height: 100%; object-fit: cover; disp
 body.page-player img:not([src]), body.page-player img[src=""] { display: none; }
 body.page-player .meta { flex: 1; min-width: 0; }
 body.page-player .title { font-size: 19px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-body.page-player .who { margin-top: 3px; font-size: 13.5px; color: #aaaaaa; }
-body.page-player .who b { color: #fff; font-weight: 500; }
+body.page-player .who {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #d6cff0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* Ник заказчика — на светлой плашке, чтобы не сливался с тёмной карточкой
+   и любым фоном трансляции. */
+body.page-player .who b {
+  display: inline-block;
+  max-width: 100%;
+  padding: 1px 9px;
+  border-radius: 999px;
+  color: #fff;
+  font-weight: 600;
+  background: rgba(124, 101, 216, .55);
+  border: 1px solid rgba(205, 190, 255, .55);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 body.page-player .bar { position: relative; height: 4px; margin-top: 14px; border-radius: 4px; background: rgba(255, 255, 255, .14); overflow: hidden; }
 body.page-player .fill {
   position: absolute; left: 0; top: 0; bottom: 0; width: 0;
@@ -806,7 +833,7 @@ body.page-player .qi {
 body.page-player .qi span { width: 14px; font: 500 12px var(--sans); color: #aaaaaa; }
 body.page-player .qi img { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; background: #2b2b2b; flex: none; }
 body.page-player .qt { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 180px; }
-body.page-player .qr { font-size: 12px; color: #aaaaaa; }
+body.page-player .qr { font-size: 12px; color: #cbc4e2; }
 body.page-player .notice {
   position: fixed; z-index: 10; top: 24px; left: 50%;
   transform: translate(-50%, -10px);
@@ -851,9 +878,18 @@ body.page-player .v-eq i {
 body.page-player .visual.playing .v-eq i { animation: veq .9s ease-in-out infinite alternate; }
 @keyframes veq { 0% { height: 10%; } 100% { height: var(--vh, 90%); } }
 body.page-player .v-title { font-size: clamp(18px, 2.4vw, 28px); font-weight: 500; text-align: center; max-width: 80vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 14px #000; }
-body.page-player .v-who { font-size: 14px; color: #cccccc; }
+body.page-player .v-who {
+  font-size: 14px;
+  color: #f2eeff;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(10, 7, 20, .62);
+  border: 1px solid rgba(190, 175, 255, .35);
+  text-shadow: 0 1px 3px #000;
+}
 @media (max-width: 560px) {
   body.page-player .stage { padding: 16px; flex-direction: column; align-items: flex-end; justify-content: flex-end; }
+  body.page-player.frame-on .stage { padding-bottom: 78px; }
   body.page-player .card { width: 100%; padding: 14px; gap: 12px; }
   body.page-player .cover { width: 72px; height: 72px; }
   body.page-player .title { font-size: 17px; }
