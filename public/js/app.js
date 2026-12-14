@@ -1616,13 +1616,29 @@ function voSetSource(next) {
   const file = $('#voFile');
   if (file) file.required = next === 'file' && !file.files.length;
 }
-function readAsDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(String(r.result || ''));
-    r.onerror = () => reject(new Error('Не удалось прочитать файл'));
-    r.readAsDataURL(file);
+// Большой файл грузим кусками по 16 МБ: 1 ГБ не помещается ни в JSON, ни в RAM.
+async function uploadBlobFile(file) {
+  const start = await api('/api/upload/start', {
+    method: 'POST', body: JSON.stringify({
+      name: file.name, size: file.size, mime: file.type || 'application/octet-stream'
+    })
   });
+  const chunkSize = Number(start.chunkSize) || 16 * 1024 * 1024;
+  for (let index = 0, offset = 0; offset < file.size; index++, offset += chunkSize) {
+    const part = file.slice(offset, Math.min(file.size, offset + chunkSize));
+    const r = await fetch(`/api/upload/chunk?id=${encodeURIComponent(start.id)}&index=${index}`, {
+      method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: part
+    });
+    if (!r.ok) {
+      let err = '';
+      try { err = (await r.json()).error || ''; } catch {}
+      throw new Error(err || 'Не удалось загрузить часть файла');
+    }
+  }
+  const done = await api('/api/upload/finish', {
+    method: 'POST', body: JSON.stringify({ id: start.id })
+  });
+  return done.url;
 }
 function voPaintCost() {
   const sel = $('#voChannel');
@@ -1683,8 +1699,9 @@ async function loadViewerOrder() {
       const btn = $('#voGo');
       withButton(btn, async () => {
         try {
-          const d = await api('/api/viewer/order/file', {
-            method: 'POST', body: JSON.stringify({ channel, name: f.name, data: await readAsDataUrl(f) })
+          const url = await uploadBlobFile(f);
+          const d = await api('/api/viewer/order', {
+            method: 'POST', body: JSON.stringify({ channel, url, source: 'file' })
           });
           $('#voFile').value = '';
           $('#voBalance').textContent = num(d.balance);

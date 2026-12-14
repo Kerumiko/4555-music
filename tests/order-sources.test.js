@@ -25,6 +25,12 @@ function freePort() {
 }
 
 async function boot(t) {
+  const beforeFiles = new Set(fs.readdirSync(media.MEDIA_DIR));
+  t.after(() => {
+    for (const f of fs.readdirSync(media.MEDIA_DIR)) {
+      if (!beforeFiles.has(f)) { try { fs.unlinkSync(path.join(media.MEDIA_DIR, f)); } catch {} }
+    }
+  });
   const port = await freePort();
   const stateFile = path.join(os.tmpdir(), `src-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
   const base = `http://127.0.0.1:${port}`;
@@ -80,24 +86,37 @@ test('source detection accepts only known hosts and validates uploaded files by 
   assert.equal(sources.canonicalTiktok('http://www.tiktok.com/@u/video/1'), null);
   assert.equal(sources.label('tiktok'), 'TikTok');
   assert.equal(sources.label('file'), 'файл с устройства');
+  assert.equal(require('../lib/queue').detectSource('https://vm.tiktok.com/ABC/'), 'tiktok', 'награды и чат тоже должны видеть TikTok');
+  const twitch = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
+  assert.match(twitch, /orderUrlFromInput\(input\)/);
+  assert.match(twitch, /orderUrlFromInput\(arg\)/);
   assert.ok(sources.validateFile({ buffer: mp4(), name: 'clip.mp4' }).mime);
   assert.ok(sources.validateFile({ buffer: mp4(), name: 'clip.mp4' }).error === undefined);
   assert.ok(sources.validateFile({ buffer: Buffer.from('<script>'), name: 'clip.mp4' }).error);
   assert.ok(sources.validateFile({ buffer: mp4(), name: 'clip.html' }).error);
-  assert.ok(sources.validateFile({ buffer: Buffer.alloc(sources.MAX_FILE_BYTES + 1), name: 'clip.mp4' }).error);
+  assert.equal(sources.MAX_FILE_BYTES, 1024 * 1024 * 1024, 'лимит большого файла — 1 ГБ');
+  assert.ok(sources.validateFile({ buffer: Buffer.alloc(1025), name: 'clip.mp4', maxBytes: 1024 }).error);
 });
 
 test('blob storage serves uploaded bytes with range support', async () => {
+  const { Writable } = require('node:stream');
   const buf = mp4();
   const url = media.registerBlob(buf, 'video/mp4', 'clip.mp4');
   assert.match(url, /^\/media\/[a-f0-9]{24}$/);
   assert.equal(media.getBlob(url).name, 'clip.mp4');
   const req = { params: { id: url.split('/').pop() }, headers: { range: 'bytes=0-7' }, method: 'GET' };
   const headers = {};
-  const res = { status: () => res, setHeader: (k, v) => { headers[k] = v; }, end: b => { res.body = b; } };
-  await media.streamMedia(req, res);
+  const chunks = [];
+  const res = new Writable({ write(c, enc, cb) { chunks.push(Buffer.from(c)); cb(); } });
+  res.status = () => res;
+  res.setHeader = (k, v) => { headers[k] = v; };
+  await new Promise((resolve, reject) => {
+    res.on('finish', resolve);
+    res.on('error', reject);
+    media.streamMedia(req, res).catch(reject);
+  });
   assert.equal(headers['Content-Range'], `bytes 0-7/${buf.length}`);
-  assert.deepEqual(res.body, buf.subarray(0, 8));
+  assert.deepEqual(Buffer.concat(chunks), buf.subarray(0, 8));
   media.releaseMedia(url);
   assert.equal(media.getBlob(url), null);
 });
@@ -195,4 +214,51 @@ test('public /u/ page accepts TikTok links and files', async t => {
   assert.equal(file.status, 200);
   const fileBody = await file.json();
   assert.equal(fileBody.item.source, 'file');
+});
+
+test('large files upload in 16MB chunks up to 1GB and order as a file source', async t => {
+  const { base } = await boot(t);
+  const streamer = await register(base, 'big_streamer', 'streamer');
+  const viewer = await register(base, 'big_viewer', 'viewer');
+  await fetch(base + '/api/settings', { method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' }, body: JSON.stringify({ publicOrders: true, orderPrice: 0, cooldownSec: 0 }) });
+  const tooBig = await fetch(base + '/api/upload/start', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'huge.mp4', size: 1024 * 1024 * 1024 + 1, mime: 'video/mp4' })
+  });
+  assert.equal(tooBig.status, 400, 'больше 1 ГБ не принимаем');
+
+  const head = mp4();
+  const big = Buffer.concat([head, Buffer.alloc(18 * 1024 * 1024, 3)]);
+  const started = await fetch(base + '/api/upload/start', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'big.mp4', size: big.length, mime: 'video/mp4' })
+  });
+  assert.equal(started.status, 200);
+  const up = await started.json();
+  assert.equal(up.chunkSize, 16 * 1024 * 1024);
+  for (let index = 0, offset = 0; offset < big.length; index++, offset += up.chunkSize) {
+    const part = big.subarray(offset, Math.min(big.length, offset + up.chunkSize));
+    const r = await fetch(`${base}/api/upload/chunk?id=${up.id}&index=${index}`, {
+      method: 'PUT', headers: { cookie: viewer.cookie, 'content-type': 'application/octet-stream' }, body: part
+    });
+    assert.equal(r.status, 200, `chunk ${index}: ` + await r.text());
+  }
+  const done = await fetch(base + '/api/upload/finish', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ id: up.id })
+  });
+  assert.equal(done.status, 200);
+  const fin = await done.json();
+  assert.equal(fin.mime, 'video/mp4');
+  const ranged = await fetch(base + fin.url, { headers: { range: 'bytes=0-7' } });
+  assert.equal(ranged.status, 206);
+  assert.deepEqual(Buffer.from(await ranged.arrayBuffer()), head.subarray(0, 8));
+
+  const order = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'big_streamer', url: fin.url, source: 'file' })
+  });
+  assert.equal(order.status, 200);
+  assert.equal((await order.json()).item.source, 'file');
+  media.releaseMedia(fin.url);
 });

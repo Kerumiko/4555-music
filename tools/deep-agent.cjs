@@ -105,6 +105,37 @@ function mimeOf(name) {
     mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', ogg: 'audio/ogg' })[ext] || 'video/mp4';
 }
 
+// Проверенный ролик заливаем обратно тоже кусками: 1 ГБ base64 в JSON
+// не пройдёт ни через Worker, ни через лимиты Express.
+async function putRaw(path, data) {
+  let last = null;
+  for (const base of BASES) {
+    try {
+      const r = await fetch(base + path, {
+        method: 'PUT', headers: { 'x-bot-key': KEY, 'content-type': 'application/octet-stream' },
+        body: data, signal: AbortSignal.timeout(120000)
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return await r.json();
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('не удалось загрузить кусок');
+}
+
+async function uploadCheckedFile(file, name) {
+  const buf = fs.readFileSync(file);
+  const start = await api('/api/upload/start', { method: 'POST', body: JSON.stringify({
+    name, mime: mimeOf(name), size: buf.length
+  }) });
+  const chunk = Number(start.chunkSize) || 16 * 1024 * 1024;
+  for (let index = 0, offset = 0; offset < buf.length; index++, offset += chunk) {
+    await putRaw(`/api/upload/chunk?id=${encodeURIComponent(start.id)}&index=${index}`,
+      buf.subarray(offset, Math.min(buf.length, offset + chunk)));
+  }
+  const fin = await api('/api/upload/finish', { method: 'POST', body: JSON.stringify({ id: start.id }) });
+  return fin.url;
+}
+
 async function worker(n) {
   const tag = `#${n}`;
   for (;;) {
@@ -186,13 +217,9 @@ async function worker(n) {
       // зритель не может получить прямой /media/<id> для TikTok.
       let playUrl = '';
       if (generic) {
-        const buf = fs.readFileSync(localFile);
-        if (buf.length > 40 * 1024 * 1024) throw new Error('проверенный файл больше 40 МБ');
-        const name = job.source === 'tiktok' ? 'tiktok.mp4' : (job.fileName || 'file.mp4');
-        const up = await api('/api/media/blob', { method: 'POST', body: JSON.stringify({
-          data: `data:${mimeOf(name)};base64,${buf.toString('base64')}`, name
-        }) });
-        playUrl = up.url;
+        // Файл зрителя уже лежит на сервере — повторно гонять его не нужно.
+        // TikTok скачан агентом: заливаем проверенную копию обратно кусками.
+        playUrl = job.source === 'file' ? job.mediaUrl : await uploadCheckedFile(localFile, 'tiktok.mp4');
       }
       // Заказ могли одобрить/снять вручную, пока шла проверка. Тогда сервер
       // ответит 404 — это НЕ сбой проверки, повторять досмотр не нужно.

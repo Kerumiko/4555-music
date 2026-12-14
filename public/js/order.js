@@ -30,12 +30,32 @@ for (const tab of document.querySelectorAll('#sources [data-source]')) {
     $('#url').placeholder = source === 'tiktok' ? 'Ссылка на TikTok' : 'Ссылка на YouTube';
   });
 }
-const fileData = file => new Promise((resolve, reject) => {
-  const r = new FileReader();
-  r.onload = () => resolve(String(r.result || ''));
-  r.onerror = () => reject(new Error('Не удалось прочитать файл'));
-  r.readAsDataURL(file);
-});
+// Куски по 16 МБ: файл до 1 ГБ не грузим целиком в память/JSON.
+async function uploadBlobFile(file) {
+  const start = await fetch('/api/upload/start', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: file.name, size: file.size, mime: file.type || 'application/octet-stream' })
+  }).then(r => r.json());
+  if (!start.ok) throw new Error(start.error || 'Не удалось начать загрузку');
+  const chunkSize = Number(start.chunkSize) || 16 * 1024 * 1024;
+  for (let index = 0, offset = 0; offset < file.size; index++, offset += chunkSize) {
+    const part = file.slice(offset, Math.min(file.size, offset + chunkSize));
+    const r = await fetch(`/api/upload/chunk?id=${encodeURIComponent(start.id)}&index=${index}`, {
+      method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: part
+    });
+    if (!r.ok) {
+      let err = '';
+      try { err = (await r.json()).error || ''; } catch {}
+      throw new Error(err || 'Не удалось загрузить часть файла');
+    }
+  }
+  const fin = await fetch('/api/upload/finish', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ id: start.id })
+  }).then(r => r.json());
+  if (!fin.ok) throw new Error(fin.error || 'Не удалось проверить файл');
+  return fin.url;
+}
 
 go.addEventListener('click', async () => {
   if (!validChan) return;
@@ -50,7 +70,8 @@ go.addEventListener('click', async () => {
   if (source === 'file') {
     const f = $('#file').files[0];
     if (!f) { msg.className = 'msg err'; msg.textContent = 'Выбери аудио или видео с устройства'; return; }
-    body = { user: chan, name, fileName: f.name, data: await fileData(f) };
+    msg.textContent = `Загружаю файл… ${(f.size / 1024 / 1024).toFixed(1)} МБ`;
+    body = { user: chan, name, url: await uploadBlobFile(f), source: 'file' };
   } else {
     body = { user: chan, name, url, source };
   }
@@ -58,7 +79,7 @@ go.addEventListener('click', async () => {
   msg.className = 'msg';
   msg.textContent = 'Отправляю…';
   try {
-    const r = await fetch(source === 'file' ? '/api/public/order/file' : '/api/public/order', {
+    const r = await fetch('/api/public/order', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body)
     });
