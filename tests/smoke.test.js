@@ -222,7 +222,9 @@ test('queue and settings got the livelier layout', () => {
   assert.match(css, /#queueBox \.card \{[^}]*counter-increment: qpos/, 'queue rows must be numbered');
   assert.match(css, /#queueBox \.thumb::after/, 'queue number badge must be drawn on the thumb');
   assert.match(css, /#nowBox \.card\.now/, 'playing card must stand out');
-  assert.match(css, /\.subpage-head::before/, 'settings blocks need the accent marker');
+  assert.match(css, /\.sb-ic \{/, 'settings sections need their icon chip');
+  assert.match(css, /#allSettings \.settings-block \{/, 'settings must be their own cards');
+  assert.match(css, /#queueBox \{[\s\S]*?gap: 8px/, 'queue must be a stack of cards');
 });
 
 test('worker exposes only session keys on the per-key KV route', () => {
