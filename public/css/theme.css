@@ -1255,7 +1255,7 @@ body.page-app .mo-tip > .sm { flex: none; }
 body.page-app.pm-open { overflow: hidden; }
 body.page-app .pm-wrap {
   position: fixed; inset: 0; z-index: 80;
-  display: grid; place-items: center; padding: 18px;
+  display: grid; place-items: center; padding: clamp(10px, 3vh, 24px);
 }
 body.page-app .pm-wrap[hidden] { display: none; }
 body.page-app .pm-bg {
@@ -1263,8 +1263,9 @@ body.page-app .pm-bg {
   backdrop-filter: blur(3px);
 }
 body.page-app .pm-card {
-  position: relative; width: 100%; max-width: 660px; max-height: min(90vh, 820px);
-  overflow: hidden auto; border-radius: 18px;
+  position: relative; width: 100%; max-width: 680px; max-height: min(94vh, 880px);
+  display: flex; flex-direction: column;
+  overflow: hidden; border-radius: 18px;
   background: var(--surface); border: 1px solid var(--line-strong);
   box-shadow: 0 34px 90px rgba(0, 0, 0, .6);
   animation: pmIn .18s ease-out;
@@ -1306,7 +1307,11 @@ body.page-app .pm-badge {
   background: var(--acc-soft); color: var(--acc);
 }
 body.page-app .pm-badge + .pm-badge { background: var(--surface-3); color: var(--mut); }
-body.page-app .pm-body { padding: 18px 24px 24px; }
+body.page-app .pm-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-gutter: stable;
+  padding: 18px 24px 24px;
+}
 body.page-app .pm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 body.page-app .pm-stat {
   display: flex; flex-direction: column; gap: 2px; padding: 11px 13px;
@@ -1365,6 +1370,35 @@ body.page-app .pm-tabs button:hover { background: var(--surface-3); color: var(-
 body.page-app .pm-tabs button.on { background: var(--acc); color: #fff; }
 body.page-app .pm-tabs button.on:hover { background: var(--acc-hi); color: #fff; }
 body.page-app .pm-empty { padding: 12px 2px; font-size: 13px; color: var(--mut); }
+
+/* Slim scrollbars so long lists never show a heavy default track. */
+body.page-app .pm-body,
+body.page-app .menu,
+body.page-app .main,
+body.page-app textarea { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .18) transparent; }
+body.page-app .pm-body::-webkit-scrollbar,
+body.page-app .menu::-webkit-scrollbar,
+body.page-app .main::-webkit-scrollbar,
+body.page-app textarea::-webkit-scrollbar { width: 8px; height: 8px; }
+body.page-app .pm-body::-webkit-scrollbar-track,
+body.page-app .menu::-webkit-scrollbar-track,
+body.page-app .main::-webkit-scrollbar-track,
+body.page-app textarea::-webkit-scrollbar-track { background: transparent; }
+body.page-app .pm-body::-webkit-scrollbar-thumb,
+body.page-app .menu::-webkit-scrollbar-thumb,
+body.page-app .main::-webkit-scrollbar-thumb,
+body.page-app textarea::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .16); border-radius: 999px;
+  border: 2px solid transparent; background-clip: padding-box;
+}
+body.page-app .pm-body::-webkit-scrollbar-thumb:hover,
+body.page-app .menu::-webkit-scrollbar-thumb:hover,
+body.page-app .main::-webkit-scrollbar-thumb:hover,
+body.page-app textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .3); background-clip: padding-box;
+  border: 2px solid transparent;
+}
+body.page-app .pm-body::-webkit-scrollbar-corner { background: transparent; }
 @media (max-width: 560px) {
   body.page-app .pm-hero { padding: 20px 56px 16px 18px; gap: 12px; }
   body.page-app .pm-ava { width: 58px; height: 58px; font-size: 23px; }
