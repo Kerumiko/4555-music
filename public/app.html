@@ -371,6 +371,16 @@
       </section>
 
       <section id="sec-owner" hidden>
+        <div class="panel role-mode" id="roleModeWrap" hidden>
+          <div class="grow">
+            <div class="strong">Режим аккаунта</div>
+            <div class="muted">Примерь панель глазами зрителя. Права админа остаются.</div>
+          </div>
+          <div class="seg" id="roleModeSeg" role="group" aria-label="Режим аккаунта">
+            <button type="button" data-mode="streamer">Стример</button>
+            <button type="button" data-mode="viewer">Зритель</button>
+          </div>
+        </div>
         <div class="panel">
           <div class="panel-title">Бот-модератор</div>
           <div class="row between">
@@ -484,16 +494,6 @@
       </section>
 
       <section id="sec-cabinet">
-        <div class="panel role-mode" id="roleModeWrap" hidden>
-          <div class="grow">
-            <div class="strong">Режим аккаунта</div>
-            <div class="muted">Примерь панель глазами зрителя. Права админа остаются.</div>
-          </div>
-          <div class="seg" id="roleModeSeg" role="group" aria-label="Режим аккаунта">
-            <button type="button" data-mode="streamer">Стример</button>
-            <button type="button" data-mode="viewer">Зритель</button>
-          </div>
-        </div>
         <div class="panel viewer-note" id="viewerNote" hidden>
           <span class="vn-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
           <div class="grow">
@@ -708,6 +708,7 @@
         <div class="pm-name" id="pmName">@…</div>
         <div class="pm-role" id="pmRole">Загрузка…</div>
         <div class="pm-badges" id="pmBadges"></div>
+        <a class="pm-order" id="pmOrder" target="_blank" rel="noopener" hidden>Заказать на канале</a>
       </div>
     </div>
     <div class="pm-body">

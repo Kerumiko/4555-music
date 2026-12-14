@@ -1307,6 +1307,17 @@ body.page-app .pm-badge {
   background: var(--acc-soft); color: var(--acc);
 }
 body.page-app .pm-badge + .pm-badge { background: var(--surface-3); color: var(--mut); }
+body.page-app .pm-order {
+  display: inline-flex; align-items: center; justify-content: center;
+  margin-top: 10px; height: 32px; padding: 0 13px;
+  border-radius: 9px; background: linear-gradient(180deg, #9788ea, #7d6ad9);
+  color: #fff; font-size: 13px; font-weight: 500; text-decoration: none;
+  box-shadow: 0 4px 14px rgba(135, 116, 225, .32);
+  transition: filter .15s, transform .1s;
+}
+body.page-app .pm-order:hover { filter: brightness(1.08); }
+body.page-app .pm-order:active { transform: translateY(1px); }
+body.page-app .pm-order[hidden] { display: none; }
 body.page-app .pm-body {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-gutter: stable;

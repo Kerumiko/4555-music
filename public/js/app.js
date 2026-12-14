@@ -264,6 +264,12 @@ function renderPm() {
   $('#pmBadges').innerHTML =
     `<span class="pm-badge">${streamer ? 'стример' : 'зритель'}</span>` +
     `<span class="pm-badge">${(pmData.requesters || []).length} в рейтинге</span>`;
+  const ord = $('#pmOrder');
+  if (ord) {
+    const can = streamer && !!pmData.publicOrders;
+    ord.hidden = !can;
+    if (can) ord.href = '/u/' + encodeURIComponent(pmData.username || '');
+  }
   $('#pmStats').innerHTML =
     `<div class="pm-stat rank"><b>${pmData.rank ? '#' + num(pmData.rank) : '—'}</b><span>место в рейтинге</span></div>` +
     `<div class="pm-stat"><b>${num(total)}</b><span>всего заказов</span></div>` +
@@ -294,6 +300,8 @@ async function openProfile(name) {
   $('#pmName').textContent = '@' + name;
   $('#pmRole').textContent = 'Загрузка…';
   $('#pmBadges').innerHTML = '';
+  const pmOrd = $('#pmOrder');
+  if (pmOrd) pmOrd.hidden = true;
   $('#pmStats').innerHTML = '';
   const loading = '<div class="pm-empty">Загрузка…</div>';
   $('#pmTop').innerHTML = loading;
