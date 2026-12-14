@@ -64,7 +64,7 @@
       <button class="mi" id="navObs" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
       <button class="mi" id="navLibrary" data-go="sec-library"><svg class="ic"><use href="#i-list"/></svg><span class="mi-t">Библиотека</span></button>
-      <button class="mi" id="navSearch" type="button" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
+      <button class="mi" id="navSearch" type="button" data-go="sec-search" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
       <button class="mi" id="navShop" type="button" data-go="sec-shop" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
@@ -464,6 +464,19 @@
               <button class="sm" type="button" data-shop-open="frames">Открыть</button>
             </div>
           </article>
+        </div>
+      </section>
+
+      <section id="sec-search">
+        <div class="panel search-panel">
+          <div class="admin-title" style="margin-bottom:4px">Поиск людей</div>
+          <div class="muted">Каналы и зрители по нику — как поиск людей в соцсети.</div>
+          <div class="search-bar mt">
+            <span class="search-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
+            <input id="findName" placeholder="Ник, например enenot_" maxlength="40" autocomplete="off" aria-label="Поиск по нику">
+          </div>
+          <div class="search-results mt" id="findResults"></div>
+          <div class="hint">Открой профиль, чтобы увидеть публичный рейтинг заказов. Почта, токены и балансы не показываются.</div>
         </div>
       </section>
 

@@ -903,7 +903,7 @@ document.addEventListener('click', e => {
 function showTab(id) {
   const titles = {
     'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет',
-    'sec-library': 'Библиотека', 'sec-shop': 'Магазин', 'sec-owner': 'Админ'
+    'sec-library': 'Библиотека', 'sec-shop': 'Магазин', 'sec-search': 'Поиск', 'sec-owner': 'Админ'
   };
   if (!titles[id]) id = 'sec-queue';
   document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
@@ -913,9 +913,49 @@ function showTab(id) {
   window.scrollTo(0, 0);
   if (id === 'sec-shop') loadShop();
 }
-// Поиск людей вынесен на отдельную страницу — на публичных профилях он мешал.
-const navSearch = $('#navSearch');
-if (navSearch) navSearch.addEventListener('click', () => { location.href = '/search'; });
+// Поиск людей — прямо в панели; профиль из результата открывается в окне.
+let searchTimer = null;
+let searchSeq = 0;
+function renderSearch(d) {
+  const box = $('#findResults');
+  if (!box) return;
+  const channels = Array.isArray(d.channels) ? d.channels : [];
+  const viewers = Array.isArray(d.viewers) ? d.viewers : [];
+  const hit = (x, kind) => {
+    const role = kind === 'streamer' ? 'стример' : 'зритель';
+    const orders = Number(x.orders) || 0;
+    return `<button class="search-hit" type="button" data-search-profile="${esc(x.name)}">` +
+      `<span class="search-hit-t"><span class="search-hit-n">${esc(x.name)}</span>` +
+      `<span class="search-hit-s">${role}</span></span>` +
+      `<span class="search-hit-c">${orders} зак.</span></button>`;
+  };
+  box.innerHTML = (channels.length || viewers.length)
+    ? channels.map(x => hit(x, x.accountType)).join('') + viewers.map(x => hit(x, 'viewer')).join('')
+    : '<div class="search-empty">Ничего не найдено</div>';
+}
+function initPanelSearch() {
+  const input = $('#findName');
+  const box = $('#findResults');
+  if (!input || !box) return;
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const q = input.value.trim();
+    if (q.length < 2) { searchSeq++; box.innerHTML = ''; return; }
+    searchTimer = setTimeout(async () => {
+      const seq = ++searchSeq;
+      try {
+        const r = await fetch('/api/public/search?q=' + encodeURIComponent(q), { cache: 'no-store' });
+        if (!r.ok || seq !== searchSeq) return;
+        renderSearch(await r.json());
+      } catch { /* сеть вернётся — следующий ввод повторит запрос */ }
+    }, 250);
+  });
+}
+initPanelSearch();
+document.addEventListener('click', e => {
+  const hit = e.target.closest('[data-search-profile]');
+  if (hit) openProfile(hit.dataset.searchProfile);
+});
 
 // Магазин инструментов: витрина открыта всем, подключение — только стримерам.
 // Живёт прямо в панели отдельной вкладкой, отдельная страница /shop осталась

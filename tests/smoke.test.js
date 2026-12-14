@@ -199,6 +199,21 @@ test('the tools shop lives inside the panel, not only on a separate page', () =>
   assert.match(css, /\.ss-card/, 'shop dialog styles must exist');
 });
 
+test('people search opens inside the panel too', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /<section id="sec-search">/, 'search section must be in the panel');
+  assert.match(html, /id="findResults"/, 'search results container must exist');
+  assert.match(html, /data-go="sec-search"/, 'nav must switch to the search tab');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function initPanelSearch\(\)/, 'panel search must be wired');
+  assert.match(ui, /data-search-profile=/, 'results must be clickable');
+  assert.match(ui, /openProfile\(hit\.dataset\.searchProfile\)/, 'results must open the profile dialog');
+  assert.match(ui, /'sec-search': 'Поиск'/, 'tab title must be registered');
+  assert.ok(!/location\.href = '\/search'/.test(ui), 'search must not leave the panel');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.search-hit/, 'search result styles must exist');
+});
+
 test('worker exposes only session keys on the per-key KV route', () => {
   const w = fs.readFileSync(path.join(ROOT, 'worker', 'worker.js'), 'utf8');
   assert.match(w, /u\.pathname\.startsWith\("\/kv\/"\)/, 'worker must route /kv/');

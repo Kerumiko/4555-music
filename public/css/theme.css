@@ -1509,6 +1509,31 @@ body.page-app .ss-soon {
   background: var(--warn-soft); color: var(--warn);
 }
 
+/* Поиск людей в панели */
+body.page-app .search-panel { max-width: 680px; }
+body.page-app .search-bar { display: flex; align-items: center; gap: 10px; }
+body.page-app .search-bar .search-ic {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+  border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); color: var(--mut);
+}
+body.page-app .search-bar input { flex: 1; min-width: 0; }
+body.page-app .search-results { display: grid; gap: 6px; }
+body.page-app .search-hit {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; height: auto; padding: 10px 12px;
+  border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line);
+  text-align: left;
+}
+body.page-app .search-hit:hover { border-color: var(--acc); background: var(--surface-3); }
+body.page-app .search-hit-t { display: flex; align-items: center; gap: 10px; min-width: 0; }
+body.page-app .search-hit-n { font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+body.page-app .search-hit-s {
+  flex: none; padding: 2px 8px; border-radius: 999px;
+  font-size: 11px; background: var(--surface-3); color: var(--mut);
+}
+body.page-app .search-hit-c { flex: none; font-size: 12.5px; color: var(--acc); font-weight: 500; }
+body.page-app .search-empty { padding: 16px 4px; text-align: center; color: var(--mut); font-size: 13.5px; }
+
 /* Slim scrollbars so long lists never show a heavy default track. */
 body.page-app .pm-body,
 body.page-app .ss-body,
