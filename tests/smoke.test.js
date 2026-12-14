@@ -232,3 +232,25 @@ test('worker exposes only session keys on the per-key KV route', () => {
   assert.match(w, /sessidx:/, 'per-user session index must be allowed');
   assert.match(w, /expirationTtl/, 'PUT must support TTL');
 });
+
+test('owner can preview the viewer mode without losing admin', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="roleModeWrap"/, 'mode switch must sit in the cabinet');
+  assert.match(html, /id="roleModeSeg"[\s\S]*?data-mode="streamer"[\s\S]*?data-mode="viewer"/,
+    'both modes must be selectable');
+  assert.match(html, /id="viewerNote"/, 'viewer mode needs its own hint');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /api\('\/api\/account\/type'/, 'mode switch must call the API');
+  assert.match(ui, /const streamer = me\.accountType === 'streamer'/, 'mode must follow accountType');
+  assert.match(ui, /const isAdmin = me\.role === 'owner'/, 'admin rights must survive viewer mode');
+  assert.match(ui, /'navQueue'/, 'viewers must not see the streamer queue nav');
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /app\.post\('\/api\/account\/type'/, 'mode API must exist');
+  assert.match(srv, /Переключать режим может только владелец/, 'mode switch is owner-only');
+  const welcome = fs.readFileSync(path.join(ROOT, 'public', 'welcome.html'), 'utf8');
+  assert.match(welcome, /Зритель — заказываю музыку и видео на каналах/, 'viewer sign-up must be advertised');
+  assert.doesNotMatch(welcome, /скоро полноценные заказы/);
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.seg button\.on/, 'segmented switch styles must exist');
+  assert.match(css, /\.viewer-note/, 'viewer hint styles must exist');
+});

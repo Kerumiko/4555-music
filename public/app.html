@@ -59,7 +59,7 @@
       <div class="brand">4555</div>
     </div>
     <nav class="menu">
-      <button class="mi" data-go="sec-queue"><svg class="ic"><use href="#i-queue"/></svg><span class="mi-t">Очередь</span><span class="badge" id="navPending" hidden></span></button>
+      <button class="mi" id="navQueue" data-go="sec-queue"><svg class="ic"><use href="#i-queue"/></svg><span class="mi-t">Очередь</span><span class="badge" id="navPending" hidden></span></button>
       <button class="mi" id="navSettings" data-go="sec-queue" data-scroll="allSettings"><svg class="ic"><use href="#i-settings"/></svg><span class="mi-t">Настройки</span></button>
       <button class="mi" id="navObs" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
@@ -481,6 +481,24 @@
       </section>
 
       <section id="sec-cabinet">
+        <div class="panel role-mode" id="roleModeWrap" hidden>
+          <div class="grow">
+            <div class="strong">Режим аккаунта</div>
+            <div class="muted">Примерь панель глазами зрителя. Права админа остаются.</div>
+          </div>
+          <div class="seg" id="roleModeSeg" role="group" aria-label="Режим аккаунта">
+            <button type="button" data-mode="streamer">Стример</button>
+            <button type="button" data-mode="viewer">Зритель</button>
+          </div>
+        </div>
+        <div class="panel viewer-note" id="viewerNote" hidden>
+          <span class="vn-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
+          <div class="grow">
+            <div class="strong">Ты в режиме зрителя</div>
+            <div class="muted">Найди канал и закажи музыку — заказы и история появятся здесь.</div>
+          </div>
+          <button class="sm primary" type="button" data-go="sec-search">Найти канал</button>
+        </div>
         <div class="panel cabinet-hero mo-hero">
           <div class="mo-head">
             <div class="mo-rating">

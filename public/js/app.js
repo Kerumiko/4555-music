@@ -1084,6 +1084,23 @@ document.addEventListener('click', e => {
   const conn = e.target.closest('[data-shop-connect]');
   if (conn) connectShopTool(conn.dataset.shopConnect, conn);
 });
+
+// Переключение «стример / зритель»: только владелец, роль и админка не меняются.
+const roleModeSeg = $('#roleModeSeg');
+if (roleModeSeg) roleModeSeg.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-mode]');
+  if (!btn || btn.classList.contains('on') || btn.disabled) return;
+  const type = btn.dataset.mode;
+  roleModeSeg.querySelectorAll('button').forEach(b => { b.disabled = true; });
+  try {
+    await api('/api/account/type', { method: 'POST', body: JSON.stringify({ accountType: type }) });
+    toast(type === 'viewer' ? 'Режим зрителя — админка осталась на месте' : 'Режим стримера включён');
+    setTimeout(() => location.reload(), 500);
+  } catch (err) {
+    toast(err.message || 'Не удалось переключить режим', true);
+    roleModeSeg.querySelectorAll('button').forEach(b => { b.disabled = false; });
+  }
+});
 $('#btnMenu').addEventListener('click', () => document.body.classList.toggle('menu-open'));
 $('#scrim').addEventListener('click', () => document.body.classList.remove('menu-open'));
 
@@ -1867,8 +1884,11 @@ async function init() {
   try { d = await api('/api/auth/me'); } catch { return redirectToLogin(); }
   if (!d.user) return redirectToLogin();
   me = d.user;
-  const streamer = me.role === 'owner' || me.accountType === 'streamer';
-  const who = me.role === 'owner' ? 'владелец' : streamer ? 'стример' : 'зритель';
+  const isAdmin = me.role === 'owner';
+  // Режим выбирается в кабинете: владелец может стать зрителем для примерки,
+  // при этом роль owner и админка остаются.
+  const streamer = me.accountType === 'streamer';
+  const who = isAdmin ? (streamer ? 'админ · стример' : 'админ · зритель') : streamer ? 'стример' : 'зритель';
   $('#meName').textContent = me.username;
   $('#meRole').textContent = who;
   paintUserAvatar($('#ava'), me);
@@ -1877,9 +1897,9 @@ async function init() {
   paintUserAvatar($('#avaBig'), me);
   paintTheme();
   loadMyOrders();
-  // Инструменты канала — только стримерам. Зритель видит очередь и кабинет,
-  // а его отдельные функции появятся позже.
-  for (const id of ['navSettings', 'navObs', 'navLibrary']) {
+  // Инструменты канала — только стримерам. Зритель видит кабинет, поиск,
+  // магазин и админку (если он владелец).
+  for (const id of ['navQueue', 'navSettings', 'navObs', 'navLibrary']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
@@ -1887,19 +1907,31 @@ async function init() {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
+  for (const id of ['btnAddTrack', 'btnSkip', 'btnObsQuick', 'btnSub']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !streamer;
+  }
   const tipObs = document.getElementById('tipObs');
   if (tipObs) tipObs.hidden = !streamer;
+  const viewerNote = document.getElementById('viewerNote');
+  if (viewerNote) viewerNote.hidden = streamer;
   if (streamer) loadLibrary();
-  $('#qAdminWrap').hidden = me.role !== 'owner';
-  $('#adminPendingWrap').hidden = me.role !== 'owner';
+  const roleModeWrap = document.getElementById('roleModeWrap');
+  if (roleModeWrap && isAdmin) {
+    roleModeWrap.hidden = false;
+    roleModeWrap.querySelectorAll('[data-mode]').forEach(b =>
+      b.classList.toggle('on', b.dataset.mode === (streamer ? 'streamer' : 'viewer')));
+  }
+  $('#qAdminWrap').hidden = !isAdmin;
+  $('#adminPendingWrap').hidden = !isAdmin;
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.
-  if (me.role === 'owner') {
+  if (isAdmin) {
     $('#navOwner').hidden = false;
     $('#sec-owner').hidden = false;
     loadAdmin();
     loadMfaStatus();
   }
-  showTab('sec-queue');
+  showTab(streamer ? 'sec-queue' : 'sec-cabinet');
   // Статус нужен всем: у обычного стримера — свой переключатель канала,
   // у владельца дополнительно глобальный.
   loadBotStatus();

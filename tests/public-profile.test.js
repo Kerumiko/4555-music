@@ -267,3 +267,56 @@ test('поиск по нику, магазин и история заказов 
   const profileJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'profile.js'), 'utf8');
   assert.match(profileJs, /\$\('#pTo'\)/);
 });
+
+test('владелец переключает режим стример/зритель, админка остаётся', async t => {
+  const salt = '0123456789abcdef0123456789abcdef';
+  const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');
+  const seed = {
+    users: { users: [
+      { id: 'own_id', username: 'owner_site', lower: 'owner_site', role: 'owner',
+        provider: 'local', accountType: 'streamer', passHash, createdAt: 1 }
+    ], sessions: [] }
+  };
+  const { base } = await boot(t, seed);
+  const login = await fetch(base + '/api/auth/login', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'owner_site', password: 'pass12345' })
+  });
+  assert.equal(login.status, 200);
+  const cookie = (login.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+  const switchTo = async type => fetch(base + '/api/account/type', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ accountType: type })
+  });
+
+  const toViewer = await switchTo('viewer');
+  assert.equal(toViewer.status, 200);
+  assert.equal((await toViewer.json()).user.accountType, 'viewer');
+  const me = await (await fetch(base + '/api/auth/me', { headers: { cookie } })).json();
+  assert.equal(me.user.accountType, 'viewer');
+  assert.equal(me.user.role, 'owner', 'роль админа не должна меняться');
+  const shopViewer = await (await fetch(base + '/api/shop/me', { headers: { cookie } })).json();
+  assert.equal(shopViewer.user.accountType, 'viewer', 'витрина тоже показывает режим зрителя');
+  const admin = await fetch(base + '/api/admin/overview', { headers: { cookie } });
+  assert.equal(admin.status, 200, 'админские права остаются');
+
+  const back = await switchTo('streamer');
+  assert.equal(back.status, 200);
+  assert.equal((await back.json()).user.accountType, 'streamer');
+  assert.equal((await fetch(base + '/api/account/type', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ accountType: 'moderator' })
+  })).status, 400);
+
+  const reg = await fetch(base + '/api/auth/register', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ username: 'plain_viewer', password: 'pass12345', accountType: 'viewer' })
+  });
+  assert.equal(reg.status, 200);
+  const vCookie = (reg.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+  const denied = await fetch(base + '/api/account/type', {
+    method: 'POST', headers: { cookie: vCookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ accountType: 'streamer' })
+  });
+  assert.equal(denied.status, 403, 'переключать режим может только владелец');
+});

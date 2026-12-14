@@ -1696,6 +1696,42 @@ body.page-app #allSettings .admin-block { border-top-color: var(--line); }
   body.page-app .now-head { padding: 10px 14px 2px; }
 }
 
+/* ============ Режим зрителя и переключатель владельца ============ */
+body.page-app .role-mode {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--surface), var(--surface-2));
+}
+body.page-app .seg {
+  display: inline-flex; gap: 2px; padding: 3px; flex: none;
+  border-radius: 11px; background: var(--surface-2); border: 1px solid var(--line);
+}
+body.page-app .seg button {
+  height: 32px; padding: 0 16px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--mut); font-size: 13px;
+  box-shadow: none;
+}
+body.page-app .seg button:hover { background: var(--surface-3); border-color: transparent; color: var(--txt); }
+body.page-app .seg button.on { background: var(--acc); color: #fff; box-shadow: 0 2px 10px rgba(135, 116, 225, .42); }
+body.page-app .seg button.on:hover { background: var(--acc-hi); color: #fff; }
+body.page-app .viewer-note {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  border: 1px solid var(--line);
+  background: linear-gradient(120deg, var(--surface), var(--acc-soft));
+}
+body.page-app .vn-ic {
+  width: 42px; height: 42px; flex: none; display: grid; place-items: center;
+  border-radius: 12px; background: var(--acc-soft); color: var(--acc);
+}
+body.page-app .vn-ic .ic { width: 20px; height: 20px; }
+
+@media (max-width: 560px) {
+  body.page-app .role-mode { align-items: stretch; }
+  body.page-app .seg { width: 100%; }
+  body.page-app .seg button { flex: 1; }
+  body.page-app .viewer-note { align-items: flex-start; }
+}
+
 /* Reduced-motion: keep everything readable without the choreography. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }

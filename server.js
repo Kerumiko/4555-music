@@ -81,7 +81,9 @@ async function main() {
     for (const u of db.users || []) {
       if (u.role === 'bot') continue;
       const t = all[u.id] && all[u.id].twitch;
-      const type = (u.role === 'owner' || (t && t.broadcasterId)) ? 'streamer' : 'viewer';
+      // Тип, выбранный при регистрации или переключённый владельцем, не трогаем:
+      // иначе «примерка зрителя» слетала бы при каждом перезапуске.
+      const type = u.accountType || ((u.role === 'owner' || (t && t.broadcasterId)) ? 'streamer' : 'viewer');
       if (u.accountType !== type) { u.accountType = type; migrated = true; }
       // Старые Twitch-аккаунты создавались без поля логина: он нужен, чтобы
       // найти заказы зрителя на чужих каналах.
@@ -604,6 +606,21 @@ app.post('/api/auth/logout', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Режим аккаунта. Владелец может временно стать зрителем, чтобы увидеть
+// панель глазами зрителя, и вернуться обратно. Роль owner не меняется:
+// админка и права остаются на месте.
+app.post('/api/account/type', (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role === 'bot') return res.status(401).json({ error: 'Нужно войти' });
+  if (!isOwner(u)) return res.status(403).json({ error: 'Переключать режим может только владелец' });
+  const raw = String(req.body.accountType || '');
+  const type = raw === 'streamer' ? 'streamer' : raw === 'viewer' ? 'viewer' : '';
+  if (!type) return res.status(400).json({ error: 'Неизвестный режим аккаунта' });
+  u.accountType = type;
+  saveDb();
+  res.json({ user: pub(u) });
+});
+
 // --- 2FA владельца ---
 app.get('/api/mfa/status', (req, res) => {
   const u = currentUser(req);
@@ -689,7 +706,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261214-30',
+    ok: true, now: Date.now(), v: '20261214-31',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -842,7 +859,7 @@ async function twitchCallback(req, res) {
       owner.avatar = String(profile.profile_image_url);
       owner.avatarAt = Date.now();
     }
-    owner.accountType = 'streamer';
+    owner.accountType = owner.accountType || 'streamer';
     saveDb();
     require('./lib/queue').saveUsettings();
     // broadcasterId подтянется в ensureBroadcaster при settingsChanged.
