@@ -237,8 +237,8 @@ let pmData = null;
 let pmTab = 'requesters';
 function pmRow(i, title, value, profileName) {
   const t = profileName
-    ? `<button class="pm-name" type="button" data-pmprofile="${esc(profileName)}">${esc(title)}</button>`
-    : `<span class="pm-name">${esc(title)}</span>`;
+    ? `<button class="pm-name" type="button" title="${esc(title)}" data-pmprofile="${esc(profileName)}">${esc(title)}</button>`
+    : `<span class="pm-name" title="${esc(title)}">${esc(title)}</span>`;
   return `<div class="pm-row"><span class="pm-rank">${i + 1}</span>${t}` +
     `<span class="pm-val">${esc(value)}</span></div>`;
 }
@@ -265,10 +265,10 @@ function renderPm() {
     `<span class="pm-badge">${streamer ? 'стример' : 'зритель'}</span>` +
     `<span class="pm-badge">${(pmData.requesters || []).length} в рейтинге</span>`;
   $('#pmStats').innerHTML =
-    `<div class="pm-stat"><b>${pmData.rank ? '#' + pmData.rank : '—'}</b><span>место</span></div>` +
-    `<div class="pm-stat"><b>${total}</b><span>заказов</span></div>` +
-    `<div class="pm-stat"><b>${listened}</b><span>прослушано</span></div>` +
-    `<div class="pm-stat"><b>${spent}</b><span>потрачено баллов</span></div>`;
+    `<div class="pm-stat rank"><b>${pmData.rank ? '#' + num(pmData.rank) : '—'}</b><span>место в рейтинге</span></div>` +
+    `<div class="pm-stat"><b>${num(total)}</b><span>всего заказов</span></div>` +
+    `<div class="pm-stat ok"><b>${num(listened)}</b><span>прослушано</span></div>` +
+    `<div class="pm-stat warn"><b>${num(spent)}</b><span>потрачено баллов</span></div>`;
   $('#pmToTitle').textContent = streamer ? 'Где заказывал сам' : 'Где заказывал';
   const to = Array.isArray(pmData.to) ? pmData.to : [];
   $('#pmTo').innerHTML = to.length ? to.map((x, i) =>
