@@ -200,7 +200,7 @@ test('Twitch avatar is exposed and rendered in the account card', () => {
 
 test('public profile opens inside the cabinet instead of a separate page', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
-  assert.match(ui, /async function openProfile\(name\)/, 'profile modal loader must exist');
+  assert.match(ui, /async function openProfile\(name(?:, fromHistory)?\)/, 'profile modal loader must exist');
   assert.match(ui, /openProfile\(b\.dataset\.profile\)/, 'profile buttons must open the modal');
   assert.match(ui, /openProfile\(row\.dataset\.profile\)/, 'order rows must open the modal');
   assert.match(ui, /\/api\/public\/profile\//, 'modal must reuse the public profile API');
@@ -219,12 +219,25 @@ test('the tools shop lives inside the panel, not only on a separate page', () =>
   assert.match(html, /data-go="sec-shop"[^>]*title="Магазин инструментов"/, 'nav item must switch the tab');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /function loadShop\(\)/, 'shop loader must exist');
-  assert.match(ui, /function openShopDetail\(id\)/, 'detail dialog opener must exist');
+  assert.match(ui, /function openShopDetail\(id(?:, fromHistory)?\)/, 'detail dialog opener must exist');
   assert.match(ui, /'\/api\/shop\/connect'/, 'shop connect must reuse the API');
   assert.match(ui, /'sec-shop': 'Магазин'/, 'tab title must be registered');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.shop-tile/, 'shop tile styles must exist');
   assert.match(css, /\.ss-card/, 'shop dialog styles must exist');
+});
+
+test('browser Back closes shop cards and the profile dialog instead of leaving the page', () => {
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /history\.pushState\(\{ shopDetail: id \}/, 'opening a shop card must add a history entry');
+  assert.match(ui, /history\.pushState\(\{ profile: name \}/, 'opening a profile must add a history entry');
+  assert.match(ui, /addEventListener\('popstate'/, 'Back must be handled');
+  assert.match(ui, /if \(sheet && !sheet\.hidden\) closeShopDetail\(true\)/, 'Back must close the shop card');
+  assert.match(ui, /if \(pm && !pm\.hidden\) closeProfile\(true\)/, 'Back must close the profile dialog');
+  const shop = fs.readFileSync(path.join(ROOT, 'public', 'js', 'shop.js'), 'utf8');
+  assert.match(shop, /history\.pushState\(\{ shopSheet: id \}/, 'standalone shop must add a history entry');
+  assert.match(shop, /addEventListener\('popstate'/, 'standalone shop must handle Back');
+  assert.match(shop, /openSheet\(initialOpen, true\)/, 'deep link must not push a duplicate history entry');
 });
 
 test('people search opens inside the panel too', () => {

@@ -61,20 +61,34 @@ document.addEventListener('click', e => {
   copyField(input, isImg ? 'Адрес картинки скопирован — вставь в «Ссылка-изображения на»' : 'Ссылка скопирована — вставь в «Описание» панели');
 });
 
-function openSheet(id) {
+// «Назад» в браузере закрывает карточку, а не уводит со страницы.
+let sheetInHistory = false;
+function openSheet(id, fromHistory) {
   if (!details[id]) return;
+  const wasHidden = sheet.hidden;
   Object.values(details).forEach(el => { el.hidden = el !== details[id]; });
   sheet.hidden = false;
   say('');
   const close = sheet.querySelector('.sheet-close');
-  if (close) close.focus();
+  if (close && wasHidden) close.focus();
+  if (wasHidden && !fromHistory) {
+    try { history.pushState({ shopSheet: id }, ''); sheetInHistory = true; } catch {}
+  }
 }
 
-function closeSheet() {
+function closeSheet(fromHistory) {
+  if (sheet.hidden) return;
   sheet.hidden = true;
   Object.values(details).forEach(el => { el.hidden = true; });
   say('');
+  if (sheetInHistory) {
+    sheetInHistory = false;
+    if (!fromHistory) { try { history.back(); } catch {} }
+  }
 }
+window.addEventListener('popstate', () => {
+  if (!sheet.hidden) closeSheet(true);
+});
 
 function isStreamer() {
   return !!(me && me.user && me.user.accountType === 'streamer');
@@ -147,5 +161,5 @@ document.addEventListener('keydown', e => {
 });
 
 const initialOpen = sq.get('open');
-if (initialOpen === 'rating' || initialOpen === 'frames') openSheet(initialOpen);
+if (initialOpen === 'rating' || initialOpen === 'frames') openSheet(initialOpen, true);
 loadRole();

@@ -287,7 +287,10 @@ function renderPm() {
     : '<div class="pm-empty">Пока нет данных</div>';
   renderPmList();
 }
-async function openProfile(name) {
+// «Назад» в браузере закрывает окно, а не уводит со страницы.
+let profileInHistory = false;
+let shopDetailInHistory = false;
+async function openProfile(name, fromHistory) {
   if (!name) return;
   const wrap = $('#pModal');
   if (!wrap) return;
@@ -295,6 +298,9 @@ async function openProfile(name) {
   wrap.hidden = false;
   document.body.classList.add('pm-open');
   if (wasHidden) {
+    if (!fromHistory) {
+      try { history.pushState({ profile: name }, ''); profileInHistory = true; } catch {}
+    }
     const x = wrap.querySelector('.pm-x');
     if (x) x.focus();
   }
@@ -326,12 +332,16 @@ async function openProfile(name) {
     $('#pmList').innerHTML = '';
   }
 }
-function closeProfile() {
+function closeProfile(fromHistory) {
   const wrap = $('#pModal');
   if (!wrap || wrap.hidden) return;
   wrap.hidden = true;
   pmData = null;
   document.body.classList.remove('pm-open');
+  if (profileInHistory) {
+    profileInHistory = false;
+    if (!fromHistory) { try { history.back(); } catch {} }
+  }
 }
 $('#pModal').addEventListener('click', e => {
   if (e.target.closest('[data-pclose]')) { closeProfile(); return; }
@@ -1025,10 +1035,11 @@ async function loadShop() {
   paintShopRole();
   setShopLinks();
 }
-function openShopDetail(id) {
+function openShopDetail(id, fromHistory) {
   const sheet = $('#shopSheet');
   const target = SHOP_DETAILS[id];
   if (!sheet || !target) return;
+  const wasHidden = sheet.hidden;
   Object.values(SHOP_DETAILS).forEach(sel => {
     const el = $(sel);
     if (el) el.hidden = sel !== target;
@@ -1037,16 +1048,29 @@ function openShopDetail(id) {
   document.body.classList.add('pm-open');
   shopSay('');
   const x = sheet.querySelector('.ss-x');
-  if (x) x.focus();
+  if (x && wasHidden) x.focus();
+  if (wasHidden && !fromHistory) {
+    try { history.pushState({ shopDetail: id }, ''); shopDetailInHistory = true; } catch {}
+  }
 }
-function closeShopDetail() {
+function closeShopDetail(fromHistory) {
   const sheet = $('#shopSheet');
   if (!sheet || sheet.hidden) return;
   sheet.hidden = true;
   Object.values(SHOP_DETAILS).forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
   document.body.classList.remove('pm-open');
   shopSay('');
+  if (shopDetailInHistory) {
+    shopDetailInHistory = false;
+    if (!fromHistory) { try { history.back(); } catch {} }
+  }
 }
+window.addEventListener('popstate', () => {
+  const sheet = $('#shopSheet');
+  if (sheet && !sheet.hidden) closeShopDetail(true);
+  const pm = $('#pModal');
+  if (pm && !pm.hidden) closeProfile(true);
+});
 async function copyShopField(input, okText) {
   if (!input || !input.value) return;
   try { await navigator.clipboard.writeText(input.value); }
