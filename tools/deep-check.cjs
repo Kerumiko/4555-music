@@ -439,6 +439,7 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
   // уже известно и качать аудио незачем. Это главное ускорение проверки.
   const listenSec = Math.min(full ? 300 : 45, Math.max(1, Math.ceil(dur) || 45));
   const audio = path.join(work, 'audio.f32');
+  const wavs = [];
   let src = '';
   let frameStep = 6;
   // Рабочую папку чистим только когда берём кадры: звук докачивается вторым
@@ -542,7 +543,6 @@ async function prepare(id, meta, progress = () => {}, dir = null, opts = {}) {
     }
   }
 
-  const wavs = [];
   if (!full && wantAudio) {
     progress('download');
     const afmt = pickFormat(meta, { audio: true });

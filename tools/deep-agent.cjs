@@ -215,6 +215,9 @@ async function worker(n) {
       const kind = res.profile && res.profile.kind ? ` [${res.profile.kind}]` : '';
       const ai = res.understanding && res.understanding.summary ? ` — ${res.understanding.summary}` : '';
       log(`${tag} итог ${job.youtubeId}${kind}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}${ai}`);
+      // SoundCloud/Bandcamp часто отдают только аудио: плеер должен показать
+      // карточку и не пытаться строить видео-картинку из пустой дорожки.
+      const audioOnly = generic && sourceInfo && (!sourceInfo.vcodec || sourceInfo.vcodec === 'none');
       // Проверенное медиа заливаем на сервер только после вердикта: до этого
       // зритель не может получить прямой /media/<id> для чужой ссылки.
       let playUrl = '';
@@ -238,7 +241,10 @@ async function worker(n) {
             frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0,
             profile: res.profile || null, understanding: res.understanding || null,
             playUrl, title: generic ? String(sourceInfo && sourceInfo.title || job.title || '') : '',
-            duration: generic ? Number(sourceInfo && sourceInfo.duration) || 0 : 0
+            duration: generic ? Number(sourceInfo && sourceInfo.duration) || 0 : 0,
+            kind: generic && job.source !== 'file' ? (audioOnly ? 'audio' : 'video') : '',
+            author: generic && sourceInfo
+              ? String(sourceInfo.channel || sourceInfo.uploader || sourceInfo.artist || '').slice(0, 120) : ''
           })
         });
       } catch (e) {

@@ -104,6 +104,11 @@ test('source detection accepts only known hosts and validates uploaded files by 
   assert.ok(sources.validateFile({ buffer: mp4(), name: 'clip.mp4' }).error === undefined);
   assert.ok(sources.validateFile({ buffer: Buffer.from('<script>'), name: 'clip.mp4' }).error);
   assert.ok(sources.validateFile({ buffer: mp4(), name: 'clip.html' }).error);
+  const isom = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.alloc(24, 7)]);
+  assert.equal(sources.validateFile({ buffer: isom, name: 'track.m4a', mime: 'audio/mp4' }).mime,
+    'audio/mp4', 'SoundCloud-аудио с брендом isom должно проходить');
+  assert.ok(sources.validateFile({ buffer: isom, name: 'track.m4a', mime: 'video/mp4' }).error === undefined);
+  assert.ok(sources.validateFile({ buffer: Buffer.from('<script>'), name: 'track.m4a', mime: 'audio/mp4' }).error);
   assert.equal(sources.MAX_FILE_BYTES, 1024 * 1024 * 1024, 'лимит большого файла — 1 ГБ');
   assert.ok(sources.validateFile({ buffer: Buffer.alloc(1025), name: 'clip.mp4', maxBytes: 1024 }).error);
 });
@@ -163,7 +168,7 @@ test('TikTok and file orders wait for the bot verdict, then become playable', as
   assert.equal(done.status, 200, await done.text());
   let mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
   const after = mine.orders.find(o => o.id === ttRes.item.id);
-  assert.equal(after.status, 'queued', 'чистый вердикт ботом выпускает трек в очередь');
+  assert.ok(['queued', 'starting'].includes(after.status), 'чистый вердикт ботом выпускает трек из проверки');
   assert.equal(after.playUrl, '/media/' + 'a'.repeat(24));
   assert.equal(after.title, 'Cool TikTok');
 
@@ -199,7 +204,7 @@ test('TikTok and file orders wait for the bot verdict, then become playable', as
   });
   assert.equal(done2.status, 200, await done2.text());
   mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
-  assert.equal(mine.orders.find(o => o.id === fileRes.item.id).status, 'queued');
+  assert.ok(['queued', 'starting'].includes(mine.orders.find(o => o.id === fileRes.item.id).status));
 });
 
 test('public /u/ page accepts TikTok links and files', async t => {
@@ -321,12 +326,23 @@ test('Rutube, VK and other platforms go through the same bot gate', async t => {
     method: 'POST', headers: { 'x-bot-key': 'k', 'content-type': 'application/json' },
     body: JSON.stringify({ id: job.item.id, token: job.item.token, youtubeId: job.item.youtubeId,
       verdict: 'CLEAN', reasons: [], title: 'Рутуб-трек', duration: 33,
-      playUrl: '/media/' + 'b'.repeat(24) })
+      kind: 'audio', playUrl: '/media/' + 'b'.repeat(24) })
   });
   assert.equal(done.status, 200);
+  let sightState = 'checking';
+  for (let i = 0; i < 150; i++) {
+    const st = await (await fetch(base + '/api/queue', { headers: { cookie: streamer.cookie } })).json();
+    const row = (st.queue || []).find(x => x.id === body.item.id)
+      || (st.now && st.now.id === body.item.id ? st.now : null);
+    if (row && row.sight && row.sight.state === 'clean') { sightState = 'clean'; break; }
+    await sleep(100);
+  }
+  assert.equal(sightState, 'clean', 'после вердикта агента должен отработать обычный sight — иначе трек висит');
+
   const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
   const after = mine.orders.find(o => o.id === body.item.id);
-  assert.equal(after.status, 'queued', 'чистый вердикт выпускает площадку в очередь');
+  assert.ok(['queued', 'starting'].includes(after.status), 'чистый вердикт выпускает площадку из проверки');
   assert.equal(after.title, 'Рутуб-трек');
+  assert.equal(after.kind, 'audio', 'аудио с площадки должно идти с карточкой, а не пустым видео');
   assert.equal(after.playUrl, '/media/' + 'b'.repeat(24));
 });
