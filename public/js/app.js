@@ -1790,7 +1790,7 @@ async function loadAdmin() {
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
-    $('#adminUsers').innerHTML = users.map(u => `<div class="card" style="margin-bottom:8px">
+    $('#adminUsers').innerHTML = users.map(u => `<div class="card adm-row">
       <div class="info">
         <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div>
         <div class="m"><span>монет ${esc(num(u.balance))}</span><span>очередь: ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span><span>${esc(u.provider)}</span></div>

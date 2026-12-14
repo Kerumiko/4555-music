@@ -254,3 +254,19 @@ test('owner can preview the viewer mode without losing admin', () => {
   assert.match(css, /\.seg button\.on/, 'segmented switch styles must exist');
   assert.match(css, /\.viewer-note/, 'viewer hint styles must exist');
 });
+
+test('obs, admin, shop and search got the unified finish', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /class="panel obs-hero"/, 'OBS section must carry the hero card');
+  assert.match(html, /obs-hero-ic/, 'OBS hero needs its icon');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /class="card adm-row"/, 'admin users must use the dedicated row class');
+  assert.match(ui, /users\.map\(u => `<div class="card adm-row">/, 'admin users must not keep inline spacing');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.obs-hero \{/, 'OBS hero styles must exist');
+  assert.match(css, /#sec-owner \.panel-title::before/, 'admin titles need the accent dot');
+  assert.match(css, /#adminUsers \.card\.adm-row/, 'admin rows must be styled');
+  assert.match(css, /\.ss-frame:hover/, 'shop frame tiles must react to hover');
+  assert.match(css, /\.search-hit:hover/, 'search results must react to hover');
+  assert.match(css, /#sec-queue #orderForm #orderBtn/, 'order button must share the taller field');
+});
