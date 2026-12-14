@@ -650,7 +650,7 @@ function render(s) {
         s.now.status === 'starting' ? 'запускается' : 'играет',
         s.now.status === 'starting' ? 'starting' : 'playing',
         `<button class="sm" data-act="skip">${ic('skip')}Пропустить</button>` + actsFor(s.now), true)
-    : `<div class="empty">Эфир ждёт заказ. Закажи видео — и оно появится здесь.</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('play')}</span>Эфир ждёт заказ. Закажи видео — и оно появится здесь.</div>`;
 
   const q = Array.isArray(s.queue) ? s.queue : [];
   $('#queueCount').textContent = q.length ? `· ${q.length}` : '';
@@ -661,7 +661,7 @@ function render(s) {
           : '';
         return card(i, 'в очереди · ' + (n + 1), 'queued', actsFor(i, kindBtn));
       }).join('')
-    : `<div class="empty">Очередь пуста</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('queue')}</span>Очередь пуста — добавь трек ниже.</div>`;
 
   const pending = Array.isArray(s.pending) ? s.pending : [];
   // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
@@ -671,7 +671,7 @@ function render(s) {
     ? pending.map(i => card(i, 'на проверке', 'pending',
         `<button class="sm ok" data-act="approve" data-id="${esc(i.id)}">Одобрить</button>
          <button class="sm bad" data-act="reject" data-id="${esc(i.id)}">Отклонить</button>`)).join('')
-    : `<div class="empty">Никого нет — все заказы обработаны</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('check')}</span>Никого нет — все заказы обработаны</div>`;
 
   if (s.stats) {
     $('#stTotal').textContent = num(s.stats.total);

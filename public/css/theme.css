@@ -1841,6 +1841,46 @@ body.page-app .sb-ic {
 }
 body.page-app .sb-ic .ic { width: 18px; height: 18px; }
 
+/* Внутренние блоки настроек — мягкие под-карточки, а не голые строки. */
+body.page-app #allSettings .admin-block {
+  margin-top: 12px; padding: 14px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2);
+}
+body.page-app #allSettings .admin-block:first-child { margin-top: 0; }
+body.page-app #allSettings .panel > .row.between:first-child {
+  padding: 14px;
+  border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface-2);
+}
+body.page-app #allSettings .panel > .admin-title { margin-bottom: 10px; }
+body.page-app #allSettings .admin-block .admin-title { color: var(--acc); }
+
+/* Фильтры модерации — плитки-переключатели. */
+body.page-app #modFiltersForm label.field.check {
+  flex-direction: row; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--surface);
+  font-size: 13.5px; color: var(--txt); cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+body.page-app #modFiltersForm label.field.check:hover { border-color: var(--line-strong); background: var(--surface-3); }
+body.page-app #modFiltersForm label.field.check:has(input:checked) {
+  border-color: rgba(151, 136, 234, .45); background: var(--acc-soft);
+}
+
+/* Карточки очереди: крупнее превью и заголовок, заметнее теги. */
+body.page-app #queueBox .card,
+body.page-app #pendingBox .card { min-height: 68px; gap: 14px; }
+body.page-app #queueBox .thumb,
+body.page-app #pendingBox .thumb { width: 88px; height: 50px; border-radius: 10px; }
+body.page-app #queueBox .card .t,
+body.page-app #pendingBox .card .t { font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+body.page-app #queueBox .card .m,
+body.page-app #pendingBox .card .m { margin-top: 4px; gap: 9px; }
+body.page-app #queueBox .card .acts,
+body.page-app #pendingBox .card .acts { gap: 8px; }
+
 /* Очередь — стопка отдельных карточек, а не слипшийся список. */
 body.page-app #queueBox,
 body.page-app #pendingBox {
@@ -1867,6 +1907,16 @@ body.page-app #pendingBox > .empty {
   border: 1px dashed var(--line-strong); border-radius: 14px;
   background: var(--surface); padding: 20px 14px; text-align: center;
 }
+body.page-app #nowBox > .empty {
+  border: 1px dashed var(--line-strong); border-radius: 14px;
+  background: var(--surface); padding: 20px 14px; text-align: center;
+}
+body.page-app .empty-ic {
+  width: 42px; height: 42px; margin: 0 auto 8px;
+  display: grid; place-items: center;
+  border-radius: 50%; background: var(--surface-2); color: var(--acc);
+}
+body.page-app .empty-ic .ic { width: 20px; height: 20px; }
 body.page-app #queueBox .card + .card { box-shadow: none; }
 
 @media (max-width: 560px) {

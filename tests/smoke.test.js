@@ -224,7 +224,10 @@ test('queue and settings got the livelier layout', () => {
   assert.match(css, /#nowBox \.card\.now/, 'playing card must stand out');
   assert.match(css, /\.sb-ic \{/, 'settings sections need their icon chip');
   assert.match(css, /#allSettings \.settings-block \{/, 'settings must be their own cards');
+  assert.match(css, /#allSettings \.admin-block \{[\s\S]*?border-radius: 12px/, 'inner settings blocks must be cards');
+  assert.match(css, /#modFiltersForm label\.field\.check:has\(input:checked\)/, 'moderation filters must be chips');
   assert.match(css, /#queueBox \{[\s\S]*?gap: 8px/, 'queue must be a stack of cards');
+  assert.match(ui, /empty-ic/, 'empty queue must carry an icon');
 });
 
 test('worker exposes only session keys on the per-key KV route', () => {
