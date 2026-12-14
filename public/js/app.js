@@ -159,6 +159,68 @@ const MY_STATUS = {
   removed: 'снят', rejected: 'отклонён', failed: 'ошибка', interrupted: 'прерван'
 };
 const MY_VIA = { site: 'сайт', twitch: 'Twitch-награда', chat: 'чат', web: 'страница заказа', fallback: 'эфир' };
+const MO_TAG = {
+  done: 'clean', playing: 'playing', starting: 'pending', pending: 'pending',
+  rejected: 'flagged', failed: 'flagged'
+};
+const MO_PAGE = 20;
+let moOrders = [];
+let moFilter = 'all';
+let moShown = MO_PAGE;
+const moThumbOk = id => /^[A-Za-z0-9_-]{11}$/.test(String(id || ''));
+function moDay(ts) {
+  if (!ts) return 'Без даты';
+  const d = new Date(ts);
+  const now = new Date();
+  const a = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const b = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((b - a) / 86400000);
+  if (days === 0) return 'Сегодня';
+  if (days === 1) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', year: 'numeric' });
+}
+const moClock = ts => ts
+  ? new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+  : '';
+function moRow(o) {
+  const status = MY_STATUS[o.status] || o.status || '';
+  const via = MY_VIA[o.via] || o.via || 'сайт';
+  const thumb = moThumbOk(o.youtubeId)
+    ? `<img class="mo-thumb" src="https://i.ytimg.com/vi/${esc(o.youtubeId)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">`
+    : '<span class="mo-thumb mo-thumb-ph" aria-hidden="true"><svg class="ic"><use href="#i-play"/></svg></span>';
+  return `<div class="mo-row"${o.channel ? ` data-profile="${esc(o.channel)}"` : ''}>
+    ${thumb}
+    <div class="mo-body">
+      <div class="mo-title">${esc(o.title || 'Без названия')}</div>
+      <div class="mo-meta">
+        <span class="mo-chan">@${esc(o.channel || 'канал')}</span>
+        <span class="tag ${MO_TAG[o.status] || ''}">${esc(status)}</span>
+        <span class="mo-via">${esc(via)}</span>
+        ${o.points ? `<span class="mo-cost">${num(o.points)} б.</span>` : ''}
+        <span class="mo-date">${esc(moClock(o.createdAt))}</span>
+      </div>
+    </div>
+  </div>`;
+}
+function renderMyOrders() {
+  const list = moOrders.filter(o => moFilter === 'all' || o.status === moFilter);
+  const part = list.slice(0, moShown);
+  let html = '';
+  let day = '';
+  for (const o of part) {
+    const d = moDay(o.createdAt);
+    if (d !== day) { html += `<div class="mo-day">${esc(d)}</div>`; day = d; }
+    html += moRow(o);
+  }
+  $('#myOrders').innerHTML = html || `<div class="empty">${moOrders.length
+    ? 'По этому фильтру заказов нет'
+    : 'Ты ещё ничего не заказывал — заказы с любого канала появятся здесь.'}</div>`;
+  const more = $('#moMoreWrap');
+  if (more) {
+    more.hidden = list.length <= moShown;
+    if (!more.hidden) $('#moMore').textContent = `Показать ещё (${list.length - moShown})`;
+  }
+}
 
 function bindProfileButtons(box) {
   if (!box) return;
@@ -180,9 +242,7 @@ async function loadMyOrders() {
     $('#moPlayed').textContent = num(st.played);
     $('#moSpent').textContent = num(st.spent);
     $('#moChannels').textContent = num(st.channels);
-    $('#myRatingPlace').textContent = rating.place
-      ? 'Мой рейтинг: #' + num(rating.place)
-      : 'Рейтинг: —';
+    $('#myRatingPlace').textContent = rating.place ? '#' + num(rating.place) : '—';
     $('#myRatingHint').textContent = rating.nick
       ? (rating.accountType === 'streamer' ? 'место среди стримеров' : 'место среди зрителей') + ' · @' + rating.nick
       : 'Публичный профиль появится после первого заказа';
@@ -190,27 +250,40 @@ async function loadMyOrders() {
     profileBtn.disabled = !rating.nick;
     profileBtn.dataset.profile = rating.nick || '';
     const chans = $('#myOrderChannels');
-    chans.innerHTML = (d.channels || []).length ? d.channels.map(c =>
-      `<div class="li"><span class="li-t"><span class="li-n">${esc(c.name)}</span>` +
-      `<span class="li-s">${num(c.orders)} зак. · ${num(c.points)} б.</span></span>` +
-      `<button class="sm" type="button" data-profile="${esc(c.name)}">профиль</button></div>`
-    ).join('') : '<div class="empty">Пока ни одного канала</div>';
-    box.innerHTML = (d.orders || []).length ? d.orders.map(o => {
-      const when = o.createdAt ? new Date(o.createdAt).toLocaleDateString('ru-RU') : '';
-      const channel = esc(o.channel || 'канал');
-      const via = esc(MY_VIA[o.via] || o.via || 'сайт');
-      return `<div class="li"><span class="li-t"><span class="li-n">${esc(o.title)}</span>` +
-        `<span class="li-s">${channel} · ${esc(MY_STATUS[o.status] || o.status)} · ${via}` +
-        `${o.points ? ' · ' + num(o.points) + ' б.' : ''}${when ? ' · ' + when : ''}</span></span>` +
-        `<button class="sm" type="button" data-profile="${esc(o.channel || '')}">профиль</button></div>`;
-    }).join('') : '<div class="empty">Ты ещё ничего не заказывал — заказы с любого канала появятся здесь.</div>';
+    chans.innerHTML = (d.channels || []).length ? d.channels.map(c => {
+      const initial = String(c.name || '?').slice(0, 1).toUpperCase() || '?';
+      return `<button class="mo-chan-card" type="button" data-profile="${esc(c.name)}">
+        <span class="mo-chan-av" aria-hidden="true">${esc(initial)}</span>
+        <span class="mo-chan-body">
+          <span class="mo-chan-name">@${esc(c.name)}</span>
+          <span class="mo-chan-stats">${num(c.orders)} зак. · ${num(c.points)} б.</span>
+        </span>
+      </button>`;
+    }).join('') : '<div class="empty">Пока ни одного канала</div>';
+    moOrders = Array.isArray(d.orders) ? d.orders : [];
+    moShown = MO_PAGE;
+    renderMyOrders();
   } catch {
     box.innerHTML = '<div class="empty">Не удалось загрузить заказы</div>';
   }
 }
-bindProfileButtons($('#myOrders'));
 bindProfileButtons($('#myOrderChannels'));
 bindProfileButtons($('#btnMyProfile'));
+$('#moFilters').addEventListener('click', e => {
+  const b = e.target.closest('[data-mo-filter]');
+  if (!b) return;
+  moFilter = b.dataset.moFilter || 'all';
+  moShown = MO_PAGE;
+  document.querySelectorAll('#moFilters [data-mo-filter]')
+    .forEach(x => x.classList.toggle('primary', x === b));
+  renderMyOrders();
+});
+$('#moMore').addEventListener('click', () => { moShown += MO_PAGE; renderMyOrders(); });
+$('#myOrders').addEventListener('click', e => {
+  const row = e.target.closest('.mo-row[data-profile]');
+  if (!row || !row.dataset.profile) return;
+  location.href = '/p/' + encodeURIComponent(row.dataset.profile);
+});
 
 const LIB_NAMES = {
   rating: 'Рейтинг заказов', enot: 'Енот (уникальная)', neon: 'Неон',
