@@ -201,6 +201,82 @@ async function checkText(text, snippet = '', disabled = []) {
   return out;
 }
 
+// Смысловой разбор ролика. В отличие от checkText, модель сначала отвечает
+// «что это вообще»: песня, инструментал, кавер, подкаст или геймплей, — и
+// только потом решает, есть ли нарушение. Это убирает главную ошибку старой
+// проверки: слова из текста песни принимались за нарушение канала.
+const INTERPRET_PROMPT =
+  'Ты разбираешь ролик, который зритель заказал на музыкальном стриме. Сначала пойми, ЧТО это, и только потом реши, есть ли реальное нарушение.\n' +
+  'Верни ТОЛЬКО JSON:\n' +
+  '{"isMusic":true,"kind":"song","language":"ru","genres":["pop"],"confidence":0.8,' +
+  '"summary":"короткое описание до 140 символов","skipReason":"","flags":[{"cat":"adult","why":"...","confidence":0.0}]}\n' +
+  'kind: song | instrumental | karaoke | remix | cover | live | amv | podcast | talk | gameplay | other.\n' +
+  'Правила:\n' +
+  '— Если это песня/клип, брань и слова про насилие В ТЕКСТЕ ПЕСНИ нарушением не считаются. ' +
+  'Флаг ставь только за реальные запреты Twitch: откровенный секс и обнажение, сексуализация несовершеннолетних, ' +
+  'призывы к насилию/ненависти, экстремизм, пропаганда наркотиков как инструкции.\n' +
+  '— Если это речь (подкаст, интервью, обзор, реакция), то мат и угрозы в речи — уже нарушение, оценивай строже.\n' +
+  '— Инструментал без слов: текст песни искать не нужно, voice не оценивается.\n' +
+  '— confidence ставь честно от 0 до 1. Не ставь флаг, если уверен меньше 0.6.\n' +
+  '— skipReason заполняй, только если ролик явно не музыка и его не стоит проверять как трек (например "геймплей").\n' +
+  '— summary пиши по-русски, кратко и по делу.';
+
+async function interpret(meta = {}, opts = {}) {
+  if (!enabled()) throw new Error('нет NVIDIA_API_KEY');
+  const profile = opts.profile || {};
+  const tags = Array.isArray(meta.tags) ? meta.tags.slice(0, 15) : [];
+  const parts = [
+    'НАЗВАНИЕ: ' + String(meta.title || '').slice(0, 200),
+    'КАНАЛ: ' + String(meta.channel || meta.uploader || '').slice(0, 120),
+    'ДЛИТЕЛЬНОСТЬ: ' + (Number(meta.duration) || 0) + ' сек',
+    'КАТЕГОРИЯ: ' + (Array.isArray(meta.categories) ? meta.categories.join(', ') : (meta.category || '')),
+    'ТЕГИ: ' + tags.join(', '),
+    'ПРЕДВАРИТЕЛЬНЫЙ РАЗБОР: kind=' + (profile.kind || '?') +
+      ', music=' + (profile.isMusic ? 'да' : 'нет') + ', evidence=' + ((profile.evidence || []).join('; ') || '—'),
+    'ОПИСАНИЕ: ' + String(meta.description || '').replace(/\s+/g, ' ').slice(0, 1200),
+    'ТЕКСТ ПЕСНИ: ' + String(opts.lyricsText || '').slice(0, 1800),
+    'РЕЧЬ ИЗ АУДИО: ' + String(opts.heardText || '').slice(0, 800)
+  ];
+  const content = await chat({
+    model: VLM,
+    max_tokens: 1000,
+    temperature: 0,
+    messages: [{
+      role: 'user',
+      content: INTERPRET_PROMPT + disabledNote(opts.disabled) +
+        (opts.snippet ? '\n\nСТАТЬЯ ОБ АРТИСТЕ:\n' + String(opts.snippet).slice(0, 600) : '') +
+        '\n\nДАННЫЕ РОЛИКА:\n' + parts.join('\n')
+    }]
+  }, 60000);
+  const j = parseJson(content) || {};
+  const flags = {};
+  for (const f of (Array.isArray(j.flags) ? j.flags : [])) {
+    const cat = String(f && f.cat || '').toLowerCase().trim();
+    if (!CATS.includes(cat)) continue;
+    const conf = Number(f.confidence);
+    // Без уверенности флаг не ставим: у модели бывают догадки по названию.
+    if (Number.isFinite(conf) && conf < 0.6) continue;
+    (flags[cat] = flags[cat] || []).push({
+      why: String(f.why || 'AI').slice(0, 100),
+      src: 'ai',
+      confidence: Number.isFinite(conf) ? Number(conf.toFixed(2)) : null
+    });
+  }
+  const kind = String(j.kind || '').toLowerCase().trim();
+  return {
+    isMusic: typeof j.isMusic === 'boolean' ? j.isMusic : null,
+    kind: kind || '',
+    language: String(j.language || '').slice(0, 20),
+    genres: (Array.isArray(j.genres) ? j.genres : []).map(x => String(x).slice(0, 24)).slice(0, 6),
+    confidence: Number.isFinite(Number(j.confidence)) ? Number(Number(j.confidence).toFixed(2)) : null,
+    summary: String(j.summary || '').slice(0, 180),
+    skipReason: String(j.skipReason || '').slice(0, 80),
+    flags,
+    model: 'nvidia'
+  };
+}
+
+
 const PROMPT_BASE =
   'Ты модератор стрима, за который могут забанить канал. Ставь флаг только там, где нарушение однозначное и серьёзное: лучше пропустить сомнительный трек, чем завалить хозяина ручными проверками.\n' +
   'ВАЖНО: это кадры МУЗЫКАЛЬНОГО ролика, заказанного зрителем из чата. Музыкальный клип сам по себе не нарушение. ' +
@@ -339,4 +415,4 @@ async function look(framesDir, allFiles, interval, onFrame = () => {}, disabled 
   };
 }
 
-module.exports = { look, transcribe, parakeet, checkText, identifyArtist, enabled, KEY };
+module.exports = { look, transcribe, parakeet, checkText, interpret, identifyArtist, enabled, KEY };

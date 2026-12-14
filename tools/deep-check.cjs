@@ -12,6 +12,8 @@ const { spawn } = require('child_process');
 const ytdlp = require('yt-dlp-exec');
 const nv = require('./nvidia.cjs');
 const modCats = require('../lib/moderation-cats.cjs');
+const { musicProfile, audioProfile, checkPlan } = require('./deep-profile.cjs');
+const learn = require('./deep-learn.cjs');
 
 const ROOT = path.join(__dirname, '..');
 const WORK = path.join(ROOT, 'data', 'deep');
@@ -966,11 +968,18 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
           metaFlags = rest;
         }
       }
+      // Старый отчёт мог быть сделан до появления разбора ролика. Достаём
+      // профиль из сохранённых полей: это бесплатно и не ходит в сеть.
+      const cachedProfile = prev.profile || musicProfile({
+        title: prev.title, channel: prev.channel, description: prev.description || '',
+        duration: prev.duration, tags: prev.tags || []
+      }, { lyricsText: prev.lyricsText || prev.lyricsSample || '' });
+      const isSong = !!(prev.lyricsFound && cachedProfile.isMusic !== false);
       const re = mergeFlags({
         textFlags: metaFlags, lyricFlags, audioFlags: prev.audioFlags || {},
         webFlags: clean.webFlags, aiFlags: prev.aiFlags || {},
         frameFlags: prev.frameFlags || {}, net,
-        heardText: prev.heard || '', disabled, isSong: !!prev.lyricsFound,
+        heardText: prev.heard || '', disabled, isSong,
         context: { title: prev.title, description: prevDesc.head }
       });
       if (re.verdict !== prev.verdict ||
@@ -984,7 +993,8 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
           verdict: re.verdict, reasons: re.reasons, demoted: re.demoted,
           textFlags: metaFlags, lyricFlags,
           description: prevDesc.head.slice(0, 1500),
-          webFlags: clean.webFlags, web: clean.web, policy: 3
+          webFlags: clean.webFlags, web: clean.web, policy: 3,
+          profile: cachedProfile
         });
         fs.writeFileSync(path.join(WORK, id, 'result.json'), JSON.stringify(prev, null, 2));
       }
@@ -1000,11 +1010,18 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   const meta = await ytFetch('https://youtu.be/' + id, {
     dumpSingleJson: true, skipDownload: true, noWarnings: true, noPlaylist: true,
   }, { timeout: 45000, maxBuffer: 32 * 1024 * 1024 }, onProgress);
+  // Сначала дешёвый разбор метаданных: что это за ролик. Текст песни ищем
+  // только у музыки с вокалом — инструменталу и подкасту это не нужно.
+  const baseProfile = musicProfile(meta, { duration: meta.duration });
+  const plan = checkPlan(baseProfile, { confidentNonMusic: baseProfile.confidence >= 0.6 });
   // Официальный текст песни — точные слова вместо «на слух».
-  const lyrics = await fetchLyrics(meta).catch(() => '');
+  const lyrics = plan.lyrics ? await fetchLyrics(meta).catch(() => '') : '';
   // Текст песни может быть и в описании ролика — вырезаем его оттуда.
   const desc = splitLyrics(meta.description);
-  const lyricText = [lyrics, desc.lyrics].filter(Boolean).join('\n');
+  const lyricText = plan.lyrics ? [lyrics, desc.lyrics].filter(Boolean).join('\n') : '';
+  // Уточняем профиль уже с найденным текстом: наличие текста — сильный признак.
+  const profile = musicProfile(meta, { lyricsText: lyricText, duration: meta.duration });
+  profile.channel = meta.channel || meta.uploader || '';
   // ---- Шаг 1: кадры, глаза, метаданные, интернет ----
   // Звук не качаем сразу: слова трека канал не заблокируют, а звук стоит
   // полминуты. Скачиваем его только если по кадрам и метаданным есть
@@ -1026,7 +1043,7 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   // Раньше они сканировались вместе, и любой рэп с матом или песня про
   // «blood/kill» отправлялась на ручную проверку.
   const textFlags = scan(`${meta.title} ${desc.head} ${(meta.tags || []).join(' ')}`);
-  const lyricFlags = scan(lyricText);
+  const lyricFlags = plan.lyrics ? scan(lyricText) : {};
   const checks = [netAuthor, netTitle].filter(Boolean);
   let net = checks.length ? {
     ...(netAuthor || netTitle),
@@ -1035,8 +1052,12 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     crossChecks: checks.map(c => ({ title: c.title, risky: c.risky })).slice(0, 3)
   } : null;
 
+  // Доверие каналу из собственной истории: если он много раз проверялся
+  // чисто, интернет-поиск по нему можно пропустить. Глаза и звук — никогда.
+  const trust = learn.trustOf(meta.channel || meta.uploader);
   onProgress('web');
-  const web = await timed('web', () => webSearch(meta, '', ''));
+  const needWeb = plan.web && !trust.skipWeb;
+  const web = needWeb ? await timed('web', () => webSearch(meta, '', '')) : [];
   const webFlags = {};
   for (const w of web) {
     const cat = w.cat === 'extremism' ? 'extremism' : 'adult';
@@ -1046,17 +1067,19 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   // трек проходит без звука, и проверка занимает вдвое меньше времени.
   const first = mergeFlags({
     textFlags, lyricFlags, audioFlags: {}, webFlags, aiFlags: {},
-    frameFlags: seen.hits, net, heardText: '', disabled, isSong: !!lyricText,
+    frameFlags: seen.hits, net, heardText: '', disabled,
+    isSong: !!(profile.isMusic && lyricText),
     context: { title: meta.title, description: desc.head }
   });
   // Кадры — это то, что реально попадёт на стрим. Если они чистые, а
   // подозрение только в словах — стоит глянуть звук: он может снять
   // ложное срабатывание. Если кадры themselves нашли нарушение, вердикт
-  // уже REVIEW и тратить ещё минуту на звук незачем.
+  // уже REVIEW и тратить ещё минуту на звук незачем. Инструменталу и
+  // караоке звук не нужен: вокала там нет.
   const frameFlags = Object.keys(first.flags || {}).length &&
     Object.keys(seen.hits || {}).length > 0;
   const suspicious = Object.keys(first.flags || {}).length > 0;
-  const needSound = suspicious && !frameFlags;
+  const needSound = suspicious && !frameFlags && !!plan.ears;
 
   // ---- Шаг 2: звук и смысловая проверка ИИ ----
   // Тянутём только когда есть что подтвердить или снять: подозрение в
@@ -1066,11 +1089,22 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
   let aiFlags = {};
   let guessedArtist = '';
   let audioFlags = {};
+  let sound = null;
+  let understanding = null;
+  const wantInterpret = nv.enabled() && process.env.DEEP_INTERPRET !== '0' &&
+    (profile.isMusic || suspicious || !!lyricText);
+  const interpretOpts = () => ({
+    profile, lyricsText: lyricText, heardText: heard.text,
+    snippet: net && (net.snippet || ''), disabled
+  });
   if (needSound) {
     onProgress('ears');
     const audio = await timed('download', () => prepare(id, meta, onProgress, workDir, { audio: true, frames: false }));
     heard = await timed('ears', () => transcribe(audio.audio, audio.wavs, meta));
-    audioFlags = scan(heard.text);
+    // Что именно услышали: вокал или инструментал. Если слов почти нет,
+    // миссхёр Whisper не должен превращаться в «нарушение».
+    sound = audioProfile(heard.text, meta.duration, profile);
+    audioFlags = sound.trustTranscript ? scan(heard.text) : {};
     if (String(heard.text || '').length > 40) {
       try { guessedArtist = await nv.identifyArtist(meta.title, meta.channel, heard.text) || ''; } catch {}
     }
@@ -1086,25 +1120,59 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
         };
       }
     }
-    // Текст тоже прогоняем через ИИ по ключу: локальные словари ловят грубые
-    // слова, модель — смысловые нарушения и скандалы в статье об авторе.
-    try {
-      aiFlags = await nv.checkText(
-        `Метаданные: ${meta.title}. ${meta.channel}. ${meta.description}. ${(meta.tags || []).join(', ')}.\n` +
-        `Речь из аудио (это текст песни — брань и слова про насилие в песне нарушением не считаются): ${heard.text}`,
-        net && (net.snippet || ''),
-        disabled
-      );
-    } catch {}
+    // Смысловой разбор ИИ: сначала «что это», потом «есть ли нарушение».
+    if (wantInterpret) {
+      try { understanding = await nv.interpret(meta, interpretOpts()); } catch {}
+    }
+    if (understanding && understanding.flags) aiFlags = understanding.flags;
     for (const cat of disabled) delete aiFlags[cat];
+  } else if (wantInterpret) {
+    // Звук не понадобился — всё равно просим ИИ понять ролик по метаданным
+    // и найденному тексту. Это и есть «понимание текста», а не поиск слов.
+    try { understanding = await nv.interpret(meta, interpretOpts()); } catch {}
+    if (understanding && understanding.flags) aiFlags = understanding.flags;
+    for (const cat of disabled) delete aiFlags[cat];
+  }
+  // ИИ может уточнить тип ролика, если метаданные противоречивы. Уверенное
+  // «это подкаст/геймплей» выключает поиск текста песни, уверенное «это
+  // музыка» — наоборот, включает. Финальное слово всё равно за флагами.
+  if (understanding) {
+    const conf = Number(understanding.confidence) || 0;
+    if (understanding.isMusic === false && profile.confidence < 0.7 && conf >= 0.6) {
+      profile.isMusic = false;
+      profile.kind = understanding.kind || 'other';
+      profile.needsLyrics = false;
+      profile.needsEars = false;
+      profile.aiOverride = true;
+    } else if (understanding.isMusic === true && !profile.isMusic && conf >= 0.6) {
+      profile.isMusic = true;
+      if (!profile.kind || profile.kind === 'other') profile.kind = understanding.kind || 'song';
+      profile.needsLyrics = !['instrumental', 'karaoke'].includes(profile.kind);
+      profile.needsEars = profile.needsLyrics;
+      profile.aiOverride = true;
+    }
   }
   onProgress('finish');
   const merged = mergeFlags({
     textFlags, lyricFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
-    net, heardText: heard.text, disabled, isSong: !!lyricText,
+    net, heardText: heard.text, disabled,
+    isSong: !!(profile.isMusic && lyricText),
     context: { title: meta.title, description: desc.head }
   });
   const { flags, reasons, verdict, demoted } = merged;
+  if (sound && !sound.hasVocals && heard.text) {
+    demoted.push({
+      cat: 'audio', words: [], why: sound.reason + ' — слова из расшифровки не считаем содержанием трека'
+    });
+  }
+  if (learn) {
+    try {
+      learn.record({
+        youtubeId: id, channel: meta.channel || meta.uploader,
+        profile, verdict, reasons
+      });
+    } catch {}
+  }
 
   const out = {
     id, title: meta.title, channel: meta.channel, duration: meta.duration,
@@ -1119,7 +1187,15 @@ async function check(id, onProgress = () => {}, force = false, workDir = null, o
     eyes: seen.model || 'clip', fallback: seen.fallback || '', visionError: seen.visionError || '',
     textFlags, lyricFlags, audioFlags, webFlags, aiFlags, frameFlags: seen.hits,
     demoted, policy: 3,
-    internet: net, web,
+    internet: net, web, webSkipped: !needWeb,
+    profile, plan,
+    understanding: understanding ? {
+      isMusic: understanding.isMusic, kind: understanding.kind,
+      language: understanding.language, genres: understanding.genres,
+      confidence: understanding.confidence, summary: understanding.summary,
+      skipReason: understanding.skipReason
+    } : null,
+    sound,
     reasons, verdict,
     timings,
     tookSec: Math.round((Date.now() - started) / 1000),
@@ -1154,7 +1230,11 @@ async function warm() {
   }
 }
 
-module.exports = { check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb, fetchLyrics, titleCandidates, titleRelated, splitLyrics };
+module.exports = {
+  check, warm, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb,
+  fetchLyrics, titleCandidates, titleRelated, splitLyrics,
+  musicProfile, audioProfile, checkPlan
+};
 
 if (require.main === module) {
   const id = process.argv[2];

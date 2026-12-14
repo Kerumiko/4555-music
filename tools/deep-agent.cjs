@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { check, warm } = require('./deep-check.cjs');
+const learn = require('./deep-learn.cjs');
 
 const ROOT = path.join(__dirname, '..');
 // Папка для служебных файлов агента. Меняется в тестах, чтобы агент не
@@ -90,6 +91,9 @@ async function worker(n) {
     try {
       const r = await api('/api/deep/next');
       job = r.item;
+      // Решения человека, принятые с прошлого раза, — это и есть обучение.
+      const learned = learn.applyFeedback(r.feedback || []);
+      if (learned) log(`${tag} учёл ${learned} решени(й) человека`);
     } catch (e) {
       log(`${tag} очередь недоступна: ${e.message}`);
       await sleep(10000);
@@ -135,7 +139,9 @@ async function worker(n) {
       ]).finally(() => clearTimeout(timer));
       clearInterval(beat);
       if (res.error) throw new Error(res.error);
-      log(`${tag} итог ${job.youtubeId}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}`);
+      const kind = res.profile && res.profile.kind ? ` [${res.profile.kind}]` : '';
+      const ai = res.understanding && res.understanding.summary ? ` — ${res.understanding.summary}` : '';
+      log(`${tag} итог ${job.youtubeId}${kind}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}${ai}`);
       // Заказ могли одобрить/снять вручную, пока шла проверка. Тогда сервер
       // ответит 404 — это НЕ сбой проверки, повторять досмотр не нужно.
       try {
@@ -144,7 +150,8 @@ async function worker(n) {
           body: JSON.stringify({
             id: job.id, token: job.token, youtubeId: job.youtubeId,
             verdict: res.verdict, reasons: res.reasons || [],
-            frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0
+            frames: res.frames || 0, heard: res.heard || '', tookSec: res.tookSec || 0,
+            profile: res.profile || null, understanding: res.understanding || null
           })
         });
       } catch (e) {
