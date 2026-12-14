@@ -180,23 +180,25 @@ async function worker(n) {
         method: 'POST', body: JSON.stringify({ id: job.id, token: job.token })
       }).catch(() => {});
     }, 10000);
-    // TikTok и файл: сначала получаем локальный файл, иначе проверять нечего.
-    // Источник скачивается/поднимается с сервера только агентом — зритель
-    // не может подменить уже проверенное медиа.
+    // TikTok, файл и ссылки с площадок: сначала получаем локальный файл,
+    // иначе проверять нечего. Источник скачивается/поднимается с сервера
+    // только агентом — зритель не может подменить уже проверенное медиа.
     let localFile = null, sourceInfo = null, srcDir = null;
     const generic = job.source && job.source !== 'youtube';
     try {
       if (generic) {
         srcDir = path.join(RUNTIME, 'sources', job.id);
         fs.mkdirSync(srcDir, { recursive: true });
-        if (job.source === 'tiktok') {
-          sourceInfo = await sourceMeta(job.sourceUrl);
-          localFile = await downloadSource(job.sourceUrl, path.join(srcDir, 'src.mp4'));
-        } else {
+        if (job.source === 'file') {
           const ext = String(job.fileName || '').toLowerCase().split('.').pop();
           localFile = path.join(srcDir, `src.${/^[a-z0-9]{2,4}$/.test(ext) ? ext : 'mp4'}`);
           fs.writeFileSync(localFile, await downloadBlob(job.mediaUrl));
           sourceInfo = { title: job.fileName || job.title || job.id, duration: 0 };
+        } else {
+          // TikTok, Рутуб, VK, SoundCloud и др. — yt-dlp качает сам.
+          sourceInfo = await sourceMeta(job.sourceUrl);
+          const ext = /^[a-z0-9]{2,4}$/.test(String(sourceInfo.ext || '')) ? sourceInfo.ext : 'mp4';
+          localFile = await downloadSource(job.sourceUrl, path.join(srcDir, `src.${ext}`));
         }
       }
       let timer;
@@ -214,12 +216,16 @@ async function worker(n) {
       const ai = res.understanding && res.understanding.summary ? ` — ${res.understanding.summary}` : '';
       log(`${tag} итог ${job.youtubeId}${kind}: ${res.verdict} ${res.reasons && res.reasons.length ? '— ' + res.reasons.join(', ') : ''}${ai}`);
       // Проверенное медиа заливаем на сервер только после вердикта: до этого
-      // зритель не может получить прямой /media/<id> для TikTok.
+      // зритель не может получить прямой /media/<id> для чужой ссылки.
       let playUrl = '';
       if (generic) {
         // Файл зрителя уже лежит на сервере — повторно гонять его не нужно.
-        // TikTok скачан агентом: заливаем проверенную копию обратно кусками.
-        playUrl = job.source === 'file' ? job.mediaUrl : await uploadCheckedFile(localFile, 'tiktok.mp4');
+        // Ссылку скачал агент: заливаем проверенную копию обратно кусками.
+        if (job.source === 'file') playUrl = job.mediaUrl;
+        else {
+          const ext = path.extname(localFile).slice(1) || 'mp4';
+          playUrl = await uploadCheckedFile(localFile, `${job.source}.${ext}`);
+        }
       }
       // Заказ могли одобрить/снять вручную, пока шла проверка. Тогда сервер
       // ответит 404 — это НЕ сбой проверки, повторять досмотр не нужно.

@@ -297,7 +297,7 @@ test('owner can preview the viewer mode without losing admin', () => {
   assert.match(html, /id="pmOrder"/, 'streamer profiles need a viewer order link');
   assert.match(html, /id="navOrder"[\s\S]{0,200}data-scroll="viewerOrderCard"/,
     'viewers need a direct order shortcut in the nav');
-  assert.match(html, /id="viewerOrderCard"[\s\S]{0,1600}id="voChannel"[\s\S]{0,600}id="voUrl"/,
+  assert.match(html, /id="viewerOrderCard"[\s\S]{0,1600}id="voChannel"[\s\S]{0,2200}id="voUrl"/,
     'viewers pick a streamer and paste a link right in the cabinet');
   assert.match(html, /id="dailyCard"[\s\S]{0,2000}id="dailyGrid"[\s\S]{0,400}id="btnDailyClaim"/,
     'daily bonus needs a seven-day calendar and a claim button');

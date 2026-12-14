@@ -21,13 +21,26 @@ if (!validChan) {
 }
 
 let source = 'youtube';
+const SOURCE_HINTS = {
+  youtube: 'Ссылка на YouTube',
+  tiktok: 'Ссылка на TikTok',
+  rutube: 'Ссылка на Рутуб',
+  vk: 'Ссылка на VK',
+  soundcloud: 'Ссылка на SoundCloud',
+  bandcamp: 'Ссылка на Bandcamp',
+  dzen: 'Ссылка на Дзен',
+  telegram: 'Ссылка на Telegram',
+  dailymotion: 'Ссылка на Dailymotion',
+  vimeo: 'Ссылка на Vimeo',
+  coub: 'Ссылка на Coub'
+};
 for (const tab of document.querySelectorAll('#sources [data-source]')) {
   tab.addEventListener('click', () => {
     source = tab.dataset.source;
     for (const b of document.querySelectorAll('#sources [data-source]')) b.dataset.active = b === tab ? '1' : '0';
     $('#url').hidden = source === 'file';
     $('#file').hidden = source !== 'file';
-    $('#url').placeholder = source === 'tiktok' ? 'Ссылка на TikTok' : 'Ссылка на YouTube';
+    $('#url').placeholder = SOURCE_HINTS[source] || SOURCE_HINTS.youtube;
   });
 }
 // Куски по 16 МБ: файл до 1 ГБ не грузим целиком в память/JSON.
@@ -63,7 +76,7 @@ go.addEventListener('click', async () => {
   const name = $('#name').value.trim();
   if (source !== 'file' && !url) {
     msg.className = 'msg err';
-    msg.textContent = source === 'tiktok' ? 'Вставь ссылку на TikTok' : 'Вставь ссылку на YouTube';
+    msg.textContent = `Вставь ${(SOURCE_HINTS[source] || SOURCE_HINTS.youtube).toLowerCase()}`;
     return;
   }
   let body;

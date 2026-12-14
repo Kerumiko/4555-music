@@ -1,5 +1,5 @@
 'use strict';
-// Заказы из всех источников: YouTube, TikTok и файл со устройства.
+// Заказы из всех источников: YouTube, TikTok, публичные площадки и файл со устройства.
 // Главное — бот-шлюз: новые источники не уходят в эфир без вердикта агента.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -86,7 +86,17 @@ test('source detection accepts only known hosts and validates uploaded files by 
   assert.equal(sources.canonicalTiktok('http://www.tiktok.com/@u/video/1'), null);
   assert.equal(sources.label('tiktok'), 'TikTok');
   assert.equal(sources.label('file'), 'файл с устройства');
+  assert.equal(sources.detect('https://rutube.ru/video/abc123/'), 'rutube');
+  assert.equal(sources.detect('https://vk.com/video-1_2'), 'vk');
+  assert.equal(sources.detect('https://soundcloud.com/artist/track'), 'soundcloud');
+  assert.equal(sources.detect('https://evil.example/rutube/video/1'), null);
+  assert.equal(sources.canonicalPlatform('http://rutube.ru/video/1'), null);
+  assert.equal(sources.canonicalPlatform('https://rutube.ru/video/1?x=2'), 'https://rutube.ru/video/1?x=2');
+  assert.equal(sources.isUrlSource('rutube'), true);
+  assert.equal(sources.isUrlSource('file'), false);
+  assert.equal(sources.label('vk'), 'ВКонтакте');
   assert.equal(require('../lib/queue').detectSource('https://vm.tiktok.com/ABC/'), 'tiktok', 'награды и чат тоже должны видеть TikTok');
+  assert.equal(require('../lib/queue').detectSource('https://rutube.ru/video/1'), 'rutube', 'награды и чат должны видеть и другие площадки');
   const twitch = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
   assert.match(twitch, /orderUrlFromInput\(input\)/);
   assert.match(twitch, /orderUrlFromInput\(arg\)/);
@@ -261,4 +271,62 @@ test('large files upload in 16MB chunks up to 1GB and order as a file source', a
   assert.equal(order.status, 200);
   assert.equal((await order.json()).item.source, 'file');
   media.releaseMedia(fin.url);
+});
+
+test('Rutube, VK and other platforms go through the same bot gate', async t => {
+  const { base } = await boot(t);
+  const streamer = await register(base, 'plat_streamer', 'streamer');
+  const viewer = await register(base, 'plat_viewer', 'viewer');
+  await fetch(base + '/api/settings', {
+    method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ publicOrders: true, orderPrice: 0, cooldownSec: 0 })
+  });
+
+  const url = 'https://rutube.ru/video/abc123/?from=test';
+  const order = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'plat_streamer', url, source: 'rutube' })
+  });
+  assert.equal(order.status, 200);
+  const body = await order.json();
+  assert.equal(body.item.source, 'rutube');
+  assert.equal(body.item.sourceLabel, 'Рутуб');
+  assert.equal(body.item.status, 'pending', 'ссылка с площадки не уходит в эфир без агента');
+  assert.match(body.item.youtubeId, /^rutube_/);
+
+  const wrong = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'plat_streamer', url, source: 'vk' })
+  });
+  assert.equal(wrong.status, 400, 'тип источника нельзя подменить');
+  const evil = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'plat_streamer', url: 'https://rutube.evil.example/video/1', source: 'rutube' })
+  });
+  assert.equal(evil.status, 400, 'чужой хост не проходит');
+
+  const pub = await fetch(base + '/api/public/order', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ user: 'plat_streamer', name: 'гость', url: 'https://vk.com/video-1_2', source: 'vk' })
+  });
+  assert.equal(pub.status, 200);
+  const pubBody = await pub.json();
+  assert.equal(pubBody.item.source, 'vk');
+  assert.equal(pubBody.item.sourceLabel, 'ВКонтакте');
+
+  const job = await (await fetch(base + '/api/deep/next', { headers: { 'x-bot-key': 'k' } })).json();
+  assert.equal(job.item && job.item.source, 'rutube');
+  assert.equal(job.item.sourceUrl, url);
+  const done = await fetch(base + '/api/deep/result', {
+    method: 'POST', headers: { 'x-bot-key': 'k', 'content-type': 'application/json' },
+    body: JSON.stringify({ id: job.item.id, token: job.item.token, youtubeId: job.item.youtubeId,
+      verdict: 'CLEAN', reasons: [], title: 'Рутуб-трек', duration: 33,
+      playUrl: '/media/' + 'b'.repeat(24) })
+  });
+  assert.equal(done.status, 200);
+  const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
+  const after = mine.orders.find(o => o.id === body.item.id);
+  assert.equal(after.status, 'queued', 'чистый вердикт выпускает площадку в очередь');
+  assert.equal(after.title, 'Рутуб-трек');
+  assert.equal(after.playUrl, '/media/' + 'b'.repeat(24));
 });

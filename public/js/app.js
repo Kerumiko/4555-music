@@ -1600,6 +1600,19 @@ function renderDaily(d) {
 let voChannels = [];
 let voSelf = null;
 let voSource = 'youtube';
+const VO_SOURCE_HINTS = {
+  youtube: ['Ссылка на YouTube', 'https://youtu.be/…'],
+  tiktok: ['Ссылка на TikTok', 'https://www.tiktok.com/@…/video/…'],
+  rutube: ['Ссылка на Рутуб', 'https://rutube.ru/video/…'],
+  vk: ['Ссылка на VK', 'https://vk.com/video…'],
+  soundcloud: ['Ссылка на SoundCloud', 'https://soundcloud.com/…'],
+  bandcamp: ['Ссылка на Bandcamp', 'https://…bandcamp.com/track/…'],
+  dzen: ['Ссылка на Дзен', 'https://dzen.ru/video/watch/…'],
+  telegram: ['Ссылка на Telegram', 'https://t.me/…'],
+  dailymotion: ['Ссылка на Dailymotion', 'https://www.dailymotion.com/video/…'],
+  vimeo: ['Ссылка на Vimeo', 'https://vimeo.com/…'],
+  coub: ['Ссылка на Coub', 'https://coub.com/view/…']
+};
 function voSetSource(next) {
   voSource = next;
   const tabs = document.querySelectorAll('#voSources [data-vo-source]');
@@ -1609,9 +1622,10 @@ function voSetSource(next) {
   if (fileWrap) fileWrap.hidden = next !== 'file';
   const url = $('#voUrl');
   if (url) {
+    const hint = VO_SOURCE_HINTS[next] || VO_SOURCE_HINTS.youtube;
     url.required = next !== 'file';
-    url.placeholder = next === 'tiktok' ? 'https://www.tiktok.com/@…/video/…' : 'https://youtu.be/…';
-    url.labels && (url.labels[0].firstChild.textContent = next === 'tiktok' ? 'Ссылка на TikTok' : 'Ссылка на YouTube');
+    url.placeholder = hint[1];
+    url.labels && (url.labels[0].firstChild.textContent = hint[0]);
   }
   const file = $('#voFile');
   if (file) file.required = next === 'file' && !file.files.length;
@@ -1714,7 +1728,7 @@ async function loadViewerOrder() {
       });
       return;
     }
-    if (!url) return toast(voSource === 'tiktok' ? 'Вставь ссылку на TikTok' : 'Вставь ссылку на YouTube', true);
+    if (!url) return toast(`Вставь ${(VO_SOURCE_HINTS[voSource] || VO_SOURCE_HINTS.youtube)[0].toLowerCase()}`, true);
     const btn = $('#voGo');
     withButton(btn, async () => {
       try {
@@ -1723,7 +1737,7 @@ async function loadViewerOrder() {
         });
         $('#voUrl').value = '';
         $('#voBalance').textContent = num(d.balance);
-        toast(`${voSource === 'tiktok' ? 'TikTok ушёл на проверку ботом' : 'Трек ушёл в очередь'} @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
+        toast(`${voSource === 'youtube' ? 'Трек ушёл в очередь' : 'Трек ушёл на проверку ботом'} @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
         loadCoins(true);
         loadMyOrders();
         loadDaily();
