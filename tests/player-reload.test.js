@@ -74,6 +74,14 @@ test('owner command makes the player reload', async () => {
 
     const seen = await (await fetch(`http://127.0.0.1:${b.port}/api/player/state?key=${encodeURIComponent(key)}`)).json();
     assert.equal(seen.reload, 1, 'player receives the reload counter');
+    // После деплоя сервер стартует заново: плеер по смене boot понимает, что
+    // ссылки /media/<id> умерли, и переподнимает текущий трек с той же секунды.
+    assert.ok(typeof seen.boot === 'string' && seen.boot.length >= 8, 'player state carries a boot id');
+    const again = await (await fetch(`http://127.0.0.1:${b.port}/api/player/state?key=${encodeURIComponent(key)}`)).json();
+    assert.equal(again.boot, seen.boot, 'boot id is stable within one server run');
+    const player = fs.readFileSync(path.join(ROOT, 'public', 'js', 'player.js'), 'utf8');
+    assert.match(player, /stateSignature\(s\.boot, now, next\)/, 'player compares the boot id');
+    assert.match(player, /engine === 'media' && direct && !media\.error/, 'a broken media stream must be restarted, not ignored');
 
     const second = await b.post('/api/player/reload', {}, b.cookie);
     assert.equal(second.body.reload, 2);

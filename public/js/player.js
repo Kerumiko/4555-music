@@ -129,9 +129,17 @@ function applyReload(seq) {
   if (!seq) return;
   let seen = 0;
   try { seen = n(localStorage.getItem(RELOAD_KEY)); } catch { /* приватный режим */ }
+  if (!reloadPrimed) {
+    // Первый снимок после загрузки страницы только запоминаем — иначе
+    // перезагрузка по кнопке запускала бы себя по кругу. Раньше здесь
+    // терялся и первый клик после перезагрузки: счётчик уже совпадал с
+    // сохранённым, а флаг «прогрева» так и оставался снятым.
+    reloadPrimed = true;
+    if (seq !== seen) { try { localStorage.setItem(RELOAD_KEY, String(seq)); } catch {} }
+    return;
+  }
   if (seq === seen) return;
   try { localStorage.setItem(RELOAD_KEY, String(seq)); } catch { /* не критично */ }
-  if (!reloadPrimed) { reloadPrimed = true; return; }
   location.reload();
 }
 
@@ -288,8 +296,10 @@ function startTrack(t) {
   const yid = validYt(t.youtubeId);
 
   // Тот же трек уже играет: обновляем метаданные, но не перезапускаем его.
+  // Исключение — прямой поток оборвался (деплой/рестарт сервера убил
+  // /media/<id>): элемент с ошибкой сам не оживёт, трек надо поднять заново.
   if (loadedId === t.id) {
-    if (engine === 'media' && direct) return;
+    if (engine === 'media' && direct && !media.error) return;
     if (engine === 'yt' && yid && yid === loadedYoutubeId) return;
   }
 
@@ -541,9 +551,11 @@ function paint() {
 /* ---------- Состояние с сервера ---------- */
 /* Отвергаем повторные/старые снимки: иначе очередь перестраивается заново и
    тот же YouTube-ролик стартует второй раз. */
-function stateSignature(now, next) {
+function stateSignature(boot, now, next) {
   const part = t => t ? [t.id, t.youtubeId, t.status, t.startedAt, t.duration, t.kind] : null;
-  return JSON.stringify([part(now), next.map(part)]);
+  // boot меняется при каждом рестарте сервера: плеер обязан перепроверить
+  // текущий трек, даже если его поля не изменились.
+  return JSON.stringify([boot || '', part(now), next.map(part)]);
 }
 function applyState(s) {
   if (!s) return;
@@ -571,7 +583,7 @@ function applyState(s) {
   const next = (Array.isArray(raw) ? raw : []).filter(t =>
     (!t.sight || t.sight.state === 'clean')
     && (!t.deep || t.deep.state === 'clean' || t.deep.agent === false));
-  const sig = stateSignature(now, next);
+  const sig = stateSignature(s.boot, now, next);
   if (sig === lastSig) {                             // ничего не изменилось
     lastAppliedAt = Math.max(lastAppliedAt, at);
     return;
