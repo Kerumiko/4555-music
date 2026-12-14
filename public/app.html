@@ -66,6 +66,7 @@
       <button class="mi" id="navLibrary" data-go="sec-library"><svg class="ic"><use href="#i-list"/></svg><span class="mi-t">Библиотека</span></button>
       <button class="mi" id="navSearch" type="button" data-go="sec-search" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
       <button class="mi" id="navShop" type="button" data-go="sec-shop" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
+      <button class="mi" id="navOrder" type="button" data-go="sec-cabinet" data-scroll="viewerOrderCard" title="Заказать музыку у стримера"><svg class="ic"><use href="#i-play"/></svg><span class="mi-t">Заказать</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
     <div class="side-bottom">
@@ -502,6 +503,43 @@
           </div>
           <button class="sm primary" type="button" data-go="sec-search">Найти канал</button>
         </div>
+        <div class="panel viewer-order" id="viewerOrderCard" hidden>
+          <div class="vo-head">
+            <div class="vo-head-l">
+              <span class="vo-ic"><svg class="ic"><use href="#i-play"/></svg></span>
+              <div>
+                <div class="admin-title" style="margin:0">Заказать музыку</div>
+                <div class="muted">Выбери стримера — трек встанет в его очередь за монетки.</div>
+              </div>
+            </div>
+            <div class="vo-bal"><span class="vo-coin"><svg class="ic"><use href="#i-coin"/></svg></span><b id="voBalance">0</b><span>монет</span></div>
+          </div>
+          <form id="viewerOrderForm" class="vo-form">
+            <label class="field">Стример
+              <select id="voChannel" required></select>
+            </label>
+            <label class="field vo-url">Ссылка на YouTube
+              <input id="voUrl" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" required>
+            </label>
+            <button class="primary vo-go" id="voGo" type="submit">Заказать · <span id="voCost">0</span> монет</button>
+          </form>
+          <div class="hint" id="voHint">Стримеры с включённой страницей заказа появятся здесь.</div>
+          <div class="hint">Выкупаешь треки за баллы Twitch? Монеты капают автоматически: 100 баллов канала = 1 монета.</div>
+        </div>
+        <div class="panel daily-card" id="dailyCard" hidden>
+          <div class="daily-head">
+            <div class="daily-head-l">
+              <span class="daily-ic"><svg class="ic"><use href="#i-gift"/></svg></span>
+              <div>
+                <div class="admin-title" style="margin:0">Ежедневный бонус</div>
+                <div class="muted" id="dailyHint">Заходи каждый день — награда растёт</div>
+              </div>
+            </div>
+            <div class="daily-bal"><span class="vo-coin"><svg class="ic"><use href="#i-coin"/></svg></span><b id="dailyBalance">0</b></div>
+          </div>
+          <div class="daily-grid" id="dailyGrid"></div>
+          <button class="primary" id="btnDailyClaim" type="button">Забрать бонус</button>
+        </div>
         <div class="panel cabinet-hero mo-hero">
           <div class="mo-head">
             <div class="mo-rating">
@@ -560,7 +598,6 @@
           <button class="li" id="btnPlayer"><span class="li-ic orange"><svg class="ic"><use href="#i-play"/></svg></span><span class="li-t"><span class="li-n">Открыть плеер</span><span class="li-s">В новой вкладке</span></span></button>
           <button class="li" id="btnObsQuick"><span class="li-ic"><svg class="ic"><use href="#i-obs"/></svg></span><span class="li-t"><span class="li-n">Подключить OBS</span><span class="li-s">Найти или создать источник плеера</span></span></button>
           <button class="li" id="btnSub"><span class="li-ic green"><svg class="ic"><use href="#i-star"/></svg></span><span class="li-t"><span class="li-n">Подписка</span><span class="li-s">Планы за монеты</span></span></button>
-          <button class="li" id="btnDaily"><span class="li-ic green"><svg class="ic"><use href="#i-gift"/></svg></span><span class="li-t"><span class="li-n">Ежедневный бонус</span><span class="li-s">Забрать монеты</span></span></button>
           <button class="li" id="btnOut2"><span class="li-ic red"><svg class="ic"><use href="#i-out"/></svg></span><span class="li-t"><span class="li-n">Выйти из аккаунта</span></span></button>
         </div>
         <div class="panel mo-tips">

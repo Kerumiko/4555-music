@@ -1792,6 +1792,83 @@ body.page-app .vn-ic {
 }
 body.page-app .vn-ic .ic { width: 20px; height: 20px; }
 
+/* Заказ музыки зрителем: выбираешь стримера и платишь его цену в монетах. */
+body.page-app .viewer-order {
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(120% 160% at 0% 0%, var(--acc-soft), transparent 60%),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+body.page-app .vo-head,
+body.page-app .daily-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+body.page-app .vo-head-l,
+body.page-app .daily-head-l { display: flex; align-items: center; gap: 12px; min-width: 0; }
+body.page-app .vo-ic,
+body.page-app .daily-ic {
+  width: 42px; height: 42px; flex: none; display: grid; place-items: center;
+  border-radius: 12px; background: var(--acc-soft); color: var(--acc);
+}
+body.page-app .vo-ic .ic,
+body.page-app .daily-ic .ic { width: 20px; height: 20px; }
+body.page-app .vo-bal,
+body.page-app .daily-bal {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 12px; border-radius: 999px;
+  background: var(--surface-3); border: 1px solid var(--line);
+  font-size: 13px; color: var(--muted);
+}
+body.page-app .vo-bal b,
+body.page-app .daily-bal b { font-size: 16px; color: var(--txt); font-weight: 600; }
+body.page-app .vo-coin { display: inline-grid; place-items: center; color: var(--warn); }
+body.page-app .vo-coin .ic { width: 16px; height: 16px; }
+body.page-app .vo-form {
+  display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 14px;
+}
+body.page-app .vo-form .field { flex: 1 1 200px; }
+body.page-app .vo-form .vo-url { flex: 2 1 280px; }
+body.page-app .vo-go { flex: none; white-space: nowrap; }
+body.page-app .viewer-order .hint { margin-top: 10px; }
+
+/* Ежедневный бонус: календарь из семи дней, награда растёт за серию. */
+body.page-app .daily-card {
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(120% 160% at 100% 0%, var(--acc-soft), transparent 60%),
+    linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+body.page-app .daily-grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px; margin: 14px 0;
+}
+body.page-app .daily-day {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px; border-radius: 10px; text-align: center;
+  background: var(--surface-3); border: 1px solid var(--line);
+  font-size: 11px; color: var(--muted);
+}
+body.page-app .daily-day .dd-n { font-size: 10px; letter-spacing: .02em; }
+body.page-app .daily-day .dd-r { font-size: 13px; font-weight: 600; color: var(--txt); }
+body.page-app .daily-day .dd-s { min-height: 13px; font-size: 10px; }
+body.page-app .daily-day.claimed { border-color: rgba(120, 220, 150, .45); }
+body.page-app .daily-day.claimed .dd-r { color: #8fe6a8; }
+body.page-app .daily-day.today {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  box-shadow: 0 0 0 1px var(--acc) inset;
+}
+body.page-app .daily-day.today .dd-r { color: var(--acc); }
+body.page-app #btnDailyClaim { margin-top: 2px; }
+
+@media (max-width: 560px) {
+  body.page-app .daily-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  body.page-app .vo-form .field,
+  body.page-app .vo-form .vo-url { flex: 1 1 100%; }
+  body.page-app .vo-go { width: 100%; }
+}
+
 @media (max-width: 560px) {
   body.page-app .role-mode { align-items: stretch; }
   body.page-app .seg { width: 100%; }

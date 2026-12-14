@@ -274,12 +274,21 @@ test('owner can preview the viewer mode without losing admin', () => {
     'both modes must be selectable');
   assert.match(html, /id="viewerNote"/, 'viewer mode needs its own hint');
   assert.match(html, /id="pmOrder"/, 'streamer profiles need a viewer order link');
+  assert.match(html, /id="navOrder"[\s\S]{0,200}data-scroll="viewerOrderCard"/,
+    'viewers need a direct order shortcut in the nav');
+  assert.match(html, /id="viewerOrderCard"[\s\S]{0,1600}id="voChannel"[\s\S]{0,600}id="voUrl"/,
+    'viewers pick a streamer and paste a link right in the cabinet');
+  assert.match(html, /id="dailyCard"[\s\S]{0,2000}id="dailyGrid"[\s\S]{0,400}id="btnDailyClaim"/,
+    'daily bonus needs a seven-day calendar and a claim button');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /api\('\/api\/account\/type'/, 'mode switch must call the API');
   assert.match(ui, /const streamer = me\.accountType === 'streamer'/, 'mode must follow accountType');
   assert.match(ui, /const isAdmin = me\.role === 'owner'/, 'admin rights must survive viewer mode');
   assert.match(ui, /'navQueue'/, 'viewers must not see the streamer queue nav');
   assert.match(ui, /'navShop'/, 'viewers must not see the shop nav');
+  assert.match(ui, /api\('\/api\/viewer\/order'/, 'viewer order must choose a streamer and pay coins');
+  assert.match(ui, /function renderDaily/, 'daily bonus calendar must be rendered');
+  assert.match(ui, /api\('\/api\/currency\/daily'/, 'daily bonus must be claimed through the API');
   assert.match(ui, /ord\.href = '\/u\/'/, 'profile order link must point to the public order page');
   const orderJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'order.js'), 'utf8');
   assert.match(orderJs, /\/api\/auth\/me/, 'order page must link orders to the signed-in viewer');
@@ -293,6 +302,8 @@ test('owner can preview the viewer mode without losing admin', () => {
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.seg button\.on/, 'segmented switch styles must exist');
   assert.match(css, /\.viewer-note/, 'viewer hint styles must exist');
+  assert.match(css, /body\.page-app \.viewer-order \{/, 'viewer order card needs styles');
+  assert.match(css, /body\.page-app \.daily-grid \{[\s\S]{0,160}repeat\(7/, 'daily calendar is a seven-day grid');
   assert.match(css, /\.pm-order \{/, 'profile order button needs styles');
 });
 

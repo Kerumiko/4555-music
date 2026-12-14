@@ -695,7 +695,6 @@ function render(s) {
   $('#orderHint').textContent = earn > 0
     ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} монет; ежедневный бонус — ${bonus} монет.`
     : 'Вставь ссылку на YouTube — видео или музыку.';
-  $('#btnDaily').style.display = bonus > 0 ? '' : 'none';
   loadCoins();
 
   // Свои заказы «на проверке» показывает общий блок pending выше —
@@ -1496,11 +1495,114 @@ $('#btnTwitchUnlink').addEventListener('click', () => withButton($('#btnTwitchUn
   scheduleLoad();
 }));
 
-$('#btnDaily').addEventListener('click', () => withButton($('#btnDaily'), async () => {
-  const d = await api('/api/currency/daily', { method: 'POST' });
-  toast(`+${d.bonus} монет — баланс ${d.balance}`);
-  loadCoins(true);
-}));
+// Ежедневный бонус: календарь на 7 дней, каждый следующий выгоднее.
+async function loadDaily() {
+  const card = $('#dailyCard');
+  if (!card) return;
+  try {
+    renderDaily(await api('/api/currency/daily'));
+  } catch { /* бонус не критичен для панели */ }
+}
+function renderDaily(d) {
+  const card = $('#dailyCard');
+  if (!card) return;
+  if (!d || !d.enabled) { card.hidden = true; return; }
+  card.hidden = false;
+  $('#dailyBalance').textContent = num(d.balance);
+  $('#dailyHint').textContent = d.streak > 0
+    ? `Серия: ${d.streak} из 7 · пропустишь день — начнётся заново`
+    : 'Заходи каждый день — награда растёт';
+  $('#dailyGrid').innerHTML = (d.calendar || []).map(x =>
+    `<div class="daily-day${x.claimed ? ' claimed' : ''}${x.today ? ' today' : ''}">` +
+    `<span class="dd-n">День ${x.day}</span>` +
+    `<span class="dd-r">+${num(x.reward)}</span>` +
+    `<span class="dd-s">${x.claimed ? 'получено' : x.today ? 'сегодня' : ''}</span></div>`
+  ).join('');
+  const btn = $('#btnDailyClaim');
+  if (btn) {
+    btn.disabled = !d.canClaim;
+    btn.textContent = d.claimedToday
+      ? 'Бонус получен — приходи завтра'
+      : `Забрать +${num(d.rewardToday)} монет`;
+  }
+}
+{
+  const btn = $('#btnDailyClaim');
+  if (btn) btn.addEventListener('click', () => withButton(btn, async () => {
+    try {
+      const d = await api('/api/currency/daily', { method: 'POST' });
+      renderDaily(d);
+      toast(`+${num(d.bonus)} монет — баланс ${num(d.balance)}`);
+      loadCoins(true);
+    } catch (e) {
+      toast(e.message || 'Не удалось получить бонус', true);
+      loadDaily();
+    }
+  }));
+}
+
+// Заказ зрителя на чужом канале: выбираешь стримера и платишь монетами.
+let voChannels = [];
+function voPaintCost() {
+  const sel = $('#voChannel');
+  if (!sel) return;
+  const cur = voChannels.find(x => x.name === sel.value);
+  const cost = cur ? num(cur.cost) : 0;
+  $('#voCost').textContent = num(cost);
+  $('#voHint').textContent = cur
+    ? `Заказ на канале @${cur.name} · ${cost > 0 ? cost + ' монет' : 'бесплатно'} · ${cur.rewardName || 'Заказ трека'}`
+    : 'Стримеры с включённой страницей заказа появятся здесь.';
+}
+async function loadViewerOrder() {
+  const card = $('#viewerOrderCard');
+  if (!card || card.hidden) return;
+  const sel = $('#voChannel');
+  try {
+    const d = await api('/api/viewer/order');
+    voChannels = Array.isArray(d.channels) ? d.channels : [];
+    $('#voBalance').textContent = num(d.balance);
+    sel.innerHTML = voChannels.length
+      ? voChannels.map(c => `<option value="${esc(c.name)}">@${esc(c.name)} · ${num(c.cost)} монет</option>`).join('')
+      : '<option value="">Пока никто не принимает заказы</option>';
+    sel.disabled = !voChannels.length;
+    $('#voGo').disabled = !voChannels.length;
+    voPaintCost();
+  } catch {
+    sel.innerHTML = '<option value="">Не удалось загрузить каналы</option>';
+    sel.disabled = true;
+    $('#voGo').disabled = true;
+  }
+}
+{
+  const sel = $('#voChannel');
+  if (sel) sel.addEventListener('change', voPaintCost);
+  const form = $('#viewerOrderForm');
+  if (form) form.addEventListener('submit', e => {
+    e.preventDefault();
+    const channel = $('#voChannel').value;
+    const url = $('#voUrl').value.trim();
+    if (!channel) return toast('Пока не у кого заказать', true);
+    if (!url) return toast('Вставь ссылку на YouTube', true);
+    const btn = $('#voGo');
+    withButton(btn, async () => {
+      try {
+        const d = await api('/api/viewer/order', {
+          method: 'POST', body: JSON.stringify({ channel, url })
+        });
+        $('#voUrl').value = '';
+        $('#voBalance').textContent = num(d.balance);
+        toast(`Трек ушёл в очередь @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
+        loadCoins(true);
+        loadMyOrders();
+        loadDaily();
+      } catch (err) {
+        toast(err.message || 'Не удалось заказать', true);
+        if (err.status === 402) loadViewerOrder();
+      }
+    });
+  });
+}
+
 
 function renderSub(d, box) {
   const perk = id => id === 'free' ? [
@@ -1905,13 +2007,17 @@ async function init() {
   paintUserAvatar($('#avaBig'), me);
   paintTheme();
   loadMyOrders();
+  loadDaily();
+  loadCoins(true);
   // Инструменты канала — только стримерам. Зритель видит кабинет, поиск,
-  // магазин и админку (если он владелец).
+  // заказ музыки, ежедневный бонус и админку (если он владелец).
   // Магазин зрителям пока не нужен: он вернётся при переключении на стримера.
   for (const id of ['navQueue', 'navSettings', 'navObs', 'navLibrary', 'navShop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
+  const navOrder = document.getElementById('navOrder');
+  if (navOrder) navOrder.hidden = streamer;
   for (const id of ['allSettings', 'sec-obs', 'sec-library', 'sec-shop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
@@ -1924,6 +2030,9 @@ async function init() {
   if (tipObs) tipObs.hidden = !streamer;
   const viewerNote = document.getElementById('viewerNote');
   if (viewerNote) viewerNote.hidden = streamer;
+  const viewerOrderCard = document.getElementById('viewerOrderCard');
+  if (viewerOrderCard) viewerOrderCard.hidden = streamer;
+  if (!streamer) loadViewerOrder();
   if (streamer) loadLibrary();
   const roleModeWrap = document.getElementById('roleModeWrap');
   if (roleModeWrap && isAdmin) {

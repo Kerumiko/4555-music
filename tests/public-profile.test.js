@@ -125,7 +125,8 @@ test('зритель без аккаунта находится по Twitch-ни
   const seed = {
     queues: {
       owner: { items: [
-        { id: 'a', requester: 'Тётя_Мотя', youtubeId: 'aaaaaaaaaaa', title: 'Трек 1', status: 'done', via: 'twitch', paid: 0 }
+        { id: 'a', requester: 'Тётя_Мотя', twitchId: '555', twitchLogin: 'tetia_motia',
+          youtubeId: 'aaaaaaaaaaa', title: 'Трек 1', status: 'done', via: 'twitch', paid: 0 }
       ] }
     }
   };
@@ -137,6 +138,15 @@ test('зритель без аккаунта находится по Twitch-ни
   assert.equal(p.username, 'Тётя_Мотя');
   assert.equal(p.total, 1);
   assert.equal(p.tracks[0].title, 'Трек 1');
+  // Twitch-личность сохранена даже без регистрации: по логину и id находится
+  // тот же зритель, а баллы считаются по стоимости награды канала.
+  assert.equal(p.twitchLogin, 'tetia_motia');
+  assert.ok(p.points >= 100, 'выкуп за баллы Twitch идёт в рейтинг зрителя');
+  for (const nick of ['tetia_motia', '555']) {
+    const byTwitch = await (await fetch(base + '/api/public/profile/' + encodeURIComponent(nick))).json();
+    assert.equal(byTwitch.username, 'Тётя_Мотя');
+    assert.equal(byTwitch.total, 1);
+  }
 
   const missing = await fetch(base + '/api/public/profile/nobody_here');
   assert.equal(missing.status, 404);
@@ -304,6 +314,64 @@ test('заказ зрителя с сайта привязывается к ка
   assert.equal(prof.accountType, 'viewer');
   assert.equal(prof.total, 1, 'публичный профиль видит тот же заказ');
   assert.equal(prof.to[0].name, 'order_chan');
+});
+
+test('ежедневный бонус и заказ музыки у выбранного стримера', async t => {
+  const { base } = await boot(t);
+  const register = async (username, accountType) => {
+    const r = await fetch(base + '/api/auth/register', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password: 'pass12345', accountType })
+    });
+    assert.equal(r.status, 200);
+    const cookie = (r.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+    return { cookie };
+  };
+  const streamer = await register('bonus_chan', 'streamer');
+  const viewer = await register('bonus_viewer', 'viewer');
+
+  const set = await fetch(base + '/api/settings', {
+    method: 'POST', headers: { cookie: streamer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ publicOrders: true, rewardCost: 1 })
+  });
+  assert.equal(set.status, 200);
+
+  // Календарь бонуса: семь дней, награда растёт, сегодняшний день отмечен.
+  const before = await (await fetch(base + '/api/currency/daily', { headers: { cookie: viewer.cookie } })).json();
+  assert.equal(before.enabled, true);
+  assert.equal(before.canClaim, true);
+  assert.equal(before.calendar.length, 7);
+  assert.equal(before.calendar[0].today, true);
+  assert.ok(before.calendar[6].reward > before.calendar[0].reward, 'седьмой день выгоднее первого');
+
+  const claim = await fetch(base + '/api/currency/daily', { method: 'POST', headers: { cookie: viewer.cookie } });
+  assert.equal(claim.status, 200);
+  const got = await claim.json();
+  assert.equal(got.bonus, before.calendar[0].reward);
+  assert.equal(got.streak, 1);
+  assert.equal(got.claimedToday, true);
+  const again = await fetch(base + '/api/currency/daily', { method: 'POST', headers: { cookie: viewer.cookie } });
+  assert.equal(again.status, 429, 'второй раз за день бонус не выдаётся');
+  const after = await (await fetch(base + '/api/currency', { headers: { cookie: viewer.cookie } })).json();
+  assert.equal(after.balance, got.balance);
+
+  // Зритель видит список стримеров с ценой и может выбрать, кому заказать.
+  const list = await (await fetch(base + '/api/viewer/order', { headers: { cookie: viewer.cookie } })).json();
+  const chan = list.channels.find(x => x.name === 'bonus_chan');
+  assert.ok(chan, 'канал с публичными заказами должен быть в списке');
+  assert.equal(chan.cost, 1);
+  assert.ok(list.balance >= 1);
+
+  const placed = await fetch(base + '/api/viewer/order', {
+    method: 'POST', headers: { cookie: viewer.cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel: 'bonus_chan', url: 'https://youtu.be/dQw4w9WgXcQ' })
+  });
+  assert.equal(placed.status, 200);
+  const res = await placed.json();
+  assert.equal(res.cost, 1);
+  const mine = await (await fetch(base + '/api/my/orders', { headers: { cookie: viewer.cookie } })).json();
+  assert.equal(mine.stats.total, 1);
+  assert.equal(mine.orders[0].channel, 'bonus_chan');
 });
 
 test('владелец переключает режим стример/зритель, админка остаётся', async t => {

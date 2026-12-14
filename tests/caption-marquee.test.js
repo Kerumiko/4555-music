@@ -24,8 +24,8 @@ test('caption is slightly larger and accented but restrained', () => {
   assert.ok(block, 'caption rule must exist');
   const size = Number((block[1].match(/font-size:\s*(\d+)px/) || [])[1]);
   assert.ok(size >= 19 && size <= 22, `caption font must be slightly larger, got ${size}`);
-  assert.match(css, /body\.page-player #caption b \{[\s\S]*?linear-gradient/, 'requester accent must use a gradient');
-  assert.match(css, /@keyframes cap-hue/, 'accent must animate');
+  assert.match(css, /body\.page-player #caption b \{[\s\S]*?animation: garland/, 'requester accent must animate');
+  assert.match(css, /@keyframes garland/, 'accent must animate');
   assert.match(css, /prefers-reduced-motion: reduce[\s\S]{0,200}animation: none/, 'animation must respect reduced motion');
 });
 
