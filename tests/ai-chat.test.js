@@ -10,6 +10,7 @@ test('ответ из ИИ очищается от кавычек и перен�
   assert.equal(ai.clean('  "Привет, \nдруг!"  '), 'Привет, друг!');
   assert.equal(ai.clean('Бот: ну привет'), 'ну привет');
   assert.ok(ai.clean('x'.repeat(500)).length <= 360);
+  assert.equal(ai.clean('@demonesa_fox, привет'), 'привет');
 });
 
 test('запрос к ИИ содержит зрителя, ключевое слово и стиль 18+', async () => {
@@ -37,12 +38,32 @@ test('запрос к ИИ содержит зрителя, ключевое с�
   }
 });
 
+test('действие «обнял @ник» упоминает цель и держит стиль 18+', async () => {
+  const originalFetch = global.fetch;
+  let body = null;
+  global.fetch = async (url, opts) => {
+    body = JSON.parse(opts.body);
+    return { ok: true, json: async () => ({ choices: [{ message: { content: 'тебя обняли, и это заметно' } }] }) };
+  };
+  try {
+    const out = await ai.generateAction({ channel: 'EnEnot_', who: 'demonesa_fox', target: 'Archangel',
+      action: 'обнял', text: 'обнял @Archangel', adult: true });
+    assert.equal(out, 'тебя обняли, и это заметно');
+    const sys = body.messages[0].content + body.messages[1].content;
+    assert.match(sys, /@Archangel/);
+    assert.match(sys, /обнял/);
+    assert.match(sys, /18\+/);
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
 test('при недоступном ИИ чат отвечает запасной фразой со зрителем и словом', async () => {
   const originalFetch = global.fetch;
   global.fetch = async () => { throw new Error('network down'); };
   try {
     const out = await ai.generate({ channel: 'c', who: 'Вася', keyword: 'кусь', text: 'кусь', adult: false });
-    assert.match(out, /Вася/);
+    assert.doesNotMatch(out, /@/, 'бот сам добавит упоминание один раз');
     assert.match(out, /кусь/);
   } finally {
     global.fetch = originalFetch;

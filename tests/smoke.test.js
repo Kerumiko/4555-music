@@ -187,6 +187,13 @@ test('скип/ошибка возвращают баллы, FULFILLED — то�
     'reward sync must create/update the skip reward');
 });
 
+test('Twitch chat bot ignores its own messages to avoid double replies', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
+  assert.match(t, /const BOT_MARK = '\\u200B'/, 'bot messages carry an invisible marker');
+  assert.match(t, /if \(text\.includes\(BOT_MARK\)\) return;/, 'own messages must not trigger AI replies');
+  assert.match(t, /BOT_MARK \+ String\(text\)/, 'sendChat must add the marker');
+});
+
 test('Twitch avatar is exposed and rendered in the account card', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /avatar: u\.provider === 'twitch' \? \(u\.avatar \|\| ''\) : ''/,
