@@ -11,8 +11,8 @@ services:
       - key: NODE_VERSION
         value: "22"
       - key: SKIP_YTDLP
-        # 0 = пробуем достать прямое аудио/видео через yt-dlp и поля /media/*
-        value: "0"
+        # render IP блокируется YouTube («Failed to extract any player response»)
+        value: "1"
       # Заполняется после создания сервиса (адрес Render)
       - key: PUBLIC_URL
         sync: false
