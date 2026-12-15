@@ -802,6 +802,9 @@ function render(s) {
     setField('#setChatPrefix', s.settings.chatPrefix || '!');
     setSelect('#setChatMinRole', s.settings.chatMinRole || 'all');
     setField('#setVoteSkip', s.settings.voteSkipNeed ?? 5);
+    setCheck('#setAiChat', s.settings.aiChatEnabled !== false);
+    setField('#setAiKeywords', (s.settings.aiKeywords || []).join(', '));
+    setCheck('#setAiAdult', !!s.settings.aiAdult);
     setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
     setField('#setMaxDur', s.settings.maxDurationSec ?? 600);
     setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
@@ -1428,6 +1431,9 @@ $('#chatSettingsForm').addEventListener('submit', e => {
       chatPrefix: $('#setChatPrefix').value || '!',
       chatMinRole: $('#setChatMinRole').value,
       voteSkipNeed: Number($('#setVoteSkip').value),
+      aiChatEnabled: $('#setAiChat').checked,
+      aiKeywords: $('#setAiKeywords').value,
+      aiAdult: $('#setAiAdult').checked,
       maxPerUser: Number($('#setMaxPerUser').value),
       maxDurationSec: Number($('#setMaxDur').value),
       announceNowPlaying: $('#setAnnounce').checked
