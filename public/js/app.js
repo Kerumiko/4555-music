@@ -62,6 +62,7 @@ function setSelect(sel, value) {
 const FRAME_PRESETS = Object.freeze({
   '': '/frames/frame-neon.svg',
   enot: '/frames/raccoon_player_frame_1920x1080.png',
+  enotNewYear: '/frames/frame-enot-newyear.png',
   neon: '/frames/frame-neon.svg',
   gold: '/frames/frame-gold.svg',
   ice: '/frames/frame-ice.svg',
@@ -415,7 +416,8 @@ $('#myOrders').addEventListener('click', e => {
 });
 
 const LIB_NAMES = {
-  rating: 'Рейтинг заказов', enot: 'Енот (уникальная)', neon: 'Неон',
+  rating: 'Рейтинг заказов', enot: 'Енот (уникальная)',
+  enotNewYear: 'Енот: Новый год (уникальная)', neon: 'Неон',
   gold: 'Золото', ice: 'Лёд', fantasy: 'Фэнтези', none: 'Без рамки'
 };
 let libItems = {};
