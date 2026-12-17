@@ -69,3 +69,26 @@ test('при недоступном ИИ чат отвечает запасно�
     global.fetch = originalFetch;
   }
 });
+
+test('thinking выключен, а внутренние размышления модели не уходят в чат', async () => {
+  const originalFetch = global.fetch;
+  let body = null;
+  global.fetch = async (url, opts) => {
+    body = JSON.parse(opts.body);
+    return {
+      ok: true,
+      json: async () => ({ choices: [{ message: {
+        content: null,
+        reasoning_content: 'The user wants a short joke in Russian...'
+      } }] })
+    };
+  };
+  try {
+    const out = await ai.generate({ channel: 'enenot_', who: 'Вася', keyword: 'кусь', text: 'кусь', adult: false });
+    assert.equal(body.chat_template_kwargs.thinking, false);
+    assert.doesNotMatch(out, /The user wants/);
+    assert.match(out, /кусь/, 'вместо черновика — нормальная запасная фраза');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});

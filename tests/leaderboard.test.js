@@ -33,3 +33,24 @@ test('пустая очередь даёт пустые списки без ош
   assert.deepEqual(b.requesters, []);
   assert.deepEqual(b.tracks, []);
 });
+
+test('возвращённые заказы не считаются потраченными баллами', () => {
+  const list = [
+    { requester: 'Alisa', youtubeId: 'a', title: 'A', status: 'done', via: 'twitch', twitchCost: 150 },
+    { requester: 'Alisa', youtubeId: 'b', title: 'B', status: 'rejected', via: 'twitch', twitchCost: 150 },
+    { requester: 'Alisa', youtubeId: 'c', title: 'C', status: 'removed', via: 'twitch', twitchCost: 150 },
+    { requester: 'Alisa', youtubeId: 'd', title: 'D', status: 'skipped', via: 'twitch', twitchCost: 150 },
+    { requester: 'Alisa', youtubeId: 'e', title: 'E', status: 'failed', via: 'twitch', twitchCost: 150 },
+    { requester: 'Alisa', youtubeId: 'f', title: 'F', status: 'done', via: 'web', paid: 50, refunded: true }
+  ];
+  const b = build(list, { rewardCost: 999 });
+  assert.equal(b.spenders[0].points, 150, 'только доигранный выкуп по своей цене, без возвратов');
+});
+
+test('старые выкупы без twitchCost считаются по текущей цене награды', () => {
+  const b = build([
+    { requester: 'Alisa', youtubeId: 'a', title: 'A', status: 'done', via: 'twitch' },
+    { requester: 'Alisa', youtubeId: 'b', title: 'B', status: 'pending', via: 'twitch' }
+  ], { rewardCost: 125 });
+  assert.equal(b.spenders[0].points, 250);
+});
