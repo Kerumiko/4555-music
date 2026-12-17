@@ -216,10 +216,11 @@ function notice(text) {
    встроенные — свои же файлы /frames/, загруженные через панель — /frames/custom/.
    Всё остальное игнорируем: в <img> нельзя подсунуть script: или data: со
    встроенным HTML. */
-const DEFAULT_FRAME = '/frames/raccoon_player_frame_1920x1080.png';
 // Свой файл лежит рядом с сайтом: /frames/<img> или /frames/custom/<hash>.<ext>.
 const FRAME_PATH = /^\/frames\/(?:custom\/)?[A-Za-z0-9._-]+$/;
 let appliedFrame = null;
+let frameShownUrl = '';
+let frameRetryTimer = null;
 function safeFrameUrl(raw) {
   const s = String(raw || '').trim();
   if (!s) return '';
@@ -233,17 +234,30 @@ function safeFrameUrl(raw) {
 function applyFrame(raw) {
   if (raw === undefined) return;                 // старый снимок без рамки — не трогаем
   const url = safeFrameUrl(raw);
-  if (url === appliedFrame) return;
-  appliedFrame = url;
   const img = $('#raccoon');
+  if (url === appliedFrame) {
+    // Ссылка та же, но в img могла застрять старая картинка после сбоя —
+    // возвращаем настроенную рамку.
+    if (url && frameShownUrl !== url && !img.dataset.retrying) { frameShownUrl = url; img.src = url; }
+    return;
+  }
+  appliedFrame = url;
+  frameShownUrl = '';
+  clearTimeout(frameRetryTimer);
   document.body.classList.toggle('frame-off', !url);
-  if (!url) { img.removeAttribute('src'); return; }
-  img.onerror = () => {
-    if (img.src.endsWith(DEFAULT_FRAME)) return;
-    img.onerror = null;
-    img.src = DEFAULT_FRAME;                     // битая ссылка не ломает эфир
+  if (!url) { img.onerror = null; img.onload = null; img.removeAttribute('src'); return; }
+  // При сбое загрузки (рестарт сервера, обрыв сети) не подменяем рамку
+  // старой «енотом» насовсем, а повторяем запрос настроенной картинки.
+  const load = retry => {
+    img.onload = () => { delete img.dataset.retrying; frameShownUrl = url; };
+    img.onerror = () => {
+      img.dataset.retrying = '1';
+      clearTimeout(frameRetryTimer);
+      frameRetryTimer = setTimeout(() => { if (appliedFrame === url) load(true); }, 5000);
+    };
+    img.src = retry ? url + (url.includes('?') ? '&' : '?') + 'retry=' + Date.now() : url;
   };
-  img.src = url;
+  load(false);
 }
 
 /* ---------- YouTube ---------- */

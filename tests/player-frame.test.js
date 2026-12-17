@@ -146,3 +146,11 @@ test('frame setting is per channel and player sees only its own frame URL', asyn
     }
   }
 });
+
+test('плеер не подменяет настроенную рамку старой «енотом» при сбое загрузки', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'player.html'), 'utf8');
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'player.js'), 'utf8');
+  assert.doesNotMatch(html, /id="raccoon"[^>]*src=/, 'в HTML не должно быть старой рамки по умолчанию');
+  assert.doesNotMatch(js, /DEFAULT_FRAME|raccoon_player_frame/, 'при сбое плеер не откатывается на енота навсегда');
+  assert.match(js, /frameRetryTimer/, 'загрузка рамки повторяется');
+});

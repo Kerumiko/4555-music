@@ -17,6 +17,13 @@ let pollTimer = null;
 let frameDirty = false;          // пользователь правит рамку — опрос не должен её перезаписать
 let filtersDirty = false;        // пользователь правит фильтры модерации — опрос не лезет
 let lastFramePreviewUrl = undefined; // не дёргаем картинку повторно на каждом опросе
+// Формы настроек, которые пользователь уже изменил, но ещё не сохранил.
+// Раньше 5-секундный опрос перерисовывал поля и возвращал галочки обратно
+// (снял «AI-ответы» — через пару секунд она снова стоит, и сохраняется true).
+const dirtyForms = new Set();
+const SETTINGS_FORMS = ['rewardForm', 'skipRewardForm', 'queueSettingsForm', 'frameSettingsForm',
+  'chatSettingsForm', 'extraSettingsForm', 'banForm', 'modFiltersForm'];
+const formClean = id => !dirtyForms.has(id);
 
 // Опрос — страховка на случай, если WebSocket молчит. Функция живёт на верхнем
 // уровне: её вызывают и connectApp(), и обработчик onclose, и init().
@@ -55,6 +62,17 @@ function setCheck(sel, checked) {
 function setSelect(sel, value) {
   const el = $(sel);
   if (el && document.activeElement !== el) el.value = value ?? '';
+}
+// Любая правка в форме настроек помечает её «грязной»: опрос и WS-обновления
+// больше не перезаписывают поля, пока пользователь не нажмёт «Сохранить».
+for (const evName of ['input', 'change']) {
+  document.addEventListener(evName, e => {
+    const form = e.target && e.target.closest ? e.target.closest('form') : null;
+    if (!form || !SETTINGS_FORMS.includes(form.id)) return;
+    dirtyForms.add(form.id);
+    if (form.id === 'frameSettingsForm') frameDirty = true;
+    if (form.id === 'modFiltersForm') filtersDirty = true;
+  }, true);
 }
 
 /* Рамка плеера: встроенные файлы и своя https-картинка. Сервер хранит только
@@ -792,45 +810,55 @@ function render(s) {
       ab.textContent = on ? 'Выключить ручную проверку' : 'Включить ручную проверку';
       ab.className = 'sm ' + (on ? '' : 'ok');
     }
-    setField('#rewardName', s.settings.rewardName || '');
-    setField('#rewardCost', s.settings.rewardCost || 100);
-    setField('#skipRewardName', s.settings.skipRewardName || 'Скип трека');
-    setField('#skipRewardCost', s.settings.skipRewardCost ?? 300);
-    setCheck('#skipRewardEnabled', s.settings.skipRewardEnabled !== false);
-    setField('#setCooldown', s.settings.cooldownSec ?? 10);
-    setField('#setMaxQueue', s.settings.maxQueue ?? 50);
-    setCheck('#setDuplicates', s.settings.allowDuplicates);
-    setCheck('#setChatEnabled', s.settings.chatEnabled !== false);
-    setField('#setChatPrefix', s.settings.chatPrefix || '!');
-    setSelect('#setChatMinRole', s.settings.chatMinRole || 'all');
-    setField('#setVoteSkip', s.settings.voteSkipNeed ?? 5);
-    setCheck('#setAiChat', s.settings.aiChatEnabled !== false);
-    setField('#setAiKeywords', (s.settings.aiKeywords || []).join(', '));
-    setField('#setAiActions', (s.settings.aiActions || []).join(', '));
-    setCheck('#setAiAdult', !!s.settings.aiAdult);
-    setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
-    setField('#setMaxDur', s.settings.maxDurationSec ?? 600);
-    setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
-    setCheck('#setPublicOrders', s.settings.publicOrders);
-    setField('#setFallback', (Array.isArray(s.settings.fallbackUrls) ? s.settings.fallbackUrls : []).join('\n'));
-    setField('#setEarn', s.settings.earnPerTrack ?? 5);
-    setField('#setPriorityCost', s.settings.priorityCost ?? 50);
-    setField('#setDaily', s.settings.dailyBonus ?? 50);
-    setField('#setOrderPrice', s.settings.orderPrice ?? '');
-    {
+    if (formClean('rewardForm')) {
+      setField('#rewardName', s.settings.rewardName || '');
+      setField('#rewardCost', s.settings.rewardCost || 100);
+    }
+    if (formClean('skipRewardForm')) {
+      setField('#skipRewardName', s.settings.skipRewardName || 'Скип трека');
+      setField('#skipRewardCost', s.settings.skipRewardCost ?? 300);
+      setCheck('#skipRewardEnabled', s.settings.skipRewardEnabled !== false);
+    }
+    if (formClean('queueSettingsForm')) {
+      setField('#setCooldown', s.settings.cooldownSec ?? 10);
+      setField('#setMaxQueue', s.settings.maxQueue ?? 50);
+      setCheck('#setDuplicates', s.settings.allowDuplicates);
+    }
+    if (formClean('chatSettingsForm')) {
+      setCheck('#setChatEnabled', s.settings.chatEnabled !== false);
+      setField('#setChatPrefix', s.settings.chatPrefix || '!');
+      setSelect('#setChatMinRole', s.settings.chatMinRole || 'all');
+      setField('#setVoteSkip', s.settings.voteSkipNeed ?? 5);
+      setCheck('#setAiChat', s.settings.aiChatEnabled !== false);
+      setField('#setAiKeywords', (s.settings.aiKeywords || []).join(', '));
+      setField('#setAiActions', (s.settings.aiActions || []).join(', '));
+      setCheck('#setAiAdult', !!s.settings.aiAdult);
+      setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
+      setField('#setMaxDur', s.settings.maxDurationSec ?? 600);
+      setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
+    }
+    if (formClean('extraSettingsForm')) {
+      setCheck('#setPublicOrders', s.settings.publicOrders);
+      setField('#setFallback', (Array.isArray(s.settings.fallbackUrls) ? s.settings.fallbackUrls : []).join('\n'));
+      setField('#setEarn', s.settings.earnPerTrack ?? 5);
+      setField('#setPriorityCost', s.settings.priorityCost ?? 50);
+      setField('#setDaily', s.settings.dailyBonus ?? 50);
+      setField('#setOrderPrice', s.settings.orderPrice ?? '');
       const eff = num(s.settings.effectiveOrderPrice);
       const own = s.settings.orderPrice;
       $('#orderPriceHint').textContent = own === null || own === undefined || own === ''
         ? `Сейчас действует общая цена сайта: ${eff} монет за заказ. Впиши свою, чтобы поставить другую цену.`
         : `Своя цена: ${eff} монет за заказ. Пусто — вернуться к общей цене сайта.`;
     }
-    if (!frameDirty) applyFrameFields(s.settings.playerFrame || '');
-    if (!filtersDirty) applyModFilters(s.settings.modDisabled || []);
+    if (!frameDirty && formClean('frameSettingsForm')) applyFrameFields(s.settings.playerFrame || '');
+    if (!filtersDirty && formClean('modFiltersForm')) applyModFilters(s.settings.modDisabled || []);
     $('#publicLinkHint').textContent = s.settings.publicOrders && me
       ? 'Ссылка для зрителей: ' + location.origin + '/u/' + encodeURIComponent(me.username)
       : '';
-    for (const [id, key] of [['banWords', 'bannedWords'], ['banDomains', 'bannedDomains'], ['banUsers', 'bannedUsers'], ['banArtists', 'bannedArtists']]) {
-      setField('#' + id, (Array.isArray(s.settings[key]) ? s.settings[key] : []).join('\n'));
+    if (formClean('banForm')) {
+      for (const [id, key] of [['banWords', 'bannedWords'], ['banDomains', 'bannedDomains'], ['banUsers', 'bannedUsers'], ['banArtists', 'bannedArtists']]) {
+        setField('#' + id, (Array.isArray(s.settings[key]) ? s.settings[key] : []).join('\n'));
+      }
     }
   }
   const setSummary = (id, text) => { const el = $('#' + id); if (el) el.textContent = text; };
@@ -899,8 +927,14 @@ async function load() {
   }
 }
 function scheduleLoad() {
+  // Ответ, который уже летит, может быть снят до сохранения настроек —
+  // помечаем его устаревшим, чтобы он не перезаписал только что сохранённое.
+  loadToken++;
   clearTimeout(loadTimer);
-  loadTimer = setTimeout(load, 180);
+  loadTimer = setTimeout(function tick() {
+    if (loadInFlight) { loadTimer = setTimeout(tick, 200); return; }
+    load();
+  }, 180);
 }
 
 async function act(action, id, kind, btn) {
@@ -1204,6 +1238,7 @@ $('#rewardForm').addEventListener('submit', e => {
         sync: true
       })
     });
+    dirtyForms.delete('rewardForm');
     toast('Настройки баллов сохранены и отправлены в Twitch');
     scheduleLoad();
   });
@@ -1221,6 +1256,7 @@ $('#skipRewardForm').addEventListener('submit', e => {
         sync: true
       })
     });
+    dirtyForms.delete('skipRewardForm');
     toast('Награда «Скип трека» сохранена и отправлена в Twitch');
     scheduleLoad();
   });
@@ -1421,6 +1457,7 @@ $('#queueSettingsForm').addEventListener('submit', e => {
       maxQueue: Number($('#setMaxQueue').value),
       allowDuplicates: $('#setDuplicates').checked
     }) });
+    dirtyForms.delete('queueSettingsForm');
     toast('Настройки очереди сохранены');
     scheduleLoad();
   });
@@ -1442,6 +1479,7 @@ $('#chatSettingsForm').addEventListener('submit', e => {
       maxDurationSec: Number($('#setMaxDur').value),
       announceNowPlaying: $('#setAnnounce').checked
     }) });
+    dirtyForms.delete('chatSettingsForm');
     toast('Настройки чат-бота сохранены');
     scheduleLoad();
   });
@@ -1458,6 +1496,7 @@ $('#extraSettingsForm').addEventListener('submit', e => {
       dailyBonus: Number($('#setDaily').value),
       orderPrice: ($('#setOrderPrice').value || '').trim() === '' ? null : Number($('#setOrderPrice').value)
     }) });
+    dirtyForms.delete('extraSettingsForm');
     toast('Сохранено');
     loadViewerOrder();
     scheduleLoad();
@@ -1472,6 +1511,7 @@ $('#banForm').addEventListener('submit', e => {
       bannedWords: lines('banWords'), bannedDomains: lines('banDomains'),
       bannedUsers: lines('banUsers'), bannedArtists: lines('banArtists')
     }) });
+    dirtyForms.delete('banForm');
     toast('Баны сохранены');
     scheduleLoad();
   });
@@ -1492,6 +1532,7 @@ $('#frameSettingsForm').addEventListener('submit', e => {
     await api('/api/settings', { method: 'POST', body: JSON.stringify({
       playerFrame: sel === 'custom' ? custom : sel
     }) });
+    dirtyForms.delete('frameSettingsForm');
     toast('Рамка сохранена — плеер подхватит её при следующем обновлении');
     frameDirty = false;
     scheduleLoad();
@@ -1517,6 +1558,7 @@ $('#btnUploadFrame').addEventListener('click', () => withButton($('#btnUploadFra
   $('#setPlayerFrame').value = 'custom';
   $('#setFrameUrl').value = res.url;
   frameDirty = true;
+  dirtyForms.add('frameSettingsForm');
   paintFramePreview();
   toast('Рамка загружена — нажми «Сохранить рамку»');
 }));
@@ -1526,11 +1568,13 @@ $('#modFiltersForm').addEventListener('change', () => { filtersDirty = true; });
 $('#modFiltersStrict').addEventListener('click', () => {
   for (const el of modFilterInputs()) el.checked = true;
   filtersDirty = true;
+  dirtyForms.add('modFiltersForm');
 });
 $('#modFiltersSoft').addEventListener('click', () => {
   const keep = ['adult', 'extremism', 'hate'];
   for (const el of modFilterInputs()) el.checked = keep.includes(el.getAttribute('data-mod-cat'));
   filtersDirty = true;
+  dirtyForms.add('modFiltersForm');
 });
 $('#modFiltersForm').addEventListener('submit', e => {
   e.preventDefault();
@@ -1539,6 +1583,7 @@ $('#modFiltersForm').addEventListener('submit', e => {
     .map(el => el.getAttribute('data-mod-cat'));
   withButton(submitButton(e), async () => {
     await api('/api/settings', { method: 'POST', body: JSON.stringify({ modDisabled: disabled }) });
+    dirtyForms.delete('modFiltersForm');
     filtersDirty = false;
     toast(disabled.length
       ? 'Фильтры сохранены: ' + disabled.length + ' тем бот больше не блокирует'
