@@ -2324,8 +2324,8 @@ async function loadAdmin() {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
     const obsTag = u => u.obsOnline
-      ? '<span class="tag playing">OBS в эфире</span>'
-      : u.obsRecent ? '<span class="tag pending">OBS недавно</span>' : '<span class="tag">OBS выкл</span>';
+      ? '<span class="tag playing">Плеер в эфире</span>'
+      : u.obsRecent ? '<span class="tag pending">Плеер был недавно</span>' : '<span class="tag">Плеер не подключён</span>';
     const channels = users.filter(u => u.accountType === 'streamer' || u.playerKeySet || u.obsOnline || u.obsRecent || u.queueTotal > 0);
     $('#adminObsList').innerHTML = channels.map(u => {
       const seen = u.obsLastSeenMs === null || u.obsLastSeenMs === undefined
