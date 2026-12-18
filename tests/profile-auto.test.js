@@ -46,3 +46,20 @@ test('старое ручное значение (не дефолт) побеж�
   assert.equal(prof.sources.maxDurationSec, 'user');
   assert.equal(prof.sources.cooldownSec, 'auto');
 });
+
+test('админское закрепление возвращает 20 минут даже в игровой категории', () => {
+  const key = 'auto-pin-' + Date.now();
+  const s = queueLib.settingsFor(key);
+  s.maxDurationSec = 1200; // как у старого канала енота
+  queueLib.setChannelInfo(key, { category: 'WARDOGS', viewers: 3 });
+  assert.equal(queueLib.effSettings(key).maxDurationSec, 600,
+    'до закрепления авто-профиль режет игровую категорию до 10 мин');
+
+  const pinned = queueLib.pinProfileSettings(key, ['maxDurationSec'], { maxDurationSec: 1200 });
+  assert.equal(pinned.ok, true);
+  assert.equal(pinned.effective.maxDurationSec, 1200);
+  assert.equal(queueLib.effSettings(key).maxDurationSec, 1200);
+  const prof = queueLib.ctxProfile(queueLib.ctxFor(key));
+  assert.equal(prof.sources.maxDurationSec, 'user');
+  assert.equal(prof.sources.cooldownSec, 'auto', 'остальные поля остаются авто');
+});

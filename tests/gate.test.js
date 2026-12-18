@@ -203,3 +203,32 @@ test('сохранение настроек не замораживает авт
     assert.equal(zero.body.settings.maxDurationSec, 0);
   } finally { s.stop(); }
 });
+
+test('владелец может закрепить лимит трека старого канала', async () => {
+  const s = await boot();
+  try {
+    const me = await (await fetch(`http://127.0.0.1:${s.port}/api/auth/me`, {
+      headers: { cookie: s.cookie }
+    })).json();
+    const userKey = me.user.id;
+    const pin = headers => fetch(`http://127.0.0.1:${s.port}/api/admin/profile/pin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: JSON.stringify({ userKey, maxDurationSec: 1200 })
+    });
+
+    const denied = await pin({});
+    assert.equal(denied.status, 403, 'обычный зритель не должен менять чужие лимиты');
+
+    const allowed = await pin({ 'x-bot-key': 'k' });
+    assert.equal(allowed.status, 200);
+    const body = await allowed.json();
+    assert.equal(body.effective.maxDurationSec, 1200);
+    assert.equal(body.sources.maxDurationSec, 'user');
+
+    const q = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(q.body.settings.maxDurationSec, 1200);
+    assert.equal(q.body.profile.sources.maxDurationSec, 'user',
+      'закреплённый лимит должен перестать перебиваться авто-профилем');
+  } finally { s.stop(); }
+});

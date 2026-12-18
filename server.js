@@ -74,7 +74,7 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings } = require('./lib/queue');
+  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
   // Сохранённые выкупы Twitch поднимаем ДО mountQueue: стартовая чистка
   // очереди вызывает хуки возврата, и они должны найти запись выкупа.
@@ -741,7 +741,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-72',
+    ok: true, now: Date.now(), v: '20261219-73',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1154,6 +1154,21 @@ app.post('/api/admin/chatwatch/refresh', async (req, res) => {
   }
   res.json(chatWatch.summary());
 });
+
+// Фиксирует лимит канала как ручной. Нужно, чтобы старые кабинеты с 20 минутами
+// не резались авто-профилем игровой категории. Доступен владельцу и агенту.
+app.post('/api/admin/profile/pin', wrap(async (req, res) => {
+  const u = currentUser(req);
+  if (!u || !(isOwner(u) || isBot(u))) return res.status(403).json({ error: 'Только владелец' });
+  const b = req.body || {};
+  const keys = b.keys || (b.maxDurationSec !== undefined ? ['maxDurationSec'] : []);
+  const values = b.maxDurationSec !== undefined
+    ? { ...(b.values || {}), maxDurationSec: b.maxDurationSec }
+    : (b.values || {});
+  const r = queuePinProfile(b.userKey, keys, values);
+  if (!r.ok) return res.status(400).json(r);
+  res.json(r);
+}));
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });
