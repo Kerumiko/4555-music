@@ -368,7 +368,7 @@ test('obs, admin, shop and search got the unified finish', () => {
 });
 
 test('support chat is reachable from public pages and owner has an inbox', () => {
-  for (const page of ['app.html', 'shop.html', 'order.html', 'search.html', 'profile.html']) {
+  for (const page of ['app.html', 'welcome.html', 'shop.html', 'order.html', 'search.html', 'profile.html']) {
     const html = fs.readFileSync(path.join(ROOT, 'public', page), 'utf8');
     assert.match(html, /\/js\/support\.js/, `${page} must load the support chat`);
   }
