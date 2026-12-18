@@ -95,12 +95,67 @@ test('dead redemption (404) is dropped instead of retried forever', async () => 
   global.fetch = async () => { attempts++; return { ok: false, status: 404 }; };
   try {
     assert.equal(await rewards.resolveRedemption('gone-item', 'CANCELED'), false);
-    assert.equal(attempts, 1, '404 is terminal: no point retrying forever');
+    // 1 PATCH + 1 GET to learn what actually happened to the redemption.
+    assert.equal(attempts, 2, '404 is terminal: no point retrying PATCH forever');
   } finally {
     global.fetch = originalFetch;
   }
   assert.equal(store.get('redemptions', {})['gone-item'], undefined,
     'dead redemption must be removed from the retry list');
+});
+
+test('403 чужой награды больше не трогает Twitch повторами', async () => {
+  queue.settingsFor('redeem-foreign').twitch = { broadcasterId: 'foreign-channel' };
+  store.set('secrets', { 'redeem-foreign': { accessToken: 'test-token' } });
+  rewards.registerRedemption('foreign-item', 'foreign-event', 'foreign-reward', 'redeem-foreign', 'viewer');
+
+  const originalFetch = global.fetch;
+  const urls = [];
+  global.fetch = async (url) => {
+    urls.push(String(url));
+    return { ok: false, status: 403, text: async () => 'forbidden' };
+  };
+  try {
+    assert.equal(await rewards.resolveRedemption('foreign-item', 'CANCELED'), false);
+    assert.equal(urls.length, 1, '403 is permanent: retrying only spams Twitch');
+    assert.match(urls[0], /\/channel_points\/custom_rewards\/redemptions\?/,
+      'must use the current Helix redemption endpoint');
+    assert.match(urls[0], /reward_id=foreign-reward/, 'query must carry the reward id');
+    assert.match(queue.settingsFor('redeem-foreign').twitch.rewardError || '', /другим приложением/,
+      'owner must see why refunds do not work');
+    assert.equal(store.get('redemptions', {})['foreign-item'], undefined,
+      'permanent failure must leave the retry list');
+  } finally {
+    global.fetch = originalFetch;
+  }
+});
+
+test('при 403 чат не обещает невозможный возврат баллов', async () => {
+  queue.settingsFor('redeem-foreign-chat').twitch = { broadcasterId: 'foreign-chat-channel' };
+  store.set('secrets', { 'redeem-foreign-chat': { accessToken: 'test-token' } });
+  rewards.registerRedemption('foreign-chat-item', 'foreign-chat-event', 'foreign-chat-reward',
+    'redeem-foreign-chat', 'viewer');
+
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, opts = {}) => {
+    calls.push({ url: String(url), method: String(opts.method || 'GET').toUpperCase(),
+      body: opts.body ? String(opts.body) : '' });
+    return /\/channel_points\/custom_rewards\/redemptions\?/.test(String(url)) && !opts.method
+      ? { ok: false, status: 404 }
+      : { ok: false, status: 403, text: async () => 'forbidden' };
+  };
+  try {
+    await rewards.rejectionNotice('foreign-chat-item', 'слишком длинный трек');
+  } finally {
+    global.fetch = originalFetch;
+  }
+  const chat = calls.find(c => c.url.includes('/chat/messages'));
+  assert.ok(chat, 'viewer must be told in chat');
+  const text = JSON.parse(chat.body).message;
+  assert.match(text, /награда создана другим приложением Twitch/);
+  assert.doesNotMatch(text, /ожидает подтверждения/,
+    'no empty promise when Twitch refuses the refund');
 });
 
 test('неудачный возврат CANCELED остаётся сохранён для повтора', async () => {
