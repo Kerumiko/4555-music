@@ -1,10 +1,10 @@
 'use strict';
 // Единая точка входа для локальных моделей «глаз и ушей».
-// Другой ИИ заменил @xenova/transformers на @huggingface/transformers, но
-// инструменты продолжали требовать старое имя — deep-agent падал ещё до
-// проверки трека. Новый пакет умеет грузить те же модели, но ищет файлы
-// без суффикса _quantized, поэтому для уже скачанных моделей делаем жёсткие
-// ссылки (ноль дополнительных мегабайт), а не скачиваем 500 МБ заново.
+// Актуальный пакет @huggingface/transformers объявлен в devDependencies;
+// старый @xenova/transformers оставлен только как запасной путь (установки,
+// где новый пакет ещё не поставился). v4 ищет ONNX-файлы без суффикса
+// _quantized, поэтому для уже скачанных моделей делаем жёсткие ссылки
+// (ноль дополнительных мегабайт), а не скачиваем 500 МБ заново.
 const fs = require('fs');
 const path = require('path');
 
@@ -54,10 +54,16 @@ function modelPath(name) {
   return `Xenova/${name}`;
 }
 
+// В transformers.js v3+ опция quantized заменена на dtype: 'q8' — это тот же
+// 8-битный вариант, который раньше включался quantized: true. Старый пакет
+// @xenova/transformers понимает только quantized — выбираем по бэкенду.
+const quant = backend === 'huggingface' ? { dtype: 'q8' } : { quantized: true };
+
 module.exports = {
   pipeline: mod.pipeline,
   env: mod.env,
   MODELS,
   modelPath,
+  quant,
   backend
 };

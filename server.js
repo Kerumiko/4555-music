@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ quiet: true });
 const express = require('express');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -609,7 +609,8 @@ app.post('/api/auth/login', wrap(async (req, res) => {
 // выход
 app.post('/api/auth/logout', wrap(async (req, res) => {
   await forgetSession(readCookies(req).sid);
-  res.setHeader('Set-Cookie', 'sid=; Path=/; HttpOnly; Max-Age=0');
+  const secure = PUBLIC_URL.startsWith('https') ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `sid=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure}`);
   res.json({ ok: true });
 }));
 

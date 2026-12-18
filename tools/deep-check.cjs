@@ -650,14 +650,14 @@ async function transcribe(audioPath, wavFiles, meta = {}) {
     }
     try { return await nv.transcribe(wavFiles); } catch {}
   }
-  const { pipeline, env, modelPath } = require('./transformers.cjs');
+  const { pipeline, env, modelPath, quant } = require('./transformers.cjs');
   env.cacheDir = MODELS;
   if (!_asr) {
     // Если выбранной модели нет на диске — берём tiny, чтобы не тянуть её
     // с интернета посреди проверки.
     let name = ASR_MODEL;
     if (!fs.existsSync(path.join(MODELS, 'Xenova', name, 'config.json'))) name = 'whisper-tiny';
-    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { quantized: true });
+    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { ...quant });
   }
   const asr = _asr;
   const buf = fs.readFileSync(audioPath);
@@ -700,9 +700,9 @@ const RISK = {
 };
 
 async function look(framesDir, files, onFrame = () => {}, interval = 3) {
-  const { pipeline, env, modelPath } = require('./transformers.cjs');
+  const { pipeline, env, modelPath, quant } = require('./transformers.cjs');
   env.cacheDir = MODELS;
-  if (!_clip) _clip = await pipeline('zero-shot-image-classification', modelPath('clip-vit-base-patch32'), { quantized: true });
+  if (!_clip) _clip = await pipeline('zero-shot-image-classification', modelPath('clip-vit-base-patch32'), { ...quant });
   const clip = _clip;
   const hits = {};
   const perFrame = [];
@@ -1291,12 +1291,12 @@ async function downloadSource(url, dest) {
 
 // Прогрев: заранее поднять модель речи, чтобы первый трек не ждал загрузки.
 async function warm() {
-  const { pipeline, env, modelPath } = require('./transformers.cjs');
+  const { pipeline, env, modelPath, quant } = require('./transformers.cjs');
   env.cacheDir = MODELS;
   if (!_asr) {
     let name = ASR_MODEL;
     if (!fs.existsSync(path.join(MODELS, 'Xenova', name, 'config.json'))) name = 'whisper-tiny';
-    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { quantized: true });
+    _asr = await pipeline('automatic-speech-recognition', modelPath(name), { ...quant });
   }
 }
 

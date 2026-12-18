@@ -31,12 +31,12 @@ function log(msg) {
 
   log('CLIP…');
   await t.pipeline('zero-shot-image-classification', t.modelPath('clip-vit-base-patch32'), {
-    quantized: true, progress_callback: progress
+    ...t.quant, progress_callback: progress
   });
   log('CLIP OK');
   log('Whisper…');
   await t.pipeline('automatic-speech-recognition', t.modelPath('whisper-small'), {
-    quantized: true, progress_callback: progress
+    ...t.quant, progress_callback: progress
   });
   log('WHISPER OK');
   fs.writeFileSync(DONE, new Date().toISOString());

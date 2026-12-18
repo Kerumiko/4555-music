@@ -85,6 +85,8 @@ test('thinking выключен, а внутренние размышления 
   };
   try {
     const out = await ai.generate({ channel: 'enenot_', who: 'Вася', keyword: 'кусь', text: 'кусь', adult: false });
+    // Актуальный ключ Nemotron 3.5 — enable_thinking; thinking — для старых моделей.
+    assert.equal(body.chat_template_kwargs.enable_thinking, false);
     assert.equal(body.chat_template_kwargs.thinking, false);
     assert.doesNotMatch(out, /The user wants/);
     assert.match(out, /кусь/, 'вместо черновика — нормальная запасная фраза');
