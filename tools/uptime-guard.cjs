@@ -30,10 +30,29 @@ function log(line) {
     fs.appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`);
   } catch {}
 }
+// KV иногда отвечает таймаутом на домашнем канале. Одна повторная попытка
+// снимает ложные «нет статуса» в админке, не растягивая проверку.
+async function kvFetch(key, opts = {}, attempts = 2) {
+  const { ttl, ...init } = opts;
+  let last = null;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const url = `${KV}/${encodeURIComponent(key)}${ttl ? '?ttl=' + ttl : ''}`;
+      const r = await fetch(url, {
+        ...init, headers: { ...KEY_H, ...(init.headers || {}) },
+        signal: AbortSignal.timeout(8000)
+      });
+      if (r.status !== 429 && r.status < 500) return r;
+      last = new Error('HTTP ' + r.status);
+    } catch (e) { last = e; }
+    if (i + 1 < attempts) await new Promise(r => setTimeout(r, 700));
+  }
+  throw last || new Error('KV unavailable');
+}
 async function kvGet(key) {
   if (!KV) return null;
   try {
-    const r = await fetch(`${KV}/${encodeURIComponent(key)}`, { headers: KEY_H, signal: AbortSignal.timeout(8000) });
+    const r = await kvFetch(key);
     if (r.status === 404) return null;
     if (!r.ok) { log(`kv get ${key}: HTTP ${r.status}`); return null; }
     return await r.json();
@@ -42,16 +61,18 @@ async function kvGet(key) {
 async function kvPut(key, value, ttl = 0) {
   if (!KV) return;
   try {
-    const r = await fetch(`${KV}/${encodeURIComponent(key)}${ttl ? '?ttl=' + ttl : ''}`, {
-      method: 'PUT', headers: { ...KEY_H, 'content-type': 'application/json' },
-      body: JSON.stringify(value), signal: AbortSignal.timeout(8000)
+    const r = await kvFetch(key, {
+      method: 'PUT',
+      ttl,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(value)
     });
     if (!r.ok) log(`kv put ${key}: HTTP ${r.status}`);
   } catch (e) { log('kv put failed: ' + e.message); }
 }
 async function kvDel(key) {
   if (!KV) return;
-  try { await fetch(`${KV}/${encodeURIComponent(key)}`, { method: 'DELETE', headers: KEY_H, signal: AbortSignal.timeout(8000) }); } catch {}
+  try { await kvFetch(key, { method: 'DELETE' }); } catch (e) { log('kv del failed: ' + e.message); }
 }
 
 async function checkSite() {
