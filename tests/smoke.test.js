@@ -187,6 +187,18 @@ test('скип/ошибка возвращают баллы, FULFILLED — то�
     'reward sync must create/update the skip reward');
 });
 
+test('uptime guard exposes owner status and keeps the bot alive', () => {
+  const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.match(q, /\/api\/admin\/uptime/, 'owner status endpoint must exist');
+  assert.match(q, /sessidx:uptime/, 'status must use a KV key the Worker accepts');
+  assert.match(q, /\/api\/admin\/uptime\/restart-bot/, 'soft bot restart endpoint must exist');
+  const g = fs.readFileSync(path.join(ROOT, 'tools', 'uptime-guard.cjs'), 'utf8');
+  assert.match(g, /checkSite/, 'guard must check the site');
+  assert.match(g, /checkBot/, 'guard must check Twitch bot');
+  assert.match(g, /restartBot/, 'guard must be able to revive the local agent');
+  assert.ok(fs.existsSync(path.join(ROOT, 'tools', 'uptime-guard.vbs')), 'hidden task wrapper must exist');
+});
+
 test('Twitch chat bot ignores its own messages to avoid double replies', () => {
   const t = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
   assert.match(t, /const BOT_MARK = '\\u200B'/, 'bot messages carry an invisible marker');

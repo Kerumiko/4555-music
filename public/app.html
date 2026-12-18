@@ -405,6 +405,18 @@
           <div class="mt"><button class="sm bad" id="btnBotGlobal">Выключить бота для всех</button></div>
         </div>
         <div class="panel">
+          <div class="panel-title">Uptime-бот сайта</div>
+          <div class="hint" style="margin-top:0">Облачный таймер каждые 5 минут будит Render — сайт жив даже при выключенном компьютере. Локальный страж следит за ИИ-агентом и поднимает его при падении. Статус сайта берётся из облака, статус бота — с домашней машины.</div>
+          <div class="row between">
+            <div class="grow"><div class="muted" id="uptimeStatus">Загрузка…</div></div>
+            <span class="pill" id="uptimePill">—</span>
+          </div>
+          <div class="row end mt">
+            <button class="sm" id="btnUptimeRefresh" type="button">Обновить статус</button>
+            <button class="sm" id="btnUptimeRestartBot" type="button">Перезапустить бота</button>
+          </div>
+        </div>
+        <div class="panel">
           <div class="panel-title">Монитор зрителей</div>
           <div class="hint" style="margin-top:0">Список участников чата — это не зрители трансляции: в чате бывают боты, а зритель с закрытым чатом в нём не появится. Настоящее число зрителей берём из Twitch и показываем отдельно. Видно только тебе. Для сбора списка канал нужно один раз переподключить заново — появится право <code>moderator:read:chatters</code>.</div>
           <div class="row end mt">

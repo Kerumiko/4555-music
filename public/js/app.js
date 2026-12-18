@@ -2276,9 +2276,38 @@ if ($('#ecoStreamers')) $('#ecoStreamers').addEventListener('click', async e => 
   } catch (err) { toast(err.message, true); }
 });
 
+async function loadUptime() {
+  try {
+    const d = await api('/api/admin/uptime');
+    const ok = d.ok === true, bad = d.ok === false;
+    const pill = $('#uptimePill');
+    if (pill) {
+      pill.textContent = ok ? 'сайт: онлайн' : bad ? 'сайт: упал' : 'нет данных';
+      pill.className = 'pill' + (ok ? ' on' : bad ? ' bad' : '');
+    }
+    const ago = d.at ? new Date(d.at).toLocaleString('ru-RU') : 'никогда';
+    const site = d.site ? `${d.site.ok ? 'онлайн' : 'недоступен'}${d.site.status ? ' (' + d.site.status + ')' : ''}` : '—';
+    const bot = d.bot ? (d.bot.ok ? 'на связи' : 'нет ответа') : '—';
+    const local = d.running === true ? 'запущен' : d.running === false ? 'не запущен' : '—';
+    $('#uptimeStatus').textContent =
+      `Сайт: ${site} · Twitch-бот: ${bot} · локальный агент: ${local} · проверка: ${ago}` +
+      (d.fails ? ` · провалов подряд: ${d.fails}` : '') +
+      (d.action ? ` · последнее действие: ${d.action}` : '');
+  } catch (e) {
+    $('#uptimeStatus').textContent = 'Не удалось получить статус: ' + e.message;
+  }
+}
+$('#btnUptimeRefresh').addEventListener('click', () => loadUptime());
+$('#btnUptimeRestartBot').addEventListener('click', e => withButton(e.currentTarget, async () => {
+  await api('/api/admin/uptime/restart-bot', { method: 'POST' });
+  toast('Запрос на перезапуск бота отправлен');
+  setTimeout(loadUptime, 3000);
+}));
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
+  loadUptime();
   loadBlocklist();
   loadChatWatch();
   loadEconomy();
