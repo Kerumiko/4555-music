@@ -64,6 +64,10 @@ test('owner command makes the player reload', async () => {
     const state = await st.json();
     const key = new URL('http://x' + state.obsPlayerPath).searchParams.get('key');
     assert.ok(key, 'player key is present in state');
+    // Ссылка для OBS должна быть вечной: повторный запрос не меняет ключ.
+    const again0 = await (await fetch(`http://127.0.0.1:${b.port}/api/queue`, { headers: { cookie: b.cookie } })).json();
+    const key2 = new URL('http://x' + again0.obsPlayerPath).searchParams.get('key');
+    assert.equal(key2, key, 'OBS link must be stable across requests');
 
     const anon = await b.post('/api/player/reload', {});
     assert.equal(anon.status, 401);
@@ -85,6 +89,29 @@ test('owner command makes the player reload', async () => {
 
     const second = await b.post('/api/player/reload', {}, b.cookie);
     assert.equal(second.body.reload, 2);
+  } finally {
+    b.stop();
+  }
+});
+
+test('owner agent can fetch the current player link for OBS', async () => {
+  const b = await boot();
+  try {
+    const anon = await fetch(`http://127.0.0.1:${b.port}/api/admin/player-links`);
+    assert.equal(anon.status, 403);
+
+    const r = await fetch(`http://127.0.0.1:${b.port}/api/admin/player-links`, {
+      headers: { 'x-bot-key': 'k' }
+    });
+    assert.equal(r.status, 200);
+    const d = await r.json();
+    const link = d.links.find(x => x.username === 'reloader');
+    assert.ok(link, 'registered channel must have a player link');
+    const st = await (await fetch(`http://127.0.0.1:${b.port}/api/queue`, { headers: { cookie: b.cookie } })).json();
+    const alias = new URL('http://x' + st.obsPlayerPath).searchParams.get('key');
+    assert.equal(new URL(link.url).searchParams.get('key'), alias,
+      'admin link must use the same eternal alias as the cabinet');
+    assert.match(link.url, /\/player\?key=[a-f0-9]+&obs=1&transparent=1&mode=video$/);
   } finally {
     b.stop();
   }

@@ -2331,13 +2331,23 @@ async function loadAdmin() {
       const seen = u.obsLastSeenMs === null || u.obsLastSeenMs === undefined
         ? '' : `<span>был ${esc(Math.round(u.obsLastSeenMs / 1000))} с назад</span>`;
       const now = u.obsNow ? `<span>играет: ${esc(u.obsNow)}</span>` : '';
+      const url = u.playerUrl ? location.origin + u.playerUrl : '';
       return `<div class="card adm-row">
         <div class="info">
           <div class="t">${esc(u.username)} ${obsTag(u)}</div>
           <div class="m"><span>очередь ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span>${seen}${now}</div>
         </div>
+        <div class="acts">${url ? `<button class="sm" data-copy-player="${esc(url)}">Ссылка</button>` : ''}</div>
       </div>`;
     }).join('') || '<div class="empty">Каналов с плеером нет</div>';
+    const obsHint = $('#adminObsHint');
+    if (obsHint) {
+      const bad = d.badKeyAt ? Date.now() - Number(d.badKeyAt) : null;
+      obsHint.hidden = false;
+      obsHint.textContent = bad !== null && bad < 30 * 60e3
+        ? `OBS приходил с чужим/старым ключом ${Math.max(1, Math.round(bad / 60000))} мин назад — в источнике старая ссылка. Скопируй «Ссылка» и вставь в OBS: она вечная, при ротации ключа не сломается.`
+        : 'Кнопка «Ссылка» даёт вечную ссылку плеера: вставь один раз в OBS, при ротации ключа она не сломается.';
+    }
     $('#adminUsers').innerHTML = users.map(u => `<div class="card adm-row">
       <div class="info">
         <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''} ${obsTag(u)}</div>
@@ -2349,6 +2359,12 @@ async function loadAdmin() {
     </div>`).join('') || '<div class="empty">Пользователей нет</div>';
   } catch (e) { $('#adminUsers').innerHTML = '<div class="msg err">' + esc(e.message) + '</div>'; }
 }
+$('#adminObsList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-copy-player]');
+  if (!b || !b.dataset.copyPlayer) return;
+  try { await navigator.clipboard.writeText(b.dataset.copyPlayer); toast('Вечная ссылка скопирована'); }
+  catch { prompt('Скопируй ссылку для OBS:', b.dataset.copyPlayer); }
+});
 $('#adminUsers').addEventListener('click', async e => {
   const b = e.target.closest('[data-adm]');
   if (!b || actionBusy) return;

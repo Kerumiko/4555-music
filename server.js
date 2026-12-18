@@ -75,7 +75,7 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
+  const { mountQueue, ensurePlayerAlias, ensurePlayerKey, playerAliasOf, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
   // Сохранённые выкупы Twitch поднимаем ДО mountQueue: стартовая чистка
   // очереди вызывает хуки возврата, и они должны найти запись выкупа.
@@ -742,7 +742,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-76',
+    ok: true, now: Date.now(), v: '20261219-77',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1021,9 +1021,10 @@ app.post('/api/obs/connect', wrap(async (req, res) => {
   const port = Number(cfg.server_port) || 4455;
   const password = cfg.server_password || '';
   const origin = safeOrigin(req.body?.origin);
-  // У каждого пользователя свой ключ плеера — OBS-источник ведёт в ЕГО очередь.
-  const playerKey = ensurePlayerKey(u.id);
-  const playerPath = `/player?key=${encodeURIComponent(playerKey)}&obs=1&transparent=1`;
+  // У каждого пользователя свой алиас плеера — OBS-источник ведёт в ЕГО очередь
+  // и не ломается при ротации ключа.
+  ensurePlayerKey(u.id);
+  const playerPath = `/player?key=${encodeURIComponent(ensurePlayerAlias(u.id))}&obs=1&transparent=1`;
   const playerUrl = origin + playerPath;
 
   const obs = await connectLocalObs(port, password);
@@ -1170,6 +1171,25 @@ app.post('/api/admin/profile/pin', wrap(async (req, res) => {
   if (!r.ok) return res.status(400).json(r);
   res.json(r);
 }));
+
+// Актуальные ссылки плеера для локального OBS-агента. Отдаём только владельцу:
+// в ответе есть ключ плеера, но он нужен лишь для источника в OBS.
+app.get('/api/admin/player-links', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !(isOwner(u) || isBot(u))) return res.status(403).json({ error: 'Только владелец' });
+  const db = store.get('users', {}) || {};
+  const links = (db.users || []).map(x => {
+    const s = queueSettings(x.id);
+    const alias = playerAliasOf(x.id);
+    return {
+      userId: x.id,
+      username: x.username,
+      login: (s.twitch && s.twitch.login) || x.username || '',
+      url: `${PUBLIC_URL}/player?key=${encodeURIComponent(alias)}&obs=1&transparent=1&mode=video`
+    };
+  });
+  res.json({ links });
+});
 
 support.register(app, { store, currentUser, isOwner, isBot, wrap });
 
