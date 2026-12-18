@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="/css/theme.css?v=__ASSET_VERSION__">
 <script src="/js/common.js?v=__ASSET_VERSION__" defer></script>
 <script src="/js/app.js?v=__ASSET_VERSION__" defer></script>
+<script src="/js/support.js?v=__ASSET_VERSION__" defer></script>
 </head>
 <body class="page-app">
 
@@ -394,6 +395,14 @@
           <div class="seg" id="roleModeSeg" role="group" aria-label="Режим аккаунта">
             <button type="button" data-mode="streamer">Стример</button>
             <button type="button" data-mode="viewer">Зритель</button>
+          </div>
+        </div>
+        <div class="panel" id="supportPanelAdmin" hidden>
+          <div class="panel-title row between">Техподдержка · диалоги <span class="tag pending" id="supportBadge" hidden>0</span></div>
+          <div class="hint" style="margin-top:0">Сообщения зрителей из чата поддержки. Отвечай прямо здесь — ответ увидят в том же окне.</div>
+          <div class="sup-admin-wrap">
+            <div class="sup-admin-list" id="supportInbox"><div class="empty">Загрузка…</div></div>
+            <div class="sup-admin-detail" id="supportThread"><div class="empty">Выбери обращение</div></div>
           </div>
         </div>
         <div class="panel">

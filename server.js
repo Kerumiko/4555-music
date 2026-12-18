@@ -15,6 +15,7 @@ const instance = require('./lib/instance.cjs');
 const mfa = require('./lib/mfa.cjs');
 const frameStorage = require('./lib/frame-storage.cjs');
 const chatWatch = require('./lib/chat-watch.cjs');
+const support = require('./lib/support.cjs');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_URL = require('./lib/public-url.cjs').resolvePublicUrl(process.env, PORT);
@@ -741,7 +742,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-74',
+    ok: true, now: Date.now(), v: '20261219-75',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1169,6 +1170,8 @@ app.post('/api/admin/profile/pin', wrap(async (req, res) => {
   if (!r.ok) return res.status(400).json(r);
   res.json(r);
 }));
+
+support.register(app, { store, currentUser, isOwner, isBot, wrap });
 
 app.use('/api', (req, res) => {
   res.status(404).json({ error: `Нет маршрута ${req.method} ${req.originalUrl}` });

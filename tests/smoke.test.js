@@ -366,3 +366,18 @@ test('obs, admin, shop and search got the unified finish', () => {
   assert.match(css, /\.search-hit:hover/, 'search results must react to hover');
   assert.match(css, /#sec-queue #orderForm #orderBtn/, 'order button must share the taller field');
 });
+
+test('support chat is reachable from public pages and owner has an inbox', () => {
+  for (const page of ['app.html', 'shop.html', 'order.html', 'search.html', 'profile.html']) {
+    const html = fs.readFileSync(path.join(ROOT, 'public', page), 'utf8');
+    assert.match(html, /\/js\/support\.js/, `${page} must load the support chat`);
+  }
+  const appHtml = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(appHtml, /id="supportPanelAdmin"/);
+  assert.match(appHtml, /id="supportInbox"/);
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'support.js'), 'utf8');
+  assert.match(js, /\/api\/support\/thread/);
+  assert.match(js, /\/api\/admin\/support/);
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.sup-fab \{/, 'support button must be styled');
+});
