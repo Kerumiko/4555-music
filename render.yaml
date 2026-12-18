@@ -10,6 +10,10 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
+      # Признак Render: сервер сразу забирает KV-аренду, не дожидаясь 20 с
+      # освобождения — иначе port scan timeout роняет деплой до listen().
+      - key: RENDER
+        value: "true"
       - key: SKIP_YTDLP
         # render IP блокируется YouTube («Failed to extract any player response»)
         value: "1"

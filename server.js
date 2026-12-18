@@ -47,8 +47,14 @@ async function main() {
   // Один активный процесс: EventSub и очередь живут в памяти. Если другой
   // инстанс ещё держит KV-аренду, ждём его ухода, а не запускаемся параллельно.
   let lease = null;
+  // Render ждёт открытый порт ограниченное время. Ожидание чужой аренды 20 с плюс
+  // загрузка state/EventSub упиралось в его port scan timeout — сервис
+  // помечался как упавший до того, как server.listen() успевал сработать.
+  // На Render сразу забираем аренду силой: через 20 с код всё равно сделал
+  // бы это, просто позже для деплои-сканера.
+  const onRender = process.env.RENDER === 'true';
   if (process.env.DISABLE_INSTANCE_GUARD !== '1') {
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < (onRender ? 0 : 20); i++) {
       lease = instance.claim(store);
       if (lease.ok) break;
       console.warn(`[instance] другой процесс жив ещё ~${lease.retryInSec} с, ждём (${i + 1}/20)`);
@@ -56,7 +62,7 @@ async function main() {
     }
     // Render запускает новый инстанс, пока старый ещё не получил SIGTERM.
     // После ~30 секунд ожидания забираем аренду — иначе деплой всегда падает.
-    if (!lease.ok) {
+    if (!lease || !lease.ok) {
       console.warn('[instance] забираю аренду принудительно: новый деплой');
       lease = instance.claim(store, { force: true });
     }
