@@ -29,6 +29,7 @@
     <button type="button" class="on" data-cat="all">Все</button>
     <button type="button" data-cat="widget">Виджеты</button>
     <button type="button" data-cat="frame">Рамки плеера</button>
+    <button type="button" data-cat="random">Рандом-награды</button>
   </div>
 
   <div class="role-hint" id="shopRole">Проверяем роль…</div>
@@ -60,6 +61,20 @@
       <div class="tile-foot">
         <span>Плеер · стримеры</span>
         <button type="button" data-open="frames">Открыть</button>
+      </div>
+    </article>
+
+    <article class="tile card" data-cat="random" data-open="packs">
+      <div class="tile-top">
+        <span class="tile-logo">?</span>
+        <span class="free">Бесплатно</span>
+        <span class="muted">тестовая идея</span>
+      </div>
+      <h2>Рандом-награды</h2>
+      <p>Свои пачки картинок, гиф и видео. Зритель выкупает награду — эфир показывает случайный арт с музыкой.</p>
+      <div class="tile-foot">
+        <span>Награды · стримеры</span>
+        <button type="button" data-open="packs">Открыть</button>
       </div>
     </article>
   </div>
@@ -206,6 +221,24 @@
         </div>
       </div>
       <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
+    </section>
+
+    <section class="detail" id="detail-packs" hidden>
+      <div class="tool-head">
+        <div class="tool-logo">?</div>
+        <div class="grow">
+          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Награды · только стример</span></div>
+          <h1>Рандом-награды с пачками</h1>
+          <div class="sub">Загрузи свои картинки/гиф/видео и привяжи пачку к награде Twitch. Зритель тратит баллы канала и получает случайный арт. У каждой награды — своя пачка, они не смешиваются.</div>
+        </div>
+      </div>
+
+      <div class="setup-box">
+        <div class="fact"><b>Только стример загружает.</b> Зритель ничего не добавляет — он просто выкупает награду.</div>
+        <div class="fact"><b>Картинка живёт столько, сколько звучит музыка.</b> Без музыки — 5 секунд. Видео идёт со своим звуком.</div>
+        <div class="fact"><b>Награду создай в Twitch.</b> В кабинете укажи её id или точное название и добавь туда картинки.</div>
+        <div class="inline mt"><a class="primary" href="/app?open=packs">Открыть настройку в кабинете</a></div>
+      </div>
     </section>
   </div>
 </div>

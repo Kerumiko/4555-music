@@ -4,7 +4,7 @@
 const sq = new URLSearchParams(location.search);
 const sUrl = $('#widgetUrl');
 const sheet = $('#shopSheet');
-const details = { rating: $('#detail-rating'), frames: $('#detail-frames') };
+const details = { rating: $('#detail-rating'), frames: $('#detail-frames'), packs: $('#detail-packs') };
 let me = null;
 
 function say(text, isErr) {
@@ -161,5 +161,5 @@ document.addEventListener('keydown', e => {
 });
 
 const initialOpen = sq.get('open');
-if (initialOpen === 'rating' || initialOpen === 'frames') openSheet(initialOpen, true);
+if (initialOpen === 'rating' || initialOpen === 'frames' || initialOpen === 'packs') openSheet(initialOpen, true);
 loadRole();

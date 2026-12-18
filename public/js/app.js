@@ -2520,3 +2520,10 @@ $('#btnMfaDisable').addEventListener('click', async () => {
 });
 
 init();
+
+// Прямая ссылка из витрины /shop? -> /app?open=packs открывает нужный
+// раздел магазина сразу, а не оставляет стримера искать плитку.
+if (new URLSearchParams(location.search).get('open') === 'packs') {
+  showTab('sec-shop');
+  setTimeout(() => openShopDetail('packs'), 0);
+}
