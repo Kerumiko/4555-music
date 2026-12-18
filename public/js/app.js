@@ -1033,7 +1033,7 @@ document.addEventListener('click', e => {
 // для гостей и прямых ссылок.
 let shopMe = null;
 let shopLoaded = false;
-const SHOP_DETAILS = { rating: '#shopDetail-rating', frames: '#shopDetail-frames' };
+const SHOP_DETAILS = { rating: '#shopDetail-rating', frames: '#shopDetail-frames', packs: '#shopDetail-packs' };
 function shopSay(text, isErr) {
   for (const id of ['#shopMsg', '#shopMsg2']) {
     const el = $(id);
@@ -1093,6 +1093,7 @@ function openShopDetail(id, fromHistory) {
   shopSay('');
   const x = sheet.querySelector('.ss-x');
   if (x && wasHidden) x.focus();
+  if (id === 'packs') loadPacks();
   if (wasHidden && !fromHistory) {
     try { history.pushState({ shopDetail: id }, ''); shopDetailInHistory = true; } catch {}
   }
@@ -1143,6 +1144,100 @@ async function connectShopTool(raw, btn) {
     btn.textContent = old;
   }
 }
+// --- рандом-награды: пачки загружает и меняет только владелец канала ---
+let packsCache = [];
+function renderPacks(packs) {
+  packsCache = Array.isArray(packs) ? packs : [];
+  const box = $('#packList');
+  if (!box) return;
+  if (!packsCache.length) {
+    box.innerHTML = '<div class="empty">Пачек пока нет. Создай первую и привяжи к награде Twitch.</div>';
+    return;
+  }
+  box.innerHTML = packsCache.map(p => {
+    const files = p.items.length ? p.items.map(i => `
+      <div class="pack-item" title="${esc(i.name || i.kind)}">
+        ${i.kind === 'video'
+          ? `<video src="${esc(i.url)}" muted preload="metadata"></video>`
+          : `<img src="${esc(i.url)}" alt="">`}
+        <button type="button" data-pack-item-del="${esc(p.id)}|${esc(i.id)}" aria-label="Удалить файл">×</button>
+      </div>`).join('') : '<span class="muted">Файлов пока нет</span>';
+    return `
+    <div class="pack-card" data-pack-id="${esc(p.id)}">
+      <div class="pack-head">
+        <b>${esc(p.name)}</b>
+        <span class="muted">${esc(p.rewardId || p.rewardTitle || 'награда не задана')}${p.enabled ? '' : ' · выключена'}</span>
+        <button class="sm" type="button" data-pack-toggle="${esc(p.id)}">${p.enabled ? 'Выключить' : 'Включить'}</button>
+        <button class="sm" type="button" data-pack-del="${esc(p.id)}">Удалить</button>
+      </div>
+      <div class="pack-items">${files}</div>
+      <div class="pack-add">
+        <label>Тип <select data-pack-kind><option value="image">Картинка</option><option value="gif">GIF</option><option value="video">Видео</option></select></label>
+        <label>Файл <input type="file" data-pack-file accept="image/png,image/jpeg,image/webp,image/avif,image/gif,video/mp4,video/webm"></label>
+        <label>Музыка (кроме видео) <input type="file" data-pack-audio accept="audio/mpeg,audio/mp4,audio/ogg,audio/wav,audio/webm"></label>
+        <label>Секунд без музыки <input type="number" data-pack-duration min="1" max="3600" placeholder="5"></label>
+        <button class="sm" type="button" data-pack-add="${esc(p.id)}">Добавить</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+async function loadPacks() {
+  try {
+    const d = await api('/api/reward-packs');
+    renderPacks(d.packs);
+  } catch (e) {
+    shopSay(e.message || 'Не удалось загрузить пачки', true);
+  }
+}
+function readFileData(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    r.readAsDataURL(file);
+  });
+}
+async function packCreate() {
+  if (!shopStreamer()) { shopSay('Пачки создаёт только стример.', true); return; }
+  const name = ($('#packName') || {}).value || '';
+  const reward = ($('#packReward') || {}).value || '';
+  try {
+    await api('/api/reward-packs', {
+      method: 'POST',
+      body: JSON.stringify({ name, rewardId: reward, rewardTitle: reward })
+    });
+    $('#packName').value = '';
+    $('#packReward').value = '';
+    shopSay('Пачка создана — теперь добавь файлы');
+    await loadPacks();
+  } catch (e) { shopSay(e.message || 'Не удалось создать пачку', true); }
+}
+async function packAdd(btn) {
+  if (!shopStreamer()) { shopSay('Файлы загружает только стример.', true); return; }
+  const card = btn.closest('.pack-card');
+  if (!card) return;
+  const file = card.querySelector('[data-pack-file]').files[0];
+  if (!file) { shopSay('Выбери файл', true); return; }
+  const kind = card.querySelector('[data-pack-kind]').value;
+  const sound = card.querySelector('[data-pack-audio]').files[0];
+  const duration = card.querySelector('[data-pack-duration]').value;
+  const old = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Загружаю…';
+  try {
+    const body = { kind, data: await readFileData(file), duration, name: file.name };
+    if (sound && kind !== 'video') body.audioData = await readFileData(sound);
+    const d = await api(`/api/reward-packs/${encodeURIComponent(card.dataset.packId)}/items`, {
+      method: 'POST', body: JSON.stringify(body)
+    });
+    shopSay(`Добавлено файлов: ${d.pack.items.length}`);
+    await loadPacks();
+  } catch (e) {
+    shopSay(e.message || 'Загрузка не удалась', true);
+    btn.disabled = false;
+    btn.textContent = old;
+  }
+}
 document.addEventListener('click', e => {
   const open = e.target.closest('[data-shop-open]');
   if (open) { openShopDetail(open.dataset.shopOpen); return; }
@@ -1166,7 +1261,38 @@ document.addEventListener('click', e => {
     return;
   }
   const conn = e.target.closest('[data-shop-connect]');
-  if (conn) connectShopTool(conn.dataset.shopConnect, conn);
+  if (conn) { connectShopTool(conn.dataset.shopConnect, conn); return; }
+
+  if (e.target.closest('[data-pack-create]')) { packCreate(); return; }
+  const packAddBtn = e.target.closest('[data-pack-add]');
+  if (packAddBtn) { packAdd(packAddBtn); return; }
+  const packDel = e.target.closest('[data-pack-del]');
+  if (packDel) {
+    if (!shopStreamer()) { shopSay('Удаляет только стример.', true); return; }
+    if (!confirm('Удалить пачку и все её файлы?')) return;
+    api(`/api/reward-packs/${encodeURIComponent(packDel.dataset.packDel)}`, { method: 'DELETE' })
+      .then(loadPacks).catch(err => shopSay(err.message || 'Не удалось удалить', true));
+    return;
+  }
+  const packToggle = e.target.closest('[data-pack-toggle]');
+  if (packToggle) {
+    const p = packsCache.find(x => x.id === packToggle.dataset.packToggle);
+    if (!p) return;
+    api('/api/reward-packs', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: p.id, name: p.name, rewardId: p.rewardId, rewardTitle: p.rewardTitle,
+        enabled: !p.enabled
+      })
+    }).then(loadPacks).catch(err => shopSay(err.message || 'Не удалось изменить пачку', true));
+    return;
+  }
+  const itemDel = e.target.closest('[data-pack-item-del]');
+  if (itemDel) {
+    const [packId, itemId] = String(itemDel.dataset.packItemDel || '').split('|');
+    api(`/api/reward-packs/${encodeURIComponent(packId)}/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' })
+      .then(loadPacks).catch(err => shopSay(err.message || 'Не удалось удалить файл', true));
+  }
 });
 
 // Переключение «стример / зритель»: только владелец, роль и админка не меняются.

@@ -479,6 +479,7 @@
           <button type="button" class="on" data-shop-cat="all">Все</button>
           <button type="button" data-shop-cat="widget">Виджеты</button>
           <button type="button" data-shop-cat="frame">Рамки плеера</button>
+          <button type="button" data-shop-cat="random">Рандом-награды</button>
         </div>
         <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
         <div class="shop-tiles">
@@ -506,6 +507,19 @@
             <div class="shop-tile-foot">
               <span>Плеер · стримеры</span>
               <button class="sm" type="button" data-shop-open="frames">Открыть</button>
+            </div>
+          </article>
+          <article class="panel shop-tile" data-cat="random" data-shop-open="packs">
+            <div class="shop-tile-top">
+              <span class="shop-tile-logo">?</span>
+              <span class="shop-free">Бесплатно</span>
+              <span class="muted">тестовая идея</span>
+            </div>
+            <div class="shop-tile-n">Рандом-награды</div>
+            <p>Свои пачки картинок, гиф и видео. Зритель выкупает награду — эфир показывает случайный арт с музыкой.</p>
+            <div class="shop-tile-foot">
+              <span>Награды · стримеры</span>
+              <button class="sm" type="button" data-shop-open="packs">Открыть</button>
             </div>
           </article>
         </div>
@@ -789,6 +803,30 @@
         </div>
       </div>
       <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
+    </section>
+
+    <section class="ss-detail" id="shopDetail-packs" hidden>
+      <div class="ss-head">
+        <span class="shop-tile-logo">?</span>
+        <div class="ss-head-t">
+          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Награды · только стример</span></div>
+          <div class="ss-title">Рандом-награды с пачками</div>
+          <div class="ss-sub">Загрузи свои картинки/гиф/видео и привяжи пачку к награде Twitch. Зритель тратит баллы канала и получает случайный арт. У каждой награды — своя пачка, они не смешиваются.</div>
+        </div>
+      </div>
+
+      <div class="ss-box">
+        <div class="ss-label">Новая пачка</div>
+        <div class="pack-form">
+          <label>Название <input id="packName" maxlength="120" placeholder="Жопки енота"></label>
+          <label>Награда Twitch: id или точное название <input id="packReward" maxlength="120" placeholder="Поцелуй"></label>
+          <button class="primary sm" type="button" data-pack-create>Создать пачку</button>
+        </div>
+        <div class="hint">Награду сначала создай в Twitch. Можно указать её id (надёжнее) или точное название — без привязки пачка не сработает.</div>
+      </div>
+
+      <div id="packList" class="pack-list"><div class="empty">Загрузка…</div></div>
+      <div class="hint">Картинка без музыки показывается 5 секунд. Если добавить музыку, картинка живёт столько, сколько звучит трек. Видео идёт со своим звуком и без отдельной музыки.</div>
     </section>
     </div>
   </div>

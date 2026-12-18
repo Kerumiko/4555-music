@@ -15,6 +15,7 @@ const n = v => { const x = Number(v); return Number.isFinite(x) ? x : 0; };
 function safeUrl(raw) {
   const s = String(raw || '').trim();
   if (/^\/media\/[A-Za-z0-9._~%-]+(?:\?[^\s"'<>]*)?$/.test(s)) return s;
+  if (/^\/packs\/custom\/[a-f0-9]{64}\.[a-z0-9]+$/i.test(s)) return s;
   try {
     const u = new URL(s);
     if (u.protocol === 'https:') return s;
@@ -115,6 +116,8 @@ document.body.appendChild(media);
 let yt = null, ytReady = false;
 let cur = null, engine = null, loadedId = null, loadedYoutubeId = '';
 let queue = [], skew = 0, noticeTimer = null;
+// Картинка/гиф из рандом-награды живут по таймеру (или по окончании звука).
+let artTimer = null, artHasAudio = false;
 let lastAppliedAt = -Infinity, lastSig = null, lastVerdictAt = 0;
 const sent = new Set();
 
@@ -302,8 +305,16 @@ function startTrack(t) {
   // Обновление, отложенное до конца трека, применяем на смене трека:
   // старый уже доиграл, новый после перезагрузки начнётся с начала.
   if (pendingAsset && loadedId && loadedId !== t.id) { reloadForAsset(pendingAsset); return; }
+  clearTimeout(artTimer);
+  artTimer = null;
+  artHasAudio = false;
+  document.body.classList.remove('art-mode');
   cur = t;
   render();
+
+  // Рандом-награда: картинка/гиф на весь экран + необязательная музыка.
+  // Видео из пачки уже содержит звук, отдельную дорожку не создаём.
+  if (t.kind === 'random') { startRandom(t); return; }
 
   const video = isVideo(t);
   const direct = safeUrl(video ? t.videoUrl : (t.audioUrl || t.playUrl));
@@ -384,6 +395,90 @@ function startTrack(t) {
   startYoutube(t, video);
 }
 
+/* Рандом-награда. Ассет уже лежит на нашем сайте, поэтому TikTok/YouTube
+   резолвер и локальный досмотр тут не нужны. Картинка/гиф живут столько,
+   сколько звучит прикреплённая музыка (или столько, сколько указал стример),
+   видео — сколько идёт само видео со своим звуком. */
+function startRandom(t) {
+  const kind = String(t.artKind || 'image');
+  const art = safeUrl(t.artUrl);
+  const sound = safeUrl(t.audioUrl);
+  if (!art) { notice('Не удалось показать награду'); report('failed'); return; }
+  // Тот же выкуп уже в эфире — не перезапускаем его на каждый state-опрос.
+  if (loadedId === t.id && (engine === 'art' || engine === 'media')) return;
+
+  sent.clear();
+  loadedId = t.id;
+  loadedYoutubeId = '';
+  if (ytReady) yt.stopVideo();
+  audio.pause();
+  audio.removeAttribute('src');
+  media.pause();
+  media.removeAttribute('src');
+  document.body.classList.remove('yt-full', 'media-full', 'frame-on');
+  const v = $('#visual');
+  const myId = t.id;
+
+  if (kind === 'video') {
+    engine = 'media';
+    document.body.classList.add('media-full');
+    v.classList.remove('show');
+    media.onloadedmetadata = () => {
+      if (loadedId !== myId || engine !== 'media') return;
+      const dur = media.duration || 0;
+      reportMeta(dur);
+      const off = Math.min(startOffset(t), Math.max(0, dur - 1));
+      if (off > 0) { try { media.currentTime = off; } catch {} }
+      media.play().catch(() => { if (!OBS) notice('Нажми на экран, чтобы включить звук'); });
+    };
+    media.onplaying = () => { if (loadedId === myId) { document.body.classList.add('frame-on'); report('started'); } };
+    media.onended = () => { if (loadedId === myId) report('next'); };
+    media.onerror = () => { if (loadedId === myId) { notice('Не удалось воспроизвести видео'); report('failed'); } };
+    media.src = art;
+    media.load();
+    return;
+  }
+
+  engine = 'art';
+  artHasAudio = !!sound;
+  document.body.classList.add('vis-mode', 'art-mode');
+  v.hidden = false;
+  v.classList.add('show');
+  $('#vtitle').textContent = t.packName || t.title || 'Рандом-награда';
+  $('#vwho').innerHTML = 'выкупил ' + garlandName(t.requester);
+  const vt = $('#vthumb');
+  vt.removeAttribute('src');
+  vt.src = art;
+
+  if (sound) {
+    // Длительность картинки = длительность музыки. Пока метаданные не пришли,
+    // страхуемся пятью минутами, чтобы эфир не встал, если audio.onloadedmetadata
+    // в OBS не сработал.
+    artTimer = setTimeout(() => { if (loadedId === myId) report('next'); }, 300000);
+    audio.onloadedmetadata = () => {
+      if (loadedId !== myId || engine !== 'art') return;
+      const dur = audio.duration || 0;
+      if (!(dur > 0)) return;
+      reportMeta(dur);
+      clearTimeout(artTimer);
+      artTimer = setTimeout(() => { if (loadedId === myId) report('next'); }, (dur + 15) * 1000);
+    };
+    audio.onplaying = () => { if (loadedId === myId) { document.body.classList.add('frame-on'); report('started'); } };
+    audio.onended = () => { if (loadedId === myId) report('next'); };
+    audio.onerror = () => { if (loadedId === myId) { notice('Не удалось воспроизвести музыку'); report('failed'); } };
+    audio.src = sound;
+    audio.load();
+    audio.play().catch(() => { if (!OBS) notice('Нажми на экран, чтобы включить звук'); });
+  } else {
+    const dur = Math.max(1, n(t.duration) || 5);
+    reportMeta(dur);
+    report('started');
+    document.body.classList.add('frame-on');
+    const left = Math.max(1000, dur * 1000 - startOffset(t) * 1000);
+    artTimer = setTimeout(() => { if (loadedId === myId) report('next'); }, left);
+  }
+}
+
 // Запасной путь: YouTube IFrame API. Используется только если yt-dlp не дал
 // прямой поток (или не ответил за 15 секунд).
 function startYoutube(t, video) {
@@ -403,6 +498,9 @@ function startYoutube(t, video) {
 }
 
 function stop() {
+  clearTimeout(artTimer);
+  artTimer = null;
+  artHasAudio = false;
   cur = null;
   loadedId = null;
   loadedYoutubeId = '';
@@ -429,7 +527,7 @@ function stop() {
     cap.textContent = '';
   }
   $('#card').classList.remove('playing');
-  document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on');
+  document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on', 'art-mode');
   const v = $('#visual');
   v.classList.remove('show', 'playing');
   setTimeout(() => { if (!cur) v.hidden = true; }, 500);
@@ -445,6 +543,7 @@ function position() {
   if (engine === 'media') return media.currentTime || 0;
   if (engine === 'yt' && ytReady) return yt.getCurrentTime() || 0;
   if (engine === 'audio') return audio.currentTime || 0;
+  if (engine === 'art') return artHasAudio ? (audio.currentTime || 0) : expectedPos();
   return 0;
 }
 
@@ -452,6 +551,7 @@ function isPlaying() {
   if (engine === 'media') return !media.paused && !media.ended;
   if (engine === 'yt' && ytReady) return yt.getPlayerState() === 1;
   if (engine === 'audio') return !audio.paused;
+  if (engine === 'art') return !!cur;
   return false;
 }
 
@@ -569,7 +669,7 @@ function paint() {
 /* Отвергаем повторные/старые снимки: иначе очередь перестраивается заново и
    тот же YouTube-ролик стартует второй раз. */
 function stateSignature(boot, now, next) {
-  const part = t => t ? [t.id, t.youtubeId, t.status, t.startedAt, t.duration, t.kind] : null;
+  const part = t => t ? [t.id, t.youtubeId, t.status, t.startedAt, t.duration, t.kind, t.artUrl] : null;
   // boot меняется при каждом рестарте сервера: плеер обязан перепроверить
   // текущий трек, даже если его поля не изменились.
   return JSON.stringify([boot || '', part(now), next.map(part)]);
@@ -619,6 +719,7 @@ document.addEventListener('click', () => {
     yt.playVideo();
   }
   if (engine === 'audio' && audio.paused) audio.play().catch(() => {});
+  if (engine === 'art' && artHasAudio && audio.paused) audio.play().catch(() => {});
   if (engine === 'media' && media.paused) media.play().catch(() => {});
 });
 
@@ -709,6 +810,7 @@ async function boot() {
     if (!cur) return;
     if (engine === 'yt' && ytReady) { try { yt.playVideo(); } catch {} }
     if (engine === 'audio' && audio.paused) audio.play().catch(() => {});
+    if (engine === 'art' && artHasAudio && audio.paused) audio.play().catch(() => {});
     if (engine === 'media' && media.paused) media.play().catch(() => {});
   });
   setTimeout(() => { if (!OBS && !isPlaying() && cur) notice('Нажми на экран, чтобы включить звук'); }, 2500);

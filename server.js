@@ -381,11 +381,14 @@ app.set('trust proxy', 1);
 // картинка до 2 МБ в base64 занимает чуть больше, чем в бинарном виде.
 const jsonSmall = express.json({ limit: '4kb' });
 const jsonUpload = express.json({ limit: '12mb' });
+// Пачка: картинка до 2 МБ + звук до 8 МБ в base64 — ≈14 МБ тела.
+const jsonPack = express.json({ limit: '16mb' });
 const jsonBlob = express.json({ limit: '60mb' });
 app.use((req, res, next) =>
   (req.path === '/api/media/blob' ? jsonBlob
-    : (req.path === '/api/frame/upload' || req.path === '/api/viewer/order/file'
-      || req.path === '/api/public/order/file' ? jsonUpload : jsonSmall))
+    : req.path.startsWith('/api/reward-packs') ? jsonPack
+      : (req.path === '/api/frame/upload' || req.path === '/api/viewer/order/file'
+        || req.path === '/api/public/order/file' ? jsonUpload : jsonSmall))
   (req, res, next));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.
@@ -506,6 +509,24 @@ app.get('/frames/custom/:file', async (req, res) => {
       res.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
       res.set('Content-Disposition', 'inline; filename="frame.svg"');
     }
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.send(buf);
+  } catch {
+    res.status(502).end();
+  }
+});
+
+// Ассеты рандом-наград лежат в том же KV/Storage, но в другом namespace.
+// Отдаём со своего домена: workers.dev в РФ часто недоступен.
+app.get('/packs/custom/:file', async (req, res) => {
+  const m = /^([a-f0-9]{64})\.(png|jpe?g|webp|gif|avif|mp4|webm|mp3|m4a|ogg|wav)$/i.exec(req.params.file || '');
+  if (!m) return res.status(404).end();
+  try {
+    const buf = await frameStorage.fetchAsset(m[1], m[2]);
+    if (!buf) return res.status(404).end();
+    res.set('Content-Type', frameStorage.mimeForExt(m[2]));
+    res.set('X-Content-Type-Options', 'nosniff');
+    // Файлы неизменяемы (адрес includes sha256), кэш можно держать год.
     res.set('Cache-Control', 'public, max-age=31536000, immutable');
     res.send(buf);
   } catch {
