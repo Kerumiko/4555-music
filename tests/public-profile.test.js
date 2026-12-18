@@ -439,3 +439,19 @@ test('владелец переключает режим стример/зрит
   });
   assert.equal(denied.status, 403, 'переключать режим может только владелец');
 });
+
+test('кабинет показывает рабочий лимит трека и объясняет авто-профиль', () => {
+  const appHtml = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(appHtml, /id="setMaxDur"/);
+  assert.match(appHtml, /id="maxDurHint"/, 'под полем должен быть объясняющий подсказка');
+
+  const appJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(appJs, /setField\('#setMaxDur', s\.settings\.maxDurationSec/,
+    'поле должно показывать рабочий лимит из /api/settings, а не сырую настройку');
+  assert.match(appJs, /s\.profile\.sources\.maxDurationSec/);
+  assert.match(appJs, /durHint\.hidden = false/);
+  assert.match(appJs, /Сейчас работает авто-лимит/);
+  assert.match(appJs, /задано вручную/);
+  assert.match(appJs, /profile\.why \|\| \[\]/,
+    'подсказка должна брать причину из ответа авто-профиля');
+});

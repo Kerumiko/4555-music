@@ -835,6 +835,15 @@ function render(s) {
       setCheck('#setAiAdult', !!s.settings.aiAdult);
       setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
       setField('#setMaxDur', s.settings.maxDurationSec ?? 1200);
+      const durHint = $('#maxDurHint');
+      if (durHint) {
+        const src = s.profile && s.profile.sources && s.profile.sources.maxDurationSec;
+        const why = (s.profile && s.profile.why || []).filter(x => /лимит трека|онлайн/.test(x));
+        durHint.hidden = false;
+        durHint.textContent = src === 'auto'
+          ? `Сейчас работает авто-лимит: ${s.settings.maxDurationSec ?? 1200} сек (${why.join('; ') || 'подбор по каналу'}). Чтобы закрепить своё значение, просто сохрани поле выше.`
+          : `Рабочий лимит: ${s.settings.maxDurationSec ?? 1200} сек (задано вручную).`;
+      }
       setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
     }
     if (formClean('extraSettingsForm')) {

@@ -307,6 +307,7 @@
               <div class="hint">Когда зритель пишет ключевое слово, бот сам придумывает ответ по его сообщению — не берёт готовую фразу из списка. Реплика появится в чате с упоминанием зрителя. Не чаще раза в 20 секунд одному зрителю на слово.</div>
               <label class="field">Макс. заказов на зрителя<input id="setMaxPerUser" type="number" min="0" max="50"></label>
               <label class="field">Макс. длительность, сек<input id="setMaxDur" type="number" min="0" max="7200" placeholder="0 = без лимита"></label>
+              <div class="hint" id="maxDurHint" hidden style="grid-column:1/-1"></div>
               <label class="field check"><input id="setAnnounce" type="checkbox"><span class="check-txt">Озвучивать «Сейчас играет»</span></label>
               <div style="grid-column:1/-1"><button class="primary" type="submit">Сохранить</button></div>
             </form>
