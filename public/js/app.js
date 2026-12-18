@@ -2323,9 +2323,24 @@ async function loadAdmin() {
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
+    const obsTag = u => u.obsOnline
+      ? '<span class="tag playing">OBS в эфире</span>'
+      : u.obsRecent ? '<span class="tag pending">OBS недавно</span>' : '<span class="tag">OBS выкл</span>';
+    const channels = users.filter(u => u.accountType === 'streamer' || u.playerKeySet || u.obsOnline || u.obsRecent || u.queueTotal > 0);
+    $('#adminObsList').innerHTML = channels.map(u => {
+      const seen = u.obsLastSeenMs === null || u.obsLastSeenMs === undefined
+        ? '' : `<span>был ${esc(Math.round(u.obsLastSeenMs / 1000))} с назад</span>`;
+      const now = u.obsNow ? `<span>играет: ${esc(u.obsNow)}</span>` : '';
+      return `<div class="card adm-row">
+        <div class="info">
+          <div class="t">${esc(u.username)} ${obsTag(u)}</div>
+          <div class="m"><span>очередь ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span>${seen}${now}</div>
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty">Каналов с плеером нет</div>';
     $('#adminUsers').innerHTML = users.map(u => `<div class="card adm-row">
       <div class="info">
-        <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''}</div>
+        <div class="t">${esc(u.username)} ${u.banned ? '<span class="tag pending">бан</span>' : ''} ${u.role === 'owner' ? '<span class="tag">owner</span>' : ''} ${obsTag(u)}</div>
         <div class="m"><span>монет ${esc(num(u.balance))}</span><span>очередь: ${esc(num(u.queueActive))}/${esc(num(u.queueTotal))}</span><span>${esc(u.provider)}</span></div>
       </div>
       <div class="acts">
@@ -2349,6 +2364,7 @@ $('#adminUsers').addEventListener('click', async e => {
     if (b.isConnected) b.disabled = false;
   }
 });
+$('#btnObsOverviewRefresh').addEventListener('click', () => loadAdmin());
 $('#adminCoinsForm').addEventListener('submit', e => {
   e.preventDefault();
   withButton(submitButton(e), async () => {

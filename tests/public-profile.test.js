@@ -416,8 +416,19 @@ test('владелец переключает режим стример/зрит
   assert.equal(me.user.role, 'owner', 'роль админа не должна меняться');
   const shopViewer = await (await fetch(base + '/api/shop/me', { headers: { cookie } })).json();
   assert.equal(shopViewer.user.accountType, 'viewer', 'витрина тоже показывает режим зрителя');
+  // Свежий пинг плеера должен быть виден владельцу в админке, но сам ключ
+  // плеера наружу не отдаётся.
+  const q = await (await fetch(base + '/api/queue', { headers: { cookie } })).json();
+  const playerKey = new URL(q.obsPlayerPath, base).searchParams.get('key');
+  assert.ok(playerKey, 'у канала должен быть ключ плеера');
+  await fetch(base + '/api/player/ping?key=' + encodeURIComponent(playerKey), { method: 'POST' });
   const admin = await fetch(base + '/api/admin/overview', { headers: { cookie } });
   assert.equal(admin.status, 200, 'админские права остаются');
+  const overview = await admin.json();
+  const row = overview.users.find(u => u.username === 'owner_site');
+  assert.equal(row.obsOnline, true, 'подключённый плеер должен быть виден в админке');
+  assert.equal(typeof row.playerKeySet, 'boolean');
+  assert.ok(!('playerKey' in row), 'ключ плеера не должен утекать в админку');
 
   const back = await switchTo('streamer');
   assert.equal(back.status, 200);

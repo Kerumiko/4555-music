@@ -1983,15 +1983,15 @@ body.page-app #sec-owner .panel-title::before {
   content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%;
   background: var(--acc); box-shadow: 0 0 0 4px var(--acc-soft);
 }
-body.page-app #adminUsers { display: grid; gap: 8px; padding: 6px; }
-body.page-app #adminUsers > .empty { padding: 16px 8px; text-align: center; }
-body.page-app #adminUsers .card.adm-row {
+body.page-app #adminUsers, body.page-app #adminObsList { display: grid; gap: 8px; padding: 6px; }
+body.page-app #adminUsers > .empty, body.page-app #adminObsList > .empty { padding: 16px 8px; text-align: center; }
+body.page-app #adminUsers .card.adm-row, body.page-app #adminObsList .card.adm-row {
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--surface-2); padding: 10px 12px;
   transition: border-color .15s, background .15s;
 }
-body.page-app #adminUsers .card.adm-row + .card.adm-row { box-shadow: none; }
-body.page-app #adminUsers .card.adm-row:hover { border-color: var(--line-strong); background: var(--surface-3); }
+body.page-app #adminUsers .card.adm-row + .card.adm-row, body.page-app #adminObsList .card.adm-row + .card.adm-row { box-shadow: none; }
+body.page-app #adminUsers .card.adm-row:hover, body.page-app #adminObsList .card.adm-row:hover { border-color: var(--line-strong); background: var(--surface-3); }
 body.page-app .cw-card { transition: border-color .15s, background .15s, transform .15s; }
 body.page-app .cw-card:hover { background: var(--surface-3); border-color: var(--line-strong); transform: translateY(-1px); }
 body.page-app .cw-card.here:hover { border-color: rgba(112, 213, 114, .65); }
