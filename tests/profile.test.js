@@ -11,6 +11,9 @@ test('музыкальному каналу разрешён длинный тр
   const game = profile.build('k', {}, { category: 'Fortnite', viewers: 15 });
   assert.ok(music.maxDurationSec > game.maxDurationSec,
     `music=${music.maxDurationSec} game=${game.maxDurationSec}`);
+  // Регрессия: GAME_CATS искал слово «game», а в названиях игр его нет —
+  // «Fortnite» получал базовые 15 минут вместо игровых 10.
+  assert.equal(game.maxDurationSec, 600, 'любая не-музыкальная категория — игровой лимит');
 });
 
 test('«Just Chatting» не считается музыкальной категорией', () => {
@@ -75,4 +78,28 @@ test('значения всегда в безопасных границах', (
   const r = profile.build('k', { maxDurationSec: 999999, maxPerUser: -5 }, {});
   assert.ok(r.maxDurationSec <= 4 * 3600);
   assert.ok(r.maxPerUser >= 0);
+});
+
+test('0 = «без лимита» сохраняется, а не превращается в 30 секунд', () => {
+  // В UI написано «0 = без лимита»; нижняя граница clamp(30) резала трек.
+  const r = profile.build('k', { maxDurationSec: 0 }, { category: 'Music' });
+  assert.equal(r.maxDurationSec, 0);
+  assert.equal(r.sources.maxDurationSec, 'user');
+});
+
+test('долитые дефолты не считаются ручной настройкой — авто-профиль работает', () => {
+  // settingsFor() доливает дефолты в usettings. Без явного списка profile
+  // видел бы в них выбор стримера и авто-подстройка не включалась бы никогда.
+  const defaults = { maxDurationSec: 1200, maxPerUser: 3, cooldownSec: 10, voteSkipNeed: 5 };
+  const auto = profile.build('k', defaults, { category: 'Fortnite', viewers: 5 }, {});
+  assert.equal(auto.sources.maxDurationSec, 'auto');
+  assert.equal(auto.maxDurationSec, 600);
+  assert.equal(auto.cooldownSec, 5);
+
+  // Явно выставленный лимит побеждает, остальные остаются авто.
+  const mixed = profile.build('k', { ...defaults, maxDurationSec: 450 },
+    { category: 'Fortnite', viewers: 5 }, { maxDurationSec: true });
+  assert.equal(mixed.maxDurationSec, 450);
+  assert.equal(mixed.sources.maxDurationSec, 'user');
+  assert.equal(mixed.sources.cooldownSec, 'auto');
 });

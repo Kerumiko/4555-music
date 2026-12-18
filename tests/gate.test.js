@@ -165,3 +165,41 @@ test('настройки отдают профиль кабинета и объ�
     assert.ok(r.body.settings.maxPerUser > 0);
   } finally { s.stop(); }
 });
+
+test('сохранение настроек не замораживает авто-профиль, а ручной лимит побеждает', async () => {
+  const s = await boot();
+  try {
+    const first = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(first.body.profile.sources.maxDurationSec, 'auto',
+      'у нового канала лимиты должны считаться профилем, а не дефолтом');
+    assert.equal(first.body.profile.sources.cooldownSec, 'auto');
+
+    // Сохраняем поле, не относящееся к лимитам: авто-профиль должен остаться.
+    const saveChat = await s.api('/api/settings', {
+      method: 'POST', body: JSON.stringify({ chatPrefix: '?' })
+    }, s.cookie);
+    assert.equal(saveChat.status, 200);
+    const afterChat = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(afterChat.body.profile.sources.maxDurationSec, 'auto');
+    assert.equal(afterChat.body.profile.sources.cooldownSec, 'auto');
+
+    // Меняем лимит руками — он становится ручным, остальные остаются авто.
+    const saveLimit = await s.api('/api/settings', {
+      method: 'POST', body: JSON.stringify({ maxDurationSec: 450, cooldownSec: 0 })
+    }, s.cookie);
+    assert.equal(saveLimit.status, 200);
+    const afterLimit = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(afterLimit.body.settings.maxDurationSec, 450);
+    assert.equal(afterLimit.body.settings.cooldownSec, 0);
+    assert.equal(afterLimit.body.profile.sources.maxDurationSec, 'user');
+    assert.equal(afterLimit.body.profile.sources.cooldownSec, 'user');
+    assert.equal(afterLimit.body.profile.sources.maxPerUser, 'auto');
+
+    // 0 = «без лимита» должен сохраняться как 0, а не превращаться в 30 с.
+    await s.api('/api/settings', {
+      method: 'POST', body: JSON.stringify({ maxDurationSec: 0 })
+    }, s.cookie);
+    const zero = await s.api('/api/queue', {}, s.cookie);
+    assert.equal(zero.body.settings.maxDurationSec, 0);
+  } finally { s.stop(); }
+});

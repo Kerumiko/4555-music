@@ -834,7 +834,7 @@ function render(s) {
       setField('#setAiActions', (s.settings.aiActions || []).join(', '));
       setCheck('#setAiAdult', !!s.settings.aiAdult);
       setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
-      setField('#setMaxDur', s.settings.maxDurationSec ?? 600);
+      setField('#setMaxDur', s.settings.maxDurationSec ?? 1200);
       setCheck('#setAnnounce', s.settings.announceNowPlaying !== false);
     }
     if (formClean('extraSettingsForm')) {
