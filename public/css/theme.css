@@ -1588,31 +1588,67 @@ body.page-app .ss-soon {
 }
 
 /* Рандом-награды: пачки ассетов в магазине */
-body.page-app .pack-form { display: grid; gap: 10px; margin-top: 8px; }
-body.page-app .pack-form label { display: grid; gap: 5px; font-size: 12.5px; color: var(--mut); }
-body.page-app .pack-form button { justify-self: start; }
-body.page-app .pack-list { display: grid; gap: 12px; margin-top: 16px; }
+body.page-app .ss-wrap.wide .ss-card { max-width: 940px; }
+body.page-app .pack-form {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px; margin-top: 10px; align-items: end;
+}
+body.page-app .pack-form label { display: grid; gap: 6px; font-size: 12.5px; color: var(--mut); }
+body.page-app .pack-form button { justify-self: start; margin-top: 2px; }
+body.page-app .pack-list { display: grid; gap: 14px; margin-top: 18px; }
 body.page-app .pack-card {
-  border: 1px solid var(--line); border-radius: 12px; padding: 12px;
-  background: var(--surface-2);
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+  background: var(--surface-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03);
 }
 body.page-app .pack-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-body.page-app .pack-head b { font-size: 14px; }
-body.page-app .pack-head .muted { font-size: 12px; }
+body.page-app .pack-head b { font-size: 15px; color: var(--txt); }
+body.page-app .pack-chip {
+  min-width: 0; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 4px 10px; border-radius: 999px; font-size: 11.5px;
+  background: var(--surface-3); border: 1px solid var(--line); color: var(--mut);
+}
+body.page-app .pack-off {
+  padding: 3px 9px; border-radius: 999px; font-size: 11.5px;
+  background: var(--warn-soft); color: var(--warn);
+}
 body.page-app .pack-head button { margin-left: auto; }
-body.page-app .pack-items { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+body.page-app .pack-head button + button { margin-left: 0; }
+body.page-app .pack-items { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 body.page-app .pack-item {
-  position: relative; width: 86px; height: 86px; border-radius: 8px; overflow: hidden;
-  background: #000; border: 1px solid var(--line);
+  position: relative; width: 92px; height: 92px; border-radius: 10px; overflow: hidden;
+  background: #000; border: 1px solid var(--line-strong);
 }
 body.page-app .pack-item img, body.page-app .pack-item video { width: 100%; height: 100%; object-fit: cover; }
 body.page-app .pack-item button {
-  position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; padding: 0;
-  line-height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .7);
+  position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; padding: 0;
+  line-height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .72);
 }
-body.page-app .pack-add { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-body.page-app .pack-add label { display: grid; gap: 4px; font-size: 12px; color: var(--mut); }
-body.page-app .pack-add input[type="number"] { width: 100%; }
+body.page-app .pack-empty {
+  width: 100%; padding: 18px; text-align: center; font-size: 12.5px; color: var(--mut);
+  border: 1px dashed var(--line-strong); border-radius: 10px; background: var(--surface);
+}
+body.page-app .pack-add {
+  display: grid; gap: 12px 14px; align-items: end;
+  grid-template-columns: 130px minmax(0, 1.2fr) minmax(0, 1.2fr) 110px auto;
+  padding-top: 14px; border-top: 1px solid var(--line);
+}
+body.page-app .pack-add label { display: grid; gap: 6px; font-size: 12px; color: var(--mut); }
+body.page-app .pack-add select,
+body.page-app .pack-add input[type="number"],
+body.page-app .pack-add input[type="file"] { width: 100%; }
+body.page-app .pack-add input[type="file"] {
+  padding: 7px 8px; border: 1px dashed var(--line-strong); border-radius: 10px;
+  background: var(--surface); color: var(--mut); font-size: 11.5px;
+}
+body.page-app .pack-add input[type="file"]::file-selector-button {
+  margin-right: 8px; padding: 5px 9px; border: 0; border-radius: 8px;
+  background: var(--acc-soft, var(--surface-3)); color: var(--acc); cursor: pointer;
+}
+@media (max-width: 700px) {
+  body.page-app .pack-form { grid-template-columns: 1fr; }
+  body.page-app .pack-add { grid-template-columns: 1fr 1fr; }
+  body.page-app .pack-add button { grid-column: 1 / -1; }
+}
 
 /* Поиск людей в панели */
 body.page-app .search-panel { max-width: 680px; }

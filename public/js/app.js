@@ -1089,6 +1089,7 @@ function openShopDetail(id, fromHistory) {
     if (el) el.hidden = sel !== target;
   });
   sheet.hidden = false;
+  sheet.classList.toggle('wide', id === 'packs');
   document.body.classList.add('pm-open');
   shopSay('');
   const x = sheet.querySelector('.ss-x');
@@ -1102,6 +1103,7 @@ function closeShopDetail(fromHistory) {
   const sheet = $('#shopSheet');
   if (!sheet || sheet.hidden) return;
   sheet.hidden = true;
+  sheet.classList.remove('wide');
   Object.values(SHOP_DETAILS).forEach(sel => { const el = $(sel); if (el) el.hidden = true; });
   document.body.classList.remove('pm-open');
   shopSay('');
@@ -1161,12 +1163,13 @@ function renderPacks(packs) {
           ? `<video src="${esc(i.url)}" muted preload="metadata"></video>`
           : `<img src="${esc(i.url)}" alt="">`}
         <button type="button" data-pack-item-del="${esc(p.id)}|${esc(i.id)}" aria-label="Удалить файл">×</button>
-      </div>`).join('') : '<span class="muted">Файлов пока нет</span>';
+      </div>`).join('') : '<div class="pack-empty">Файлов пока нет — добавь первый арт</div>';
     return `
     <div class="pack-card" data-pack-id="${esc(p.id)}">
       <div class="pack-head">
         <b>${esc(p.name)}</b>
-        <span class="muted">${esc(p.rewardId || p.rewardTitle || 'награда не задана')}${p.enabled ? '' : ' · выключена'}</span>
+        <span class="pack-chip">${esc(p.rewardTitle || p.rewardId || 'награда не задана')}</span>
+        ${p.enabled ? '' : '<span class="pack-off">выключена</span>'}
         <button class="sm" type="button" data-pack-toggle="${esc(p.id)}">${p.enabled ? 'Выключить' : 'Включить'}</button>
         <button class="sm" type="button" data-pack-del="${esc(p.id)}">Удалить</button>
       </div>
