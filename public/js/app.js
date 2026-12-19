@@ -2358,6 +2358,50 @@ $('#btnAdminChatSend').addEventListener('click', e => withButton(e.currentTarget
   loadAdminChatLog();
 }));
 
+function fillAuditUsers(users) {
+  const sel = $('#auditUser');
+  if (!sel) return;
+  const old = sel.value;
+  sel.innerHTML = '<option value="">— выбери аккаунт —</option>' + (Array.isArray(users) ? users : [])
+    .map(u => `<option value="${esc(u.id)}">@${esc(u.username)}${u.role === 'owner' ? ' · owner' : ''}</option>`).join('');
+  if (old && (Array.isArray(users) ? users : []).some(u => u.id === old)) sel.value = old;
+}
+async function loadAudit() {
+  const box = $('#auditList');
+  const id = $('#auditUser') ? $('#auditUser').value : '';
+  if (!box) return;
+  if (!id) { box.innerHTML = '<div class="empty">Выбери аккаунт выше</div>'; return; }
+  box.innerHTML = '<div class="empty">Загрузка…</div>';
+  try {
+    const d = await api('/api/admin/account/audit?userId=' + encodeURIComponent(id));
+    const when = t => t ? new Date(t).toLocaleString('ru-RU') : '—';
+    const sessions = Array.isArray(d.sessions) ? d.sessions : [];
+    const chat = Array.isArray(d.chat) ? d.chat : [];
+    const ai = Array.isArray(d.ai) ? d.ai : [];
+    box.innerHTML = `
+      <div class="card adm-row"><div class="info">
+        <div class="t">@${esc(d.user && d.user.login || '')} <span class="muted">${esc(d.user && d.user.username || '')}</span></div>
+        <div class="m">входов: ${esc(sessions.length)} · ручных сообщений: ${esc(chat.length)} · AI-реплик: ${esc(ai.length)}</div>
+      </div></div>
+      ${sessions.map(s => `<div class="card adm-row"><div class="info">
+        <div class="t">Вход ${esc(when(s.at))} <span class="muted">до ${esc(when(s.exp))}</span></div>
+        <div class="m">IP: ${esc(s.ip || 'не сохранён')} · сессия: ${esc(s.hash)}…</div>
+      </div></div>`).join('') || '<div class="empty">Входов не записано</div>'}
+      ${chat.map(r => `<div class="card adm-row"><div class="info">
+        <div class="t">В чат канала @${esc(r.login || r.channel)} <span class="muted">${esc(when(r.at))}</span></div>
+        <div class="m">${esc(r.text)}</div>
+      </div><span class="tag ${r.ok ? '' : 'pending'}">${r.ok ? 'отправлено' : 'не отправлено'}</span></div>`).join('')}
+      ${ai.map(r => `<div class="card adm-row"><div class="info">
+        <div class="t">${esc(r.who)} · ${esc(r.trigger)} <span class="muted">${esc(when(r.at))}</span></div>
+        <div class="m">${esc(r.answer)}</div>
+      </div></div>`).join('')}`;
+  } catch (e) {
+    box.innerHTML = '<div class="empty">Не удалось загрузить активность: ' + esc(e.message) + '</div>';
+  }
+}
+$('#btnAuditLoad').addEventListener('click', loadAudit);
+$('#auditUser').addEventListener('change', loadAudit);
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
@@ -2369,6 +2413,7 @@ async function loadAdmin() {
   try {
     const d = await api('/api/admin/overview');
     const users = Array.isArray(d.users) ? d.users : [];
+    fillAuditUsers(users);
     const obsTag = u => u.obsOnline
       ? '<span class="tag playing">Плеер в эфире</span>'
       : u.obsRecent ? '<span class="tag pending">Плеер был недавно</span>' : '<span class="tag">Плеер не подключён</span>';

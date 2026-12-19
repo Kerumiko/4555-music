@@ -336,13 +336,17 @@ async function forgetSession(token) {
       await store.kvSet(key, list.filter(x => x && x.h !== hash), SESSION_TTL_SEC);
   } catch {}
 }
-async function startSession(res, userId) {
+async function startSession(res, userId, ip = '') {
   const token = crypto.randomBytes(32).toString('hex');
   const hash = sha(token);
   const exp = Date.now() + SESSION_DAYS * 864e5;
   // Кэш сразу — запрос не должен зависеть от доступности KV.
   sessionCache.set(hash, { userId, exp });
-  try { await store.kvSet('sess:' + hash, { userId, exp }, SESSION_TTL_SEC); }
+  try {
+    await store.kvSet('sess:' + hash, {
+      userId, exp, at: Date.now(), ip: String(ip || '').slice(0, 80)
+    }, SESSION_TTL_SEC);
+  }
   catch (e) { console.error('[session] create:', e.message); }
   await rememberSession(userId, hash, exp);
   const secure = PUBLIC_URL.startsWith('https') ? '; Secure' : '';
@@ -615,7 +619,7 @@ app.post('/api/auth/register', wrap(async (req, res) => {
   db.users.push(user);
   loginLimiter.clearAccountFailures(ip, '__register__');
   saveDb();
-  await startSession(res, user.id);
+  await startSession(res, user.id, clientIp(req));
   res.json({ user: pub(user) });
 }));
 
@@ -651,7 +655,7 @@ app.post('/api/auth/login', wrap(async (req, res) => {
     consumeRecovery(cfg, check.recoveryIndex);
   }
   loginLimiter.clearAccountFailures(ip, username);
-  await startSession(res, user.id);
+  await startSession(res, user.id, clientIp(req));
   res.json({ user: pub(user) });
 }));
 
@@ -753,7 +757,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
   consumeRecovery(cfg, check.recoveryIndex);
   delete pending[token];
   store.set('mfaPending', pending);
-  await startSession(res, rec.userId);
+  await startSession(res, rec.userId, clientIp(req));
   res.json({ ok: true });
 }));
 
@@ -763,7 +767,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-87',
+    ok: true, now: Date.now(), v: '20261219-88',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -974,7 +978,7 @@ async function twitchCallback(req, res) {
     store.set('mfaPending', pending);
     return res.redirect('/?mfa=' + token);
   }
-  await startSession(res, user.id);
+  await startSession(res, user.id, clientIp(req));
   res.redirect('/app');
 }
 
@@ -1206,6 +1210,31 @@ app.get('/api/admin/chat/log', (req, res) => {
   const items = Array.isArray(store.get('adminChatLog', [])) ? store.get('adminChatLog', []) : [];
   res.json({ items: items.slice().reverse(), account: BOT_NAME });
 });
+// Аудит конкретного аккаунта: где входил (IP и время сессий) и что в его
+// журнале. Токены сессий наружу не отдаём — только хэш и метаданные.
+app.get('/api/admin/account/audit', wrap(async (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  const id = String(req.query.userId || '');
+  const target = (db.users || []).find(x => x && x.id === id);
+  if (!target) return res.status(404).json({ error: 'Аккаунт не найден' });
+  const idx = await store.kvGet('sessidx:' + id).catch(() => null);
+  const sessions = [];
+  for (const s of (Array.isArray(idx) ? idx : [])) {
+    const rec = await store.kvGet('sess:' + s.h).catch(() => null);
+    sessions.push({
+      hash: String(s.h || '').slice(0, 8), at: (rec && rec.at) || 0,
+      exp: s.exp || 0, ip: (rec && rec.ip) || ''
+    });
+  }
+  const login = String((allUsettings()[id] || {}).twitch?.login || target.twitchLogin || target.username).toLowerCase();
+  const chat = (store.get('adminChatLog', []) || [])
+    .filter(x => x.channelId === id).slice(-50).reverse();
+  const ai = (store.get('aiChatLog', []) || [])
+    .filter(x => x.channel === id || String(x.who || '').toLowerCase() === login)
+    .slice(-50).reverse();
+  res.json({ user: { username: target.username, login }, sessions, chat, ai });
+}));
 app.post('/api/admin/chat/send', wrap(async (req, res) => {
   const u = currentUser(req);
   if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });

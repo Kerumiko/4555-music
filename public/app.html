@@ -440,6 +440,15 @@
           <div class="list mt" id="adminChatLog"><div class="empty">Загрузка…</div></div>
         </div>
         <div class="panel">
+          <div class="panel-title">Активность аккаунта</div>
+          <div class="hint" style="margin-top:0">Выбери аккаунт: покажем, откуда он входил (IP и время сессий), что бот писал по его словам и кому. Токены входа не показываются — только хэш.</div>
+          <div class="row end mt">
+            <label class="field">Аккаунт<select id="auditUser"><option value="">— выбери аккаунт —</option></select></label>
+            <button class="sm" id="btnAuditLoad" type="button">Показать</button>
+          </div>
+          <div class="list mt" id="auditList"><div class="empty">Выбери аккаунт выше</div></div>
+        </div>
+        <div class="panel">
           <div class="panel-title">Монитор зрителей</div>
           <div class="hint" style="margin-top:0">Список участников чата — это не зрители трансляции: в чате бывают боты, а зритель с закрытым чатом в нём не появится. Настоящее число зрителей берём из Twitch и показываем отдельно. Видно только тебе. Для сбора списка канал нужно один раз переподключить заново — появится право <code>moderator:read:chatters</code>.</div>
           <div class="row end mt">

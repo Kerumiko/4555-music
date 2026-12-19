@@ -462,3 +462,16 @@ test('owner can review every manual chat message sent through the bot', () => {
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /loadAdminChatLog\(\)/, 'panel loads the log');
 });
+
+test('owner can audit an account sessions and messages', () => {
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');
+  assert.match(srv, /ip: String\(ip \|\| ''\)\.slice\(0, 80\)/, 'new sessions record the IP');
+  assert.match(srv, /store\.kvGet\('sess:' \+ s\.h\)/, 'audit reads session metadata');
+  const tw = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
+  assert.match(tw, /store\.set\('aiChatLog'/, 'AI replies are logged for audit');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="auditUser"[\s\S]{0,300}id="auditList"/, 'audit panel exists');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /\/api\/admin\/account\/audit/, 'panel queries the audit endpoint');
+});
