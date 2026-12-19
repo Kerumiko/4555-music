@@ -2324,6 +2324,26 @@ async function loadAdminChatChannels() {
       `<option value="${esc(ch.id)}">@${esc(ch.login || ch.username)}</option>`).join('');
     if (list.some(ch => ch.id === old)) sel.value = old;
   } catch (e) { /* панель останется пустой, сайт не падает */ }
+  loadAdminChatLog();
+}
+async function loadAdminChatLog() {
+  const box = $('#adminChatLog');
+  if (!box) return;
+  try {
+    const d = await api('/api/admin/chat/log');
+    const acc = $('#adminChatAccount');
+    if (acc) acc.textContent = d.account || '4555_bot';
+    const rows = Array.isArray(d.items) ? d.items : [];
+    box.innerHTML = rows.map(r => `<div class="card adm-row">
+      <div class="info">
+        <div class="t">@${esc(r.login || r.channel)} <span class="muted">${esc(new Date(r.at).toLocaleString('ru-RU'))}</span></div>
+        <div class="m">${esc(r.text)}</div>
+      </div>
+      <span class="tag ${r.ok ? '' : 'pending'}">${r.ok ? 'отправлено' : 'не отправлено'}</span>
+    </div>`).join('') || '<div class="empty">Сообщений пока нет</div>';
+  } catch (e) {
+    box.innerHTML = '<div class="empty">Лог недоступен</div>';
+  }
 }
 $('#btnAdminChatSend').addEventListener('click', e => withButton(e.currentTarget, async () => {
   const userId = $('#adminChatChannel').value;
@@ -2335,6 +2355,7 @@ $('#btnAdminChatSend').addEventListener('click', e => withButton(e.currentTarget
   if (r.ok === false) throw new Error('Twitch не принял сообщение');
   $('#adminChatText').value = '';
   toast('Сообщение отправлено в чат');
+  loadAdminChatLog();
 }));
 
 async function loadAdmin() {

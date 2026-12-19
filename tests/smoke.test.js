@@ -451,3 +451,14 @@ test('verified media survives a Render restart via Supabase Storage', () => {
   const agent = fs.readFileSync(path.join(ROOT, 'tools', 'deep-agent.cjs'), 'utf8');
   assert.ok(agent.includes('object/public/media'), 'agent uploads checked files to permanent storage');
 });
+
+test('owner can review every manual chat message sent through the bot', () => {
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /\/api\/admin\/chat\/log/, 'chat log endpoint exists');
+  assert.match(srv, /store\.set\('adminChatLog'/, 'sent messages are persisted');
+  assert.match(srv, /login: String\(\(st\.twitch/, 'log records which channel received the message');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="adminChatLog"/, 'log panel exists');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /loadAdminChatLog\(\)/, 'panel loads the log');
+});

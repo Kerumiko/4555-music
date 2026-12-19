@@ -763,7 +763,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-86',
+    ok: true, now: Date.now(), v: '20261219-87',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1199,6 +1199,13 @@ app.get('/api/admin/chat/channels', (req, res) => {
     }));
   res.json({ channels });
 });
+// Журнал ручных сообщений: кто, куда и что отправил ботом от имени канала.
+app.get('/api/admin/chat/log', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  const items = Array.isArray(store.get('adminChatLog', [])) ? store.get('adminChatLog', []) : [];
+  res.json({ items: items.slice().reverse(), account: BOT_NAME });
+});
 app.post('/api/admin/chat/send', wrap(async (req, res) => {
   const u = currentUser(req);
   if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
@@ -1212,6 +1219,16 @@ app.post('/api/admin/chat/send', wrap(async (req, res) => {
     return res.status(429).json({ error: 'Не чаще одного сообщения в 10 секунд' });
   const ok = await twitchRewards.sendChat(id, text);
   if (ok) adminChatLast.set(u.id, now);
+  const st = allUsettings()[id] || {};
+  const record = {
+    at: now, owner: u.username, ownerId: u.id,
+    channelId: id, channel: target.username,
+    login: String((st.twitch && st.twitch.login) || target.twitchLogin || target.username),
+    text, ok
+  };
+  const log = Array.isArray(store.get('adminChatLog', [])) ? store.get('adminChatLog', []).slice() : [];
+  log.push(record);
+  store.set('adminChatLog', log.slice(-100));
   res.json({ ok, channel: target.username });
 }));
 

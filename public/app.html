@@ -435,6 +435,9 @@
             <label class="field">Сообщение<input id="adminChatText" maxlength="350" placeholder="Привет, чат!"></label>
           </div>
           <div class="row end mt"><button class="sm primary" id="btnAdminChatSend" type="button">Отправить в чат</button></div>
+          <div class="admin-title mt">Кто и куда писал</div>
+          <div class="hint" style="margin-top:0">Последние ручные сообщения: время, канал и текст. Сообщения идут от имени выбранного канала, сервисная учётка бота (<span id="adminChatAccount">…</span>) в чат не светится.</div>
+          <div class="list mt" id="adminChatLog"><div class="empty">Загрузка…</div></div>
         </div>
         <div class="panel">
           <div class="panel-title">Монитор зрителей</div>
