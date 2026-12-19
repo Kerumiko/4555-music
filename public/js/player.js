@@ -25,6 +25,7 @@ function safeUrl(raw) {
 
 const QS = new URLSearchParams(location.search);
 if (!QS.has('transparent')) document.body.classList.add('bg');
+else document.body.classList.add('obs');
 if (QS.get('fit') === '1') document.body.classList.add('fit-frame');
 const KEY = QS.get('key') || '';
 

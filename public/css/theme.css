@@ -789,6 +789,9 @@ body.page-player .card {
   transition: opacity .4s, transform .4s;
 }
 body.page-player .card.idle { opacity: 0; transform: translateY(12px); }
+/* В OBS между треками экран не должен быть чёрным: показываем «Ожидание трека». */
+body.page-player.obs .card.idle { opacity: 1; transform: none; }
+body.page-player.obs.frame-on .card.idle { opacity: 0; }
 body.page-player .cover {
   position: relative;
   width: 96px; height: 96px;
