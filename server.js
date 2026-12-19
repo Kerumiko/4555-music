@@ -75,7 +75,7 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerAlias, ensurePlayerKey, playerAliasOf, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
+  const { mountQueue, ensurePlayerAlias, ensurePlayerKey, playerAliasOf, resolvePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
   // Сохранённые выкупы Twitch поднимаем ДО mountQueue: стартовая чистка
   // очереди вызывает хуки возврата, и они должны найти запись выкупа.
@@ -561,9 +561,30 @@ app.get('/legal/privacy', (req, res) => res.sendFile(path.join(__dirname, 'publi
 
 // плеер для OBS и браузера: ключ передаётся в URL OBS (?key=...),
 // либо подтверждается по сессии владельца в браузере (см. playerAuth).
-for (const route of ['/player', '/widget', '/widget-framed']) {
+for (const route of ['/widget', '/widget-framed']) {
   app.get(route, (req, res) => sendHtml(res, 'player.html'));
 }
+// /player — вечная ссылка. Если OBS-источник всё ещё настроен на старый
+// персональный ключ (?key=<playerKey>), страница тихо перебрасывается на
+// вечный алиас канала: переконфигурировать OBS не нужно, ссылка «обновляется
+// сама» при первой же перезагрузке плеера. С алиасом в URL редиректа нет.
+app.get('/player', (req, res) => {
+  const raw = String(req.query.key || '');
+  if (raw) {
+    const ukey = resolvePlayerKey(raw);
+    if (ukey) {
+      const alias = playerAliasOf(ukey);
+      if (alias && alias !== raw) {
+        try {
+          const target = new URL(req.originalUrl, 'http://local');
+          target.searchParams.set('key', alias);
+          return res.redirect(302, target.pathname + target.search);
+        } catch { /* кривой URL — отдаём страницу как есть */ }
+      }
+    }
+  }
+  sendHtml(res, 'player.html');
+});
 
 // регистрация
 app.post('/api/auth/register', wrap(async (req, res) => {
@@ -742,7 +763,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-79',
+    ok: true, now: Date.now(), v: '20261219-80',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,

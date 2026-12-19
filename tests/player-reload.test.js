@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const net = require('node:net');
+const crypto = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..');
 const freePort = () => new Promise(r => {
@@ -20,6 +21,23 @@ async function boot() {
   const tmp = name => path.join(os.tmpdir(), `reload-${name}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const stateFile = tmp('state') + '.json';
   const brainDb = tmp('db') + '.db';
+  // Владелец сеется напрямую в состояние: имя OWNER_USERNAME зарезервировано
+  // и обычной регистрацией его не получить.
+  const OWNER_TOKEN = 'owner-session-token';
+  const OWNER_HASH = crypto.createHash('sha256').update(OWNER_TOKEN).digest('hex');
+  fs.writeFileSync(stateFile, JSON.stringify({
+    users: {
+      users: [
+        { id: 'own1', username: 'owner1', lower: 'owner1', role: 'owner', provider: 'local', createdAt: 1 },
+        { id: 'seedchan', username: 'seedchan', lower: 'seedchan', role: 'user', provider: 'local', createdAt: 1 }
+      ],
+      sessions: [{ hash: OWNER_HASH, userId: 'own1', exp: Date.now() + 3600e3 }]
+    },
+    // Канал с «старым» сырым ключом: у такого источника в OBS ещё ключ,
+    // а не вечный алиас — сервер должен сам перебросить его на алиас.
+    userSettings: { seedchan: { playerKey: 'rawkey0123456789abcdef0123456789ab', playerKeyVersion: 2 } },
+    _meta: { savedAt: Date.now() }
+  }));
   const child = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: {
@@ -27,7 +45,7 @@ async function boot() {
       PORT: String(port), PUBLIC_URL: `http://127.0.0.1:${port}`,
       STATE_URL: '', STATE_KEY: '', STATE_NS: '', STATE_FILE: stateFile,
       USE_LOCAL_STATE: '1', DISABLE_TWITCH: '1', SKIP_YTDLP: '1', BRAIN_DB: brainDb,
-      OWNER_USERNAME: 'owner_test', BOT_PASSWORD: 'p', BOT_KEY: 'k'
+      OWNER_USERNAME: 'owner1', BOT_PASSWORD: 'p', BOT_KEY: 'k'
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -54,7 +72,7 @@ async function boot() {
     body: JSON.stringify({ username: 'reloader', password: 'pass12345' })
   });
   const cookie = (reg.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
-  return { port, post, cookie, stop };
+  return { port, post, cookie, stop, stateFile, ownerToken: OWNER_TOKEN };
 }
 
 test('owner command makes the player reload', async () => {
@@ -112,6 +130,62 @@ test('owner agent can fetch the current player link for OBS', async () => {
     assert.equal(new URL(link.url).searchParams.get('key'), alias,
       'admin link must use the same eternal alias as the cabinet');
     assert.match(link.url, /\/player\?key=[a-f0-9]+&obs=1&transparent=1&mode=video$/);
+  } finally {
+    b.stop();
+  }
+});
+
+test('old OBS key redirects to the eternal alias; owner reloads any channel', async () => {
+  const b = await boot();
+  try {
+    const get = async (p, cookie, manual) => {
+      const r = await fetch(`http://127.0.0.1:${b.port}${p}`, {
+        headers: cookie ? { cookie } : {},
+        redirect: manual ? 'manual' : 'follow'
+      });
+      return r;
+    };
+    // Владелец сеется в состояние при старте (имя OWNER_USERNAME зарезервировано).
+    const ownerCookie = 'sid=' + b.ownerToken;
+    const ov = await get('/api/admin/overview', ownerCookie);
+    assert.equal(ov.status, 200, 'seeded owner is accepted');
+
+    // Канал получает вечный алиас через /api/queue.
+    const st = await (await get('/api/queue', b.cookie)).json();
+    const alias = new URL('http://x' + st.obsPlayerPath).searchParams.get('key');
+    assert.ok(/^[a-f0-9]{20}$/.test(alias), 'alias is a 20-hex eternal id');
+
+    // Сырой ключ сеется в состояние заранее (см. boot): из API его уже
+    // не достать — наружу отдаются только вечные алиасы.
+    const playerKey = 'rawkey0123456789abcdef0123456789ab';
+
+    // /player со старым ключом: 302 на алиас с сохранением остальных параметров.
+    const red = await get(`/player?key=${encodeURIComponent(playerKey)}&obs=1&transparent=1`, null, true);
+    assert.equal(red.status, 302, 'old key must redirect');
+    const loc = red.headers.get('location') || '';
+    const redirAlias = new URL('http://x' + loc).searchParams.get('key');
+    assert.ok(/^[a-f0-9]{20}$/.test(redirAlias), 'redirect target uses a fresh alias');
+    assert.notEqual(redirAlias, playerKey, 'redirect swaps the raw key for the alias');
+    assert.ok(loc.includes('obs=1') && loc.includes('transparent=1'), 'redirect keeps other params');
+    // Переход по редиректу и прямой заход с алиасом отдают страницу без 302.
+    const followed = await get(loc);
+    assert.equal(followed.status, 200, 'redirect target loads the player page');
+    const direct = await get(`/player?key=${encodeURIComponent(alias)}&obs=1`, null, true);
+    assert.equal(direct.status, 200, 'alias link never redirects');
+    // Незнакомый ключ не редиректится (нет канала — нет алиаса).
+    const bad = await get('/player?key=deadbeef0000000000000000&obs=1', null, true);
+    assert.equal(bad.status, 200, 'unknown key just serves the page');
+
+    // Владелец перезагружает плеер чужого канала, аноним — нет.
+    const anon = await b.post('/api/admin/player/reload', { username: 'reloader' });
+    assert.equal(anon.status, 401);
+    const adm = await b.post('/api/admin/player/reload', { username: 'reloader' }, ownerCookie);
+    assert.equal(adm.status, 200);
+    assert.equal(adm.body.reload, 1, 'owner forced a reload');
+    const seen = await (await get(`/api/player/state?key=${encodeURIComponent(alias)}`)).json();
+    assert.equal(seen.reload, 1, 'channel state carries the forced reload');
+    const missing = await b.post('/api/admin/player/reload', { username: 'nope' }, ownerCookie);
+    assert.equal(missing.status, 404);
   } finally {
     b.stop();
   }
