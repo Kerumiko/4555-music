@@ -2378,10 +2378,11 @@ async function loadAudit() {
     const sessions = Array.isArray(d.sessions) ? d.sessions : [];
     const chat = Array.isArray(d.chat) ? d.chat : [];
     const ai = Array.isArray(d.ai) ? d.ai : [];
+    const human = Array.isArray(d.human) ? d.human : [];
     box.innerHTML = `
       <div class="card adm-row"><div class="info">
         <div class="t">@${esc(d.user && d.user.login || '')} <span class="muted">${esc(d.user && d.user.username || '')}</span></div>
-        <div class="m">входов: ${esc(sessions.length)} · ручных сообщений: ${esc(chat.length)} · AI-реплик: ${esc(ai.length)}</div>
+        <div class="m">входов: ${esc(sessions.length)} · сам писал в чате: ${esc(human.length)} · бот по его словам: ${esc(ai.length)} · боту писали: ${esc(chat.length)}</div>
       </div></div>
       ${sessions.map(s => `<div class="card adm-row"><div class="info">
         <div class="t">Вход ${esc(when(s.at))} <span class="muted">до ${esc(when(s.exp))}</span></div>
@@ -2394,7 +2395,11 @@ async function loadAudit() {
       ${ai.map(r => `<div class="card adm-row"><div class="info">
         <div class="t">${esc(r.who)} · ${esc(r.trigger)} <span class="muted">${esc(when(r.at))}</span></div>
         <div class="m">${esc(r.answer)}</div>
-      </div></div>`).join('')}`;
+      </div></div>`).join('')}
+      ${human.map(r => `<div class="card adm-row"><div class="info">
+        <div class="t">Сам писал в @${esc(r.channelLogin || r.channel)} <span class="muted">${esc(when(r.at))}</span></div>
+        <div class="m">${esc(r.text)}</div>
+      </div></div>`).join('') || '<div class="empty">Сообщений человека в наших каналах не записано</div>'}`;
   } catch (e) {
     box.innerHTML = '<div class="empty">Не удалось загрузить активность: ' + esc(e.message) + '</div>';
   }

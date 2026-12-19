@@ -423,7 +423,7 @@ test('owner can send a manual chat message from the admin panel', () => {
   assert.match(srv, /\/api\/admin\/chat\/send/, 'manual send endpoint exists');
   assert.match(srv, /adminChatLast\.get\(u\.id\)/, 'owner messages are rate limited');
   const tw = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
-  assert.match(tw, /api, sendChat, onTrackStarted/, 'sendChat must be exposed to the server');
+  assert.match(tw, /sendChat, getHumanChat/, 'sendChat and human chat log must be exposed to the server');
   const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
   assert.match(html, /id="adminChatChannel"[\s\S]{0,300}id="adminChatText"/, 'chat composer exists');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
@@ -474,4 +474,7 @@ test('owner can audit an account sessions and messages', () => {
   assert.match(html, /id="auditUser"[\s\S]{0,300}id="auditList"/, 'audit panel exists');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /\/api\/admin\/account\/audit/, 'panel queries the audit endpoint');
+  assert.match(tw, /rememberHumanChat\(/, 'human chat messages are recorded');
+  assert.match(srv, /getHumanChat\(\)/, 'audit includes what the person wrote themselves');
+  assert.match(ui, /Сам писал в @/, 'panel shows the human messages');
 });

@@ -767,7 +767,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-88',
+    ok: true, now: Date.now(), v: '20261219-89',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1233,7 +1233,11 @@ app.get('/api/admin/account/audit', wrap(async (req, res) => {
   const ai = (store.get('aiChatLog', []) || [])
     .filter(x => x.channel === id || String(x.who || '').toLowerCase() === login)
     .slice(-50).reverse();
-  res.json({ user: { username: target.username, login }, sessions, chat, ai });
+  // Что человек с этим ником сам писал в чате — не бот-ответы. Видно только
+  // в каналах, где подключён наш EventSub.
+  const human = twitchRewards.getHumanChat()
+    .filter(x => x.who === login).slice(-50).reverse();
+  res.json({ user: { username: target.username, login }, sessions, chat, ai, human });
 }));
 app.post('/api/admin/chat/send', wrap(async (req, res) => {
   const u = currentUser(req);
