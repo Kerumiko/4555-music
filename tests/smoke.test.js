@@ -391,6 +391,9 @@ test('news bell is on public pages and news list is well-formed', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'news.js'), 'utf8');
   assert.match(js, /fetch\('\/news\.json'/, 'news list is fetched from news.json');
   assert.match(js, /news_seen/, 'read state is kept in localStorage');
+  assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /\/api\/me\/role/, 'news bell can learn the viewer role');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.news-host \{ position: fixed; right: 18px; bottom: 82px;/, 'bell sits above the support button');
   const news = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'news.json'), 'utf8'));

@@ -88,13 +88,19 @@
     .then(d => {
       const fresh = Array.isArray(d && d.items) ? d.items : [];
       fresh.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
-      items = fresh;
-      if (firstVisit() && fresh.length) {
-        seen = Math.max(...fresh.map(i => Number(i.id) || 0));
-        store.set(K_SEEN, seen);
-      }
-      render();
-      drawBadge();
+      // Админ-заметки видны только владельцу: гости и стримеры их не получают.
+      return fetch('/api/me/role', { cache: 'no-store' })
+        .then(r => r.ok ? r.json() : { role: '' })
+        .catch(() => ({ role: '' }))
+        .then(me => {
+          items = me.role === 'owner' ? fresh : fresh.filter(i => i.audience !== 'owner');
+          if (firstVisit() && items.length) {
+            seen = Math.max(...items.map(i => Number(i.id) || 0));
+            store.set(K_SEEN, seen);
+          }
+          render();
+          drawBadge();
+        });
     })
     .catch(() => { list.innerHTML = '<div class="empty">Не удалось загрузить новости. Попробуй позже.</div>'; });
 })();
