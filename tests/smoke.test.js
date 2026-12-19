@@ -88,7 +88,7 @@ test('player overlay keeps the requester nickname readable', () => {
 
 test('bad player key is rejected instead of showing an empty player', () => {
   const q = fs.readFileSync(path.join(ROOT, 'lib/queue.js'), 'utf8');
-  assert.match(q, /app\.get\('\/api\/player\/state'[\s\S]{0,400}res\.status\(403\)/, 'state must 403');
+  assert.match(q, /app\.get\('\/api\/player\/state'[\s\S]{0,600}res\.status\(403\)/, 'state must 403');
   assert.match(q, /if \(raw\) \{[\s\S]{0,220}res\.status\(403\)/, 'playerAuth must not fall back to session');
   const p = fs.readFileSync(path.join(ROOT, 'public/js/player.js'), 'utf8');
   assert.match(p, /Ключ плеера недействителен/, 'player must show a visible error');

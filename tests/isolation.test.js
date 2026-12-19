@@ -94,11 +94,11 @@ test('два арендатора изолированы: ключи, очере
   const b = await register(port, 'tenant_b');
   assert.notEqual(a.id, b.id, 'id пользователей должны различаться');
 
-  // 1. У каждого свой персональный ключ плеера
+  // 1. У каждого своя вечная ссылка плеера (алиас, 10 байт = 20 hex)
   const qa = await (await fetch(`http://127.0.0.1:${port}/api/queue`, { headers: { cookie: a.cookie } })).json();
   const qb = await (await fetch(`http://127.0.0.1:${port}/api/queue`, { headers: { cookie: b.cookie } })).json();
-  assert.match(qa.obsPlayerPath, /^\/player\?key=[a-f0-9]{36}/, 'ключ плеера A');
-  assert.match(qb.obsPlayerPath, /^\/player\?key=[a-f0-9]{36}/, 'ключ плеера B');
+  assert.match(qa.obsPlayerPath, /^\/player\?key=[a-f0-9]{20}/, 'алиас плеера A');
+  assert.match(qb.obsPlayerPath, /^\/player\?key=[a-f0-9]{20}/, 'алиас плеера B');
   assert.notEqual(qa.obsPlayerPath, qb.obsPlayerPath, 'ключи плеера не должны совпадать');
 
   const keyA = new URL('http://x' + qa.obsPlayerPath).searchParams.get('key');
