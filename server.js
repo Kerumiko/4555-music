@@ -763,7 +763,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261219-81',
+    ok: true, now: Date.now(), v: '20261219-82',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1177,6 +1177,37 @@ app.post('/api/admin/chatwatch/refresh', async (req, res) => {
   }
   res.json(chatWatch.summary());
 });
+
+// Владелец может написать в чат подключённого канала — только вручную,
+// по одному сообщению с паузой, без какой-либо автоматики/спама.
+const adminChatLast = new Map();
+app.get('/api/admin/chat/channels', (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  const all = allUsettings();
+  const channels = (db.users || [])
+    .filter(x => x && x.role !== 'bot' && all[x.id] && all[x.id].twitch && all[x.id].twitch.broadcasterId)
+    .map(x => ({
+      id: x.id, username: x.username,
+      login: String((all[x.id].twitch && all[x.id].twitch.login) || x.twitchLogin || x.username)
+    }));
+  res.json({ channels });
+});
+app.post('/api/admin/chat/send', wrap(async (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только владелец' });
+  const id = String(req.body && req.body.userId || '');
+  const text = String(req.body && req.body.text || '').trim().slice(0, 350);
+  if (!id || !text) return res.status(400).json({ error: 'Нужен канал и текст' });
+  const target = (db.users || []).find(x => x && x.id === id);
+  if (!target) return res.status(404).json({ error: 'Канал не найден' });
+  const now = Date.now();
+  if (now - (adminChatLast.get(u.id) || 0) < 10000)
+    return res.status(429).json({ error: 'Не чаще одного сообщения в 10 секунд' });
+  const ok = await twitchRewards.sendChat(id, text);
+  if (ok) adminChatLast.set(u.id, now);
+  res.json({ ok, channel: target.username });
+}));
 
 // Фиксирует лимит канала как ручной. Нужно, чтобы старые кабинеты с 20 минутами
 // не резались авто-профилем игровой категории. Доступен владельцу и агенту.

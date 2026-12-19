@@ -428,6 +428,8 @@ test('владелец переключает режим стример/зрит
   const row = overview.users.find(u => u.username === 'owner_site');
   assert.equal(row.obsOnline, true, 'подключённый плеер должен быть виден в админке');
   assert.equal(typeof row.playerKeySet, 'boolean');
+  assert.equal(typeof row.queueDone, 'number', 'админка видит, сколько сыграно');
+  assert.equal(typeof row.orderViewers, 'number', 'админка видит число зрителей, заказывавших на канале');
   assert.ok(!('playerKey' in row), 'ключ плеера не должен утекать в админку');
 
   const back = await switchTo('streamer');

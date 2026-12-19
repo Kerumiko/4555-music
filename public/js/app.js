@@ -2313,10 +2313,35 @@ $('#btnUptimeRestartBot').addEventListener('click', e => withButton(e.currentTar
   setTimeout(loadUptime, 3000);
 }));
 
+async function loadAdminChatChannels() {
+  const sel = $('#adminChatChannel');
+  if (!sel) return;
+  try {
+    const d = await api('/api/admin/chat/channels');
+    const list = Array.isArray(d.channels) ? d.channels : [];
+    const old = sel.value;
+    sel.innerHTML = '<option value="">— выбери канал —</option>' + list.map(ch =>
+      `<option value="${esc(ch.id)}">@${esc(ch.login || ch.username)}</option>`).join('');
+    if (list.some(ch => ch.id === old)) sel.value = old;
+  } catch (e) { /* панель останется пустой, сайт не падает */ }
+}
+$('#btnAdminChatSend').addEventListener('click', e => withButton(e.currentTarget, async () => {
+  const userId = $('#adminChatChannel').value;
+  const text = $('#adminChatText').value.trim();
+  if (!userId || !text) { toast('Выбери канал и напиши текст', true); return; }
+  const r = await api('/api/admin/chat/send', {
+    method: 'POST', body: JSON.stringify({ userId, text })
+  });
+  if (r.ok === false) throw new Error('Twitch не принял сообщение');
+  $('#adminChatText').value = '';
+  toast('Сообщение отправлено в чат');
+}));
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
   loadUptime();
+  loadAdminChatChannels();
   loadBlocklist();
   loadChatWatch();
   loadEconomy();
@@ -2340,6 +2365,19 @@ async function loadAdmin() {
         <div class="acts">${url ? `<button class="sm" data-copy-player="${esc(url)}">Ссылка</button>` : ''}</div>
       </div>`;
     }).join('') || '<div class="empty">Каналов с плеером нет</div>';
+    // «Каналы»: статистика заказов зрителей по каждому каналу.
+    const statChannels = users
+      .filter(u => u.accountType === 'streamer' || u.queueTotal > 0)
+      .sort((a, b) => (b.queueTotal || 0) - (a.queueTotal || 0));
+    $('#adminChannelsList').innerHTML = statChannels.map(u => {
+      const total = num(u.queueTotal), done = num(u.queueDone), viewers = num(u.orderViewers);
+      return `<div class="card adm-row">
+        <div class="info">
+          <div class="t">@${esc(u.username)} ${obsTag(u)}</div>
+          <div class="m"><span>заказов всего: ${esc(total)}</span><span>сыграно: ${esc(done)}</span><span>зрителей заказывали: ${esc(viewers)}</span></div>
+        </div>
+      </div>`;
+    }).join('') || '<div class="empty">Каналов пока нет</div>';
     const obsHint = $('#adminObsHint');
     if (obsHint) {
       const bad = d.badKeyAt ? Date.now() - Number(d.badKeyAt) : null;

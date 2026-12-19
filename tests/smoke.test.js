@@ -403,3 +403,26 @@ test('news bell is on public pages and news list is well-formed', () => {
     assert.ok(!/[<>]/.test(i.title + i.text), `news ${i.id} is plain text (rendered with esc)`);
   }
 });
+
+test('admin panel has the per-channel stats section fed by the overview', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /<div class="panel-title">Каналы<\/div>[\s\S]{0,500}id="adminChannelsList"/, 'channels panel exists');
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(js, /#adminChannelsList'[\s\S]{0,600}queueDone[\s\S]{0,200}orderViewers/, 'panel renders done and viewers');
+  const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.match(q, /queueDone: ctx\.q\.items\.filter\(i => i\.status === 'done'\)\.length/, 'overview counts played orders');
+  assert.match(q, /orderViewers: new Set\(/, 'overview counts distinct ordering viewers');
+});
+
+test('owner can send a manual chat message from the admin panel', () => {
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /\/api\/admin\/chat\/channels/, 'connected channels endpoint exists');
+  assert.match(srv, /\/api\/admin\/chat\/send/, 'manual send endpoint exists');
+  assert.match(srv, /adminChatLast\.get\(u\.id\)/, 'owner messages are rate limited');
+  const tw = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
+  assert.match(tw, /api, sendChat, onTrackStarted/, 'sendChat must be exposed to the server');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="adminChatChannel"[\s\S]{0,300}id="adminChatText"/, 'chat composer exists');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /\/api\/admin\/chat\/send/, 'composer posts to the owner-only endpoint');
+});

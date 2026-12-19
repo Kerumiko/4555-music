@@ -428,6 +428,15 @@
           </div>
         </div>
         <div class="panel">
+          <div class="panel-title">Написать в чат канала</div>
+          <div class="hint" style="margin-top:0">Только для владельца и только вручную: выбери подключённый канал, напиши сообщение — бот отправит его от имени канала. Не чаще одного сообщения в 10 секунд.</div>
+          <div class="form-grid mt">
+            <label class="field">Канал<select id="adminChatChannel"><option value="">— выбери канал —</option></select></label>
+            <label class="field">Сообщение<input id="adminChatText" maxlength="350" placeholder="Привет, чат!"></label>
+          </div>
+          <div class="row end mt"><button class="sm primary" id="btnAdminChatSend" type="button">Отправить в чат</button></div>
+        </div>
+        <div class="panel">
           <div class="panel-title">Монитор зрителей</div>
           <div class="hint" style="margin-top:0">Список участников чата — это не зрители трансляции: в чате бывают боты, а зритель с закрытым чатом в нём не появится. Настоящее число зрителей берём из Twitch и показываем отдельно. Видно только тебе. Для сбора списка канал нужно один раз переподключить заново — появится право <code>moderator:read:chatters</code>.</div>
           <div class="row end mt">
@@ -462,6 +471,11 @@
           <div class="hint" id="adminObsHint" hidden></div>
           <div class="row end mt"><button class="sm" type="button" id="btnObsOverviewRefresh">Обновить</button></div>
           <div class="list mt" id="adminObsList" role="status" aria-live="polite"><div class="empty">Загрузка…</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Каналы</div>
+          <div class="hint" style="margin-top:0">Заказы зрителей по каждому каналу: сколько всего, сколько уже сыграло в эфире и сколько разных зрителей хотя бы раз заказывало. Свои заказы стримера тоже считаются.</div>
+          <div class="list mt" id="adminChannelsList"><div class="empty">Загрузка…</div></div>
         </div>
         <div class="panel">
           <div class="panel-title">Пользователи</div>
