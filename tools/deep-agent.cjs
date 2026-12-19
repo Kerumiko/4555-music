@@ -4,6 +4,7 @@
 //   node tools/deep-agent.cjs
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { check, warm, sourceMeta, downloadSource } = require('./deep-check.cjs');
 const learn = require('./deep-learn.cjs');
 
@@ -124,6 +125,24 @@ async function putRaw(path, data) {
 
 async function uploadCheckedFile(file, name) {
   const buf = fs.readFileSync(file);
+  // Supabase Storage — постоянное хранилище: Render free теряет диск при
+  // каждом деплое, и /media/<id> из памяти становился мёртвой ссылкой.
+  const supaUrl = String(E.SUPABASE_URL || '').replace(/\/$/, '');
+  const supaKey = E.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (supaUrl && supaKey && buf.length <= 45 * 1024 * 1024) {
+    const ext = path.extname(name).slice(1).toLowerCase() || 'mp4';
+    const object = `${crypto.randomBytes(12).toString('hex')}.${/^[a-z0-9]{2,4}$/.test(ext) ? ext : 'mp4'}`;
+    try {
+      const r = await fetch(`${supaUrl}/storage/v1/object/media/${object}`, {
+        method: 'POST',
+        headers: { apikey: supaKey, authorization: 'Bearer ' + supaKey,
+          'content-type': mimeOf(name), 'x-upsert': 'true' },
+        body: buf, signal: AbortSignal.timeout(60000)
+      });
+      if (r.ok) return `${supaUrl}/storage/v1/object/public/media/${object}`;
+      log(`storage upload ${r.status}, fallback to chunked upload`);
+    } catch (e) { log('storage upload failed: ' + e.message + ', fallback to chunked upload'); }
+  }
   const start = await api('/api/upload/start', { method: 'POST', body: JSON.stringify({
     name, mime: mimeOf(name), size: buf.length
   }) });

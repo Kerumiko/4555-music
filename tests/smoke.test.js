@@ -446,4 +446,8 @@ test('verified media survives a Render restart via Supabase Storage', () => {
     'player must receive /media even after a deploy');
   const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
   assert.match(q, /const out = await finishBlob\(/, 'upload response waits for the cloud copy');
+  assert.ok(q.replace(/\\\//g, '/').includes('storage/v1/object/public/media'),
+    'owner result accepts a permanent public media URL');
+  const agent = fs.readFileSync(path.join(ROOT, 'tools', 'deep-agent.cjs'), 'utf8');
+  assert.ok(agent.includes('object/public/media'), 'agent uploads checked files to permanent storage');
 });
