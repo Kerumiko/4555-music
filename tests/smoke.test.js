@@ -437,3 +437,13 @@ test('OBS player shows a waiting card instead of a black screen between tracks',
   assert.match(css, /body\.page-player\.obs \.card\.idle \{ opacity: 1; transform: none; \}/,
     'idle card must stay visible in OBS');
 });
+
+test('verified media survives a Render restart via Supabase Storage', () => {
+  const m = fs.readFileSync(path.join(ROOT, 'lib', 'media.js'), 'utf8');
+  assert.match(m, /async function persistBlob\(/, 'checked file is copied to the cloud');
+  assert.match(m, /async function streamStored\(/, 'missing local blob falls back to storage');
+  assert.match(m, /if \(await streamStored\(req, res, req\.params\.id\)\) return;/,
+    'player must receive /media even after a deploy');
+  const q = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.match(q, /const out = await finishBlob\(/, 'upload response waits for the cloud copy');
+});
