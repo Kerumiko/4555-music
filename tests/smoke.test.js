@@ -381,3 +381,25 @@ test('support chat is reachable from public pages and owner has an inbox', () =>
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.sup-fab \{/, 'support button must be styled');
 });
+
+test('news bell is on public pages and news list is well-formed', () => {
+  const pages = ['welcome.html', 'app.html', 'order.html', 'shop.html', 'search.html', 'profile.html'];
+  for (const p of pages) {
+    const html = fs.readFileSync(path.join(ROOT, 'public', p), 'utf8');
+    assert.match(html, /\/js\/news\.js\?v=__ASSET_VERSION__/, `${p} must include news.js`);
+  }
+  const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'news.js'), 'utf8');
+  assert.match(js, /fetch\('\/news\.json'/, 'news list is fetched from news.json');
+  assert.match(js, /news_seen/, 'read state is kept in localStorage');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.news-host \{ position: fixed; right: 18px; bottom: 82px;/, 'bell sits above the support button');
+  const news = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'news.json'), 'utf8'));
+  assert.ok(Array.isArray(news.items) && news.items.length >= 1, 'news.json has items');
+  const ids = news.items.map(i => i.id);
+  assert.equal(new Set(ids).size, ids.length, 'news ids are unique');
+  for (const i of news.items) {
+    assert.ok(Number.isInteger(i.id) && i.id > 0, 'news id is a positive integer');
+    assert.ok(i.title && i.text && i.at, `news ${i.id} has title, text and date`);
+    assert.ok(!/[<>]/.test(i.title + i.text), `news ${i.id} is plain text (rendered with esc)`);
+  }
+});

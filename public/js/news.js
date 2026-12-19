@@ -1,0 +1,100 @@
+/* 4555 news — колокольчик с новостями сайта. Список лежит в /news.json и
+   обновляется с каждым релизом; прочитанное запоминается в localStorage,
+   поэтому значок загорается только когда появилась новая новость. */
+'use strict';
+(() => {
+  const K_SEEN = 'news_seen';
+  const store = {
+    get(k, d = '') { try { return localStorage.getItem(k) ?? d; } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, String(v)); } catch {} }
+  };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const day = at => {
+    const d = new Date(at);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+  };
+
+  const host = document.createElement('div');
+  host.className = 'news-host';
+  host.innerHTML = `
+    <button class="news-fab" id="newsFab" type="button" aria-label="Новости сайта">
+      <span class="news-bell" aria-hidden="true">&#128276;</span><i id="newsDot" hidden></i>
+    </button>
+    <section class="news-panel" id="newsPanel" hidden aria-label="Новости сайта">
+      <header class="sup-head">
+        <div><div class="sup-title">Новости сайта</div><div class="sup-sub">Что нового и что это меняет для тебя</div></div>
+        <button class="sup-x" id="newsClose" type="button" aria-label="Закрыть">×</button>
+      </header>
+      <div class="news-list" id="newsList"><div class="empty">Загрузка…</div></div>
+    </section>`;
+  document.body.appendChild(host);
+
+  const fab = document.getElementById('newsFab');
+  const panel = document.getElementById('newsPanel');
+  const dot = document.getElementById('newsDot');
+  const list = document.getElementById('newsList');
+  let items = [];
+  let seen = Number(store.get(K_SEEN, '0')) || 0;
+
+  function unread() {
+    return items.filter(i => Number(i.id) > seen).length;
+  }
+  function drawBadge() {
+    const n = unread();
+    dot.textContent = n > 9 ? '9+' : String(n);
+    dot.hidden = n === 0;
+    fab.classList.toggle('has-new', n > 0);
+  }
+  function render() {
+    if (!items.length) {
+      list.innerHTML = '<div class="empty">Пока нет новостей.</div>';
+      return;
+    }
+    list.innerHTML = items.map(i => `
+      <article class="news-item ${Number(i.id) > seen ? 'is-new' : ''}">
+        <div class="news-meta"><span class="news-tag">${esc(i.tag || 'Новость')}</span><time>${esc(day(i.at))}</time></div>
+        <div class="news-title">${esc(i.title)}</div>
+        <div class="news-text">${esc(i.text)}</div>
+      </article>`).join('');
+  }
+  function setOpen(open) {
+    panel.hidden = !open;
+    fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && items.length) {
+      // Открыл панель — считаем всё прочитанным.
+      seen = Math.max(...items.map(i => Number(i.id) || 0));
+      store.set(K_SEEN, seen);
+      render();
+      drawBadge();
+    }
+  }
+  // Один раз при первом заходе: не пугаем значком со старыми новостями —
+  // показываем его только для новостей, появившихся после первого визита.
+  function firstVisit() {
+    try { return localStorage.getItem(K_SEEN) === null; } catch { return false; }
+  }
+
+  fab.addEventListener('click', () => setOpen(panel.hidden));
+  document.getElementById('newsClose').addEventListener('click', () => setOpen(false));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) setOpen(false); });
+  document.addEventListener('click', e => {
+    if (panel.hidden || host.contains(e.target)) return;
+    setOpen(false);
+  });
+
+  fetch('/news.json', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(d => {
+      const fresh = Array.isArray(d && d.items) ? d.items : [];
+      fresh.sort((a, b) => (Number(b.id) || 0) - (Number(a.id) || 0));
+      items = fresh;
+      if (firstVisit() && fresh.length) {
+        seen = Math.max(...fresh.map(i => Number(i.id) || 0));
+        store.set(K_SEEN, seen);
+      }
+      render();
+      drawBadge();
+    })
+    .catch(() => { list.innerHTML = '<div class="empty">Не удалось загрузить новости. Попробуй позже.</div>'; });
+})();
