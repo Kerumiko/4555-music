@@ -28,7 +28,9 @@
       </header>
       <div class="news-list" id="newsList"><div class="empty">Загрузка…</div></div>
     </section>`;
-  document.body.appendChild(host);
+  // В кабинете колокольчик живёт в верхней шапке, а не плавает над текстом.
+  const slot = document.getElementById('newsHeaderSlot');
+  (slot || document.body).appendChild(host);
 
   const fab = document.getElementById('newsFab');
   const panel = document.getElementById('newsPanel');

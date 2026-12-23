@@ -2,6 +2,30 @@
    One stylesheet for all pages. Page-specific rules are scoped with a body
    class so identically named elements (.card, .row, .msg, ...) never clash. */
 
+/* Flat workspace layout: separators instead of nested cards, Twitch accent. */
+.set-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 18px; padding-bottom: 8px; }
+.set-tabs button { background: transparent; border: 0; color: var(--mut); font: 500 13px var(--sans); padding: 8px 14px; border-radius: 8px; cursor: pointer; }
+.set-tabs button:hover { color: var(--txt); background: var(--field); }
+.set-tabs button.on { color: var(--txt); background: var(--acc-soft); box-shadow: inset 0 -2px var(--acc); }
+#allSettings .settings-block[hidden] { display: none !important; }
+#allSettings .settings-block .subpage-head { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+#allSettings .settings-block > .panel { background: transparent; border: 0; box-shadow: none; padding: 0; }
+#allSettings .form-grid { align-items: end; }
+body.page-app code, body.page-app .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+/* Compact moderation chips instead of 10 giant checkbox cards */
+body.page-app .mod-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+body.page-app .mod-chips .field.check { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; background: var(--field); cursor: pointer; }
+body.page-app .mod-chips .field.check:has(input:checked) { border-color: var(--acc); background: var(--acc-soft); }
+body.page-app .mod-chips .field.check input { display: none; }
+/* Compact save footer instead of a row of buttons */
+.save-bar { position: sticky; bottom: 14px; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: rgba(33,33,33,.96); border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); }
+.save-bar[hidden] { display: none; }
+/* Queue: two columns on wide screens */
+@media (min-width: 1100px) {
+  body.page-app #sec-queue .wrap-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 20px; align-items: start; }
+}
+
 :root {
   color-scheme: dark;
   --bg: #0f0f0f;
@@ -15,9 +39,9 @@
   --dim: #7d7d7d;
   --line: rgba(255, 255, 255, .08);
   --line-strong: rgba(255, 255, 255, .14);
-  --acc: #8774e1;
-  --acc-hi: #9788ea;
-  --acc-soft: rgba(135, 116, 225, .18);
+  --acc: #9146ff;
+  --acc-hi: #a970ff;
+  --acc-soft: rgba(145, 70, 255, .20);
   --ok: #70d572;
   --ok-soft: rgba(112, 213, 114, .15);
   --bad: #ff5f5f;
@@ -31,7 +55,7 @@
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
   --sans: "Segoe UI", Roboto, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   /* kept for old rules and the OBS overlay */
-  --fg: #f4f4fb; --dim-fg: #9a9ab3; --a: #c9c0f5; --b: #8774e1; --c: #70d572;
+  --fg: #f4f4fb; --dim-fg: #9a9ab3; --a: #c9c0f5; --b: #9146ff; --c: #70d572;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -2223,6 +2247,9 @@ body.page-app #voFileWrap[hidden] { display: none; }
 
 /* Колокольчик новостей — над кнопкой техподдержки. */
 .news-host { position: fixed; right: 18px; bottom: 82px; z-index: 90; }
+#newsHeaderSlot .news-host { position: static; }
+#newsHeaderSlot .news-fab { width: 36px; height: 36px; }
+#newsHeaderSlot .news-panel { position: fixed; right: 18px; top: 62px; }
 .news-fab {
   width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-strong);
   background: var(--surface); color: var(--txt); display: grid; place-items: center;
@@ -2264,4 +2291,27 @@ body.page-app #voFileWrap[hidden] { display: none; }
 .news-text { font-size: 13.5px; line-height: 1.45; color: var(--txt); }
 @media (max-width: 760px) {
   .news-panel { right: -12px; }
+}
+
+/* --- Redesign round 2: switches, drop zone, side preview, active pill --- */
+body.page-app .pill { border: 0; font: 600 12px var(--sans); padding: 3px 9px; border-radius: 999px; cursor: default; }
+body.page-app .pill.act { cursor: pointer; color: #fff; background: var(--acc-soft); }
+body.page-app .pill.act:hover { background: var(--acc); }
+#allSettings .field.check { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; }
+#allSettings .field.check input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: 0 0 auto; width: 38px; height: 22px;
+  border-radius: 999px; background: var(--surface-3); border: 1px solid var(--line-strong); position: relative; cursor: pointer; margin: 0; transition: background .15s, border-color .15s; }
+#allSettings .field.check input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; }
+#allSettings .field.check input[type="checkbox"]:checked { background: var(--acc); border-color: transparent; }
+#allSettings .field.check input[type="checkbox"]:checked::after { transform: translateX(16px); }
+body.page-app .mod-chips .field.check input[type="checkbox"] { display: none !important; }
+body.page-app .frame-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+body.page-app .frame-layout .frame-preview { margin-top: 0; position: sticky; top: 14px; }
+body.page-app .drop-zone { margin-top: 6px; border: 1px dashed var(--line-strong); border-radius: 10px; padding: 18px 14px; text-align: center;
+  color: var(--mut); cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color .15s, background .15s; }
+body.page-app .drop-zone b { color: var(--txt); font-weight: 500; font-size: 13.5px; }
+body.page-app .drop-zone span { font-size: 12px; }
+body.page-app .drop-zone:hover, body.page-app .drop-zone.over { border-color: var(--acc); background: var(--acc-soft); }
+@media (max-width: 900px) {
+  body.page-app .frame-layout { grid-template-columns: 1fr; }
+  body.page-app .frame-layout .frame-preview { position: static; max-width: 320px; }
 }

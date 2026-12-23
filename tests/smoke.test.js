@@ -463,6 +463,27 @@ test('owner can review every manual chat message sent through the bot', () => {
   assert.match(ui, /loadAdminChatLog\(\)/, 'panel loads the log');
 });
 
+test('settings is a separate screen with horizontal tabs and no nested cards', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="navSettings" data-go="sec-settings"/, 'nav opens its own screen');
+  assert.match(html, /<section class="wrap" id="sec-settings"/, 'settings screen exists');
+  assert.match(html, /class="set-tabs" id="setTabs"/, 'horizontal settings tabs exist');
+  assert.match(html, /class="mod-chips"/, 'compact filter chips replace checkbox cards');
+  assert.match(html, /id="newsHeaderSlot"/, 'bell lives in the header');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /--acc: #9146ff/, 'Twitch accent replaced default violet');
+  assert.match(css, /#newsHeaderSlot \.news-host \{ position: static/, 'bell is no longer floating over content');
+  const news = fs.readFileSync(path.join(ROOT, 'public', 'js', 'news.js'), 'utf8');
+  assert.match(news, /newsHeaderSlot/, 'news script mounts into the header when present');
+  assert.match(css, /#allSettings \.field\.check input\[type="checkbox"\]/, 'settings checkboxes render as switches');
+  assert.match(html, /class="drop-zone" id="frameDrop"/, 'frame upload uses a drop zone');
+  assert.match(html, /id="saveBar"/, 'one save bar for unsaved forms');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(html, /Перетащи PNG\/SVG/, 'drop zone copy');
+  assert.match(html, /id="playerPill" data-go="sec-obs"/, 'player pill opens OBS');
+  assert.match(ui, /Плеер не подключён · Открыть OBS/, 'offline pill is actionable');
+});
+
 test('owner can audit an account sessions and messages', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');

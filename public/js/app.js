@@ -672,8 +672,8 @@ function render(s) {
   const owner = !!me;
 
   const pill = $('#playerPill');
-  if (num(s.players) > 0) { pill.className = 'pill on'; pill.textContent = 'плеер: онлайн'; }
-  else { pill.className = 'pill off'; pill.textContent = 'плеер: нет'; }
+  if (num(s.players) > 0) { pill.className = 'pill on'; pill.textContent = 'плеер онлайн'; }
+  else { pill.className = 'pill off act'; pill.textContent = 'Плеер не подключён · Открыть OBS'; }
 
   const ownerRemove = owner ? '<button class="sm bad" data-act="remove" data-id="ID">Убрать</button>' : '';
   // Действия над карточкой: свой заказ можно отменить, владелец может убрать любой.
@@ -692,7 +692,7 @@ function render(s) {
         s.now.status === 'starting' ? 'запускается' : 'играет',
         s.now.status === 'starting' ? 'starting' : 'playing',
         `<button class="sm" data-act="skip">${ic('skip')}Пропустить</button>` + actsFor(s.now), true)
-    : `<div class="empty"><span class="empty-ic">${ic('play')}</span>Эфир ждёт заказ. Закажи видео — и оно появится здесь.</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('play')}</span>Пока тихо. Закажи трек.</div>`;
 
   const q = Array.isArray(s.queue) ? s.queue : [];
   $('#queueCount').textContent = q.length ? `· ${q.length}` : '';
@@ -703,7 +703,7 @@ function render(s) {
           : '';
         return card(i, 'в очереди · ' + (n + 1), 'queued', actsFor(i, kindBtn));
       }).join('')
-    : `<div class="empty"><span class="empty-ic">${ic('queue')}</span>Очередь пуста — добавь трек ниже.</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('queue')}</span>Очередь пуста.</div>`;
 
   const pending = Array.isArray(s.pending) ? s.pending : [];
   // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
@@ -713,7 +713,7 @@ function render(s) {
     ? pending.map(i => card(i, 'на проверке', 'pending',
         `<button class="sm ok" data-act="approve" data-id="${esc(i.id)}">Одобрить</button>
          <button class="sm bad" data-act="reject" data-id="${esc(i.id)}">Отклонить</button>`)).join('')
-    : `<div class="empty"><span class="empty-ic">${ic('check')}</span>Никого нет — все заказы обработаны</div>`;
+    : `<div class="empty"><span class="empty-ic">${ic('check')}</span>Нет заказов на проверке</div>`;
 
   if (s.stats) {
     $('#stTotal').textContent = num(s.stats.total);
@@ -727,8 +727,8 @@ function render(s) {
   const earn = num(s.settings && s.settings.earnPerTrack);
   const bonus = num(s.settings && s.settings.dailyBonus);
   $('#orderHint').textContent = earn > 0
-    ? `Вставь ссылку на YouTube. За каждый сыгранный трек капает +${earn} монет; ежедневный бонус — ${bonus} монет.`
-    : 'Вставь ссылку на YouTube — видео или музыку.';
+    ? `+${earn} монет за трек · бонус ${bonus}/день`
+    : 'Ссылка на YouTube';
   loadCoins();
 
   // Свои заказы «на проверке» показывает общий блок pending выше —
@@ -995,7 +995,7 @@ document.addEventListener('click', e => {
 // Переключение вкладок: видна только активная секция.
 function showTab(id) {
   const titles = {
-    'sec-queue': 'Очередь', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет',
+    'sec-queue': 'Очередь', 'sec-settings': 'Настройки', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет',
     'sec-library': 'Библиотека', 'sec-shop': 'Магазин', 'sec-search': 'Поиск', 'sec-owner': 'Админ'
   };
   if (!titles[id]) id = 'sec-queue';
@@ -1007,6 +1007,13 @@ function showTab(id) {
   if (id === 'sec-shop') loadShop();
   if (id === 'sec-cabinet') loadViewerOrder();
 }
+// Вкладки внутри экрана настроек: одна активная секция вместо простыни.
+$('#setTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-set]');
+  if (!b) return;
+  document.querySelectorAll('#setTabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('#allSettings .settings-block').forEach(s => { s.hidden = s.id !== b.dataset.set; });
+});
 // Поиск людей — прямо в панели; профиль из результата открывается в окне.
 let searchTimer = null;
 let searchSeq = 0;
@@ -1708,6 +1715,45 @@ $('#frameSettingsForm').addEventListener('submit', e => {
     frameDirty = false;
     scheduleLoad();
   });
+});
+
+// Drag-n-drop вместо нативного input file: зона кликабельна, файл попадает
+// в тот же скрытый input, а имя показываем рядом.
+const frameDrop = $('#frameDrop');
+const frameInput = $('#frameFile');
+const setFrameFile = file => {
+  if (!file || !frameInput) return;
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  frameInput.files = dt.files;
+  const label = $('#frameFileName');
+  if (label) label.textContent = file.name;
+  dirtyForms.add('frameSettingsForm');
+  frameDirty = true;
+};
+if (frameDrop && frameInput) {
+  frameDrop.addEventListener('click', () => frameInput.click());
+  frameDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); frameInput.click(); } });
+  frameDrop.addEventListener('dragover', e => { e.preventDefault(); frameDrop.classList.add('over'); });
+  frameDrop.addEventListener('dragleave', () => frameDrop.classList.remove('over'));
+  frameDrop.addEventListener('drop', e => {
+    e.preventDefault();
+    frameDrop.classList.remove('over');
+    setFrameFile(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
+  });
+  frameInput.addEventListener('change', () => setFrameFile(frameInput.files && frameInput.files[0]));
+}
+
+// Одна плашка сохранения вместо десятка кнопок: собирает все изменённые формы.
+const saveBar = $('#saveBar');
+const updateSaveBar = () => { if (saveBar) saveBar.hidden = dirtyForms.size === 0; };
+setInterval(updateSaveBar, 400);
+$('#btnSaveAll').addEventListener('click', () => {
+  for (const id of [...dirtyForms]) {
+    const f = document.getElementById(id);
+    if (f) f.requestSubmit();
+  }
+  setTimeout(updateSaveBar, 600);
 });
 
 // Загрузка с ПК или из галереи телефона: сервер кладёт файл в облако и
