@@ -306,6 +306,24 @@
               <label class="field">Ключевые слова, через запятую<input id="setAiKeywords" placeholder="кусь, привет, бот"></label>
               <label class="field">Действия с @ником, через запятую<input id="setAiActions" placeholder="обнял, обняла, обнять"></label>
               <label class="field check"><input id="setAiAdult" type="checkbox"><span class="check-txt">Дерзкий стиль 18+ (без порно и ненависти)</span></label>
+              <div class="admin-title mt">Свои команды</div>
+              <div class="hint" style="margin-top:0">Формат: <code>!имя|текст|кулдаун_сек</code>, по одной команде в строке. В тексте работают <code>{who}</code> и <code>{channel}</code>.</div>
+              <label class="field">Команды<textarea id="setCustomCommands" rows="4" placeholder="!discord|Ссылка на Discord: ...|30"></textarea></label>
+              <div class="admin-title mt">Таймеры и приветствия</div>
+              <label class="field">Авто-сообщения, формат <code>текст|секунд</code><textarea id="setChatTimers" rows="3" placeholder="Подпишись на канал!|600"></textarea></label>
+              <label class="field check"><input id="setWelcomeEnabled" type="checkbox"><span class="check-txt">Приветствовать новичков в чате</span></label>
+              <label class="field">Фразы приветствия, по одной в строке ({who} = ник)<textarea id="setGreetings" rows="3" placeholder="Привет, {who}! Добро пожаловать 🎉"></textarea></label>
+              <div class="admin-title mt">OBS: оповещения, TTS, цели, Discord</div>
+              <label class="field check"><input id="setAlertsEnabled" type="checkbox"><span class="check-txt">Оповещения в OBS-виджет</span></label>
+              <label class="field">Текст оповещения<input id="setAlertText" placeholder="Спасибо за заказ!"></label>
+              <label class="field">Ссылка на звук (https)<input id="setAlertSound" placeholder="https://..."></label>
+              <label class="field check"><input id="setTtsEnabled" type="checkbox"><span class="check-txt">Озвучивать AI-ответы (TTS в OBS-виджете)</span></label>
+              <label class="field">Голос TTS<input id="setTtsVoice" placeholder="по умолчанию"></label>
+              <label class="field">Пауза TTS, сек<input id="setTtsCooldown" type="number" min="0" max="3600"></label>
+              <label class="field">Цели, формат <code>имя|текущее|цель</code><textarea id="setGoals" rows="3" placeholder="Подписчики|120|200"></textarea></label>
+              <label class="field">Discord webhook (https)<input id="setDiscordWebhook" placeholder="https://discord.com/api/webhooks/..."></label>
+              <label class="field check"><input id="setDiscordNotifyOrders" type="checkbox"><span class="check-txt">Писать в Discord о новых заказах</span></label>
+              <div class="hint">Виджет OBS: <code>/widget/alerts?channel=ВАШ_НИК</code> — показывает оповещения, цели и озвучку. <code>/api/stream/summary</code> — статистика за эфир.</div>
               <div class="hint">Когда зритель пишет ключевое слово, бот сам придумывает ответ по его сообщению — не берёт готовую фразу из списка. Реплика появится в чате с упоминанием зрителя. Не чаще раза в 20 секунд одному зрителю на слово.</div>
               <label class="field">Макс. заказов на зрителя<input id="setMaxPerUser" type="number" min="0" max="50"></label>
               <label class="field">Макс. длительность, сек<input id="setMaxDur" type="number" min="0" max="7200" placeholder="0 = без лимита"></label>
@@ -438,6 +456,20 @@
           <div class="admin-title mt">Кто и куда писал</div>
           <div class="hint" style="margin-top:0">Последние ручные сообщения: время, канал и текст. Сообщения идут от имени выбранного канала, сервисная учётка бота (<span id="adminChatAccount">…</span>) в чат не светится.</div>
           <div class="list mt" id="adminChatLog"><div class="empty">Загрузка…</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-title">Розыгрыши</div>
+          <div class="hint" style="margin-top:0">Запуск из чата: <code>!giveaway старт &lt;приз&gt; &lt;секунд&gt;</code> (модератор), зрители пишут <code>!giveaway</code>, остановка и выбор победителя — <code>!giveaway стоп</code>. История ниже.</div>
+          <div class="form-grid mt">
+            <label class="field">Приз<input id="gaPrize" placeholder="например, 500 монет"></label>
+            <label class="field">Длительность, сек<input id="gaDuration" type="number" min="30" max="86400" value="120"></label>
+          </div>
+          <div class="row end mt">
+            <button class="sm primary" id="btnGaStart" type="button">Запустить</button>
+            <button class="sm" id="btnGaStop" type="button">Завершить и выбрать</button>
+          </div>
+          <div class="muted mt" id="gaStatus">Загрузка…</div>
+          <div class="list mt" id="gaHistory"></div>
         </div>
         <div class="panel">
           <div class="panel-title">Активность аккаунта</div>

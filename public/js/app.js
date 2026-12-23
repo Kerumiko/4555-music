@@ -833,6 +833,20 @@ function render(s) {
       setField('#setAiKeywords', (s.settings.aiKeywords || []).join(', '));
       setField('#setAiActions', (s.settings.aiActions || []).join(', '));
       setCheck('#setAiAdult', !!s.settings.aiAdult);
+    setField('#setCustomCommands', (s.settings.customCommands || []).map(c =>
+      `!${c.name}|${c.text}|${c.cooldownSec || 0}`).join('\n'));
+    setField('#setChatTimers', (s.settings.chatTimers || []).map(t => `${t.text}|${t.seconds}`).join('\n'));
+    setCheck('#setWelcomeEnabled', !!s.settings.welcomeEnabled);
+    setField('#setGreetings', (s.settings.greetings || []).join('\n'));
+    setCheck('#setAlertsEnabled', !!s.settings.alertsEnabled);
+    setField('#setAlertText', s.settings.alertText || '');
+    setField('#setAlertSound', s.settings.alertSound || '');
+    setCheck('#setTtsEnabled', !!s.settings.ttsEnabled);
+    setField('#setTtsVoice', s.settings.ttsVoice || '');
+    setField('#setTtsCooldown', s.settings.ttsCooldownSec ?? 20);
+    setField('#setGoals', (s.settings.goals || []).map(g => `${g.name}|${g.current}|${g.target}`).join('\n'));
+    setField('#setDiscordWebhook', s.settings.discordWebhook || '');
+    setCheck('#setDiscordNotifyOrders', !!s.settings.discordNotifyOrders);
       setField('#setMaxPerUser', s.settings.maxPerUser ?? 3);
       setField('#setMaxDur', s.settings.maxDurationSec ?? 1200);
       const durHint = $('#maxDurHint');
@@ -1613,6 +1627,25 @@ $('#chatSettingsForm').addEventListener('submit', e => {
       aiKeywords: $('#setAiKeywords').value,
       aiActions: $('#setAiActions').value,
       aiAdult: $('#setAiAdult').checked,
+      customCommands: ($('#setCustomCommands').value || '').split('\n').map(l => {
+        const [n, t, c] = l.split('|'); return { name: n, text: t, cooldownSec: Number(c) || 0 };
+      }).filter(c => c.name && c.text),
+      chatTimers: ($('#setChatTimers').value || '').split('\n').map(l => {
+        const i = l.lastIndexOf('|'); return i > 0 ? { text: l.slice(0, i), seconds: Number(l.slice(i + 1)) || 600 } : null;
+      }).filter(Boolean),
+      welcomeEnabled: $('#setWelcomeEnabled').checked,
+      greetings: ($('#setGreetings').value || '').split('\n').map(x => x.trim()).filter(Boolean),
+      alertsEnabled: $('#setAlertsEnabled').checked,
+      alertText: $('#setAlertText').value,
+      alertSound: $('#setAlertSound').value,
+      ttsEnabled: $('#setTtsEnabled').checked,
+      ttsVoice: $('#setTtsVoice').value,
+      ttsCooldownSec: Number($('#setTtsCooldown').value),
+      goals: ($('#setGoals').value || '').split('\n').map(l => {
+        const [n, cur, tgt] = l.split('|'); return { name: n, current: Number(cur) || 0, target: Number(tgt) || 100 };
+      }).filter(g => g.name),
+      discordWebhook: $('#setDiscordWebhook').value,
+      discordNotifyOrders: $('#setDiscordNotifyOrders').checked,
       maxPerUser: Number($('#setMaxPerUser').value),
       maxDurationSec: Number($('#setMaxDur').value),
       announceNowPlaying: $('#setAnnounce').checked
@@ -2407,11 +2440,42 @@ async function loadAudit() {
 $('#btnAuditLoad').addEventListener('click', loadAudit);
 $('#auditUser').addEventListener('change', loadAudit);
 
+async function loadGiveaway() {
+  const box = $('#gaStatus');
+  if (!box) return;
+  try {
+    const d = await api('/api/giveaway');
+    const a = d.active;
+    box.textContent = a
+      ? `Активен: «${esc(a.prize)}» · участников: ${Object.keys(a.entries || {}).length} · до ${new Date(a.endsAt).toLocaleTimeString('ru-RU')}`
+      : 'Активного розыгрыша нет';
+    const rows = Array.isArray(d.history) ? d.history : [];
+    $('#gaHistory').innerHTML = rows.slice().reverse().slice(0, 10).map(r =>
+      `<div class="card adm-row"><div class="info">
+        <div class="t">${esc(r.prize)} <span class="muted">${esc(new Date(r.at).toLocaleString('ru-RU'))}</span></div>
+        <div class="m">участников: ${esc(r.entries)} · победитель: ${r.winner ? '@' + esc(r.winner) : 'не был выбран'}</div>
+      </div></div>`).join('') || '<div class="empty">Розыгрышей пока не было</div>';
+  } catch (e) { box.textContent = 'Не удалось загрузить'; }
+}
+$('#btnGaStart').addEventListener('click', e => withButton(e.currentTarget, async () => {
+  await api('/api/giveaway/start', { method: 'POST', body: JSON.stringify({
+    prize: $('#gaPrize').value, durationSec: Number($('#gaDuration').value) || 120
+  }) });
+  toast('Розыгрыш запущен');
+  loadGiveaway();
+}));
+$('#btnGaStop').addEventListener('click', e => withButton(e.currentTarget, async () => {
+  const r = await api('/api/giveaway/stop', { method: 'POST', body: '{}' });
+  toast(r.winner ? `Победитель: @${r.winner}` : 'Розыгрыш завершён');
+  loadGiveaway();
+}));
+
 async function loadAdmin() {
   loadAdminPending();
   loadBotStatus();
   loadUptime();
   loadAdminChatChannels();
+  loadGiveaway();
   loadBlocklist();
   loadChatWatch();
   loadEconomy();
