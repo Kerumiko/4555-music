@@ -108,6 +108,13 @@
             <h2 class="sec-title">Очередь <span id="queueCount"></span></h2>
             <div class="list" id="queueBox"></div>
 
+            <div class="mod-section mod-pending owner-pending" id="adminPendingWrap" hidden>
+              <div class="mod-head mod-pending-head">
+                <h3>Ждут твоего одобрения · все каналы: <span id="adminPendingCount">0</span></h3>
+              </div>
+              <div class="list mod-pending-list" id="adminPendingBox" aria-live="polite"></div>
+            </div>
+
             <div id="sec-pending" hidden>
               <h2 class="sec-title">Ждут одобрения <span id="pendingCount"></span></h2>
               <div class="list" id="pendingBox"></div>
@@ -206,12 +213,6 @@
             </form>
           </div>
 
-          <div class="mod-section mod-pending" id="adminPendingWrap" hidden>
-            <div class="mod-head mod-pending-head">
-              <h3>Ожидают проверки: <span id="adminPendingCount">0</span></h3>
-            </div>
-            <div class="list mod-pending-list" id="adminPendingBox" aria-live="polite"></div>
-          </div>
         </div>
 
         <div class="settings-block" id="sp-twitch">

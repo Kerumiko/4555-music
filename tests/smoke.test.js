@@ -528,7 +528,9 @@ test('moderation is a flat two-mode screen and 2FA lives in cabinet security', (
     'manual mode description fits one line');
   assert.match(mod, /id="botBlock"[\s\S]*id="btnBotToggle"/, 'bot toggle is a separate switch row');
   assert.match(mod, /id="modFiltersForm"[\s\S]*class="mod-chips"/, 'blocked categories stay compact chips');
-  assert.match(mod, /id="adminPendingWrap"[\s\S]*id="adminPendingBox"/, 'pending queue block exists');
+  assert.ok(!mod.includes('id="adminPendingWrap"'), 'global pending queue is not buried in moderation settings');
+  assert.match(html, /<section id="sec-queue">[\s\S]*?id="adminPendingWrap"[\s\S]*?id="adminPendingBox"/,
+    'cross-channel pending approvals live in the Queue tab');
   for (const gone of ['qAdminWrap', 'btnAdminMod', 'btnMod', 'setManualApprove', 'adminModMode', 'modHint']) {
     assert.ok(!mod.includes(gone), `duplicated moderation control ${gone} is gone`);
   }
@@ -549,7 +551,8 @@ test('moderation is a flat two-mode screen and 2FA lives in cabinet security', (
     'manual mode requires approval after bot check');
   assert.match(ui, /requireModeration: botOn, botManualApprove: false/,
     'automatic mode lets the bot queue clean tracks');
-  assert.match(ui, /wrap\.hidden = !show/, 'pending queue shows only in manual mode');
+  assert.match(ui, /if \(wrap\) wrap\.hidden = !show/, 'pending queue visibility follows owner role only');
+  assert.match(ui, /setInterval\(loadAdminPending, 4000\)/, 'pending queue auto-refreshes every 4s');
   assert.match(ui, /classList\.toggle\('is-empty', !items\.length\)/, 'pending empty state is compact');
   assert.ok(!/toggleModeration|#btnAdminMod|#setManualApprove|#qAdminWrap/.test(ui),
     'old duplicated moderation handlers are gone');

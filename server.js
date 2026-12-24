@@ -199,6 +199,29 @@ const pub = u => ({ id: u.id, username: u.username, role: u.role, provider: u.pr
 // Локальная регистрация НИКОГДА не даёт owner даже если логин совпадает с
 // OWNER_USERNAME. Owner — только подтверждённый Twitch-логин или явный админ.
 const roleFor = (name, id) => (OWNER_ID ? String(id) === OWNER_ID : String(name).toLowerCase() === OWNER) ? 'owner' : 'user';
+// Роль owner пересчитываем при каждом запросе, а не только при первой регистрации:
+// в базе могла остаться роль 'user' (старый аккаунт или устаревший OWNER_TWITCH_ID).
+// Owner выдаём только подтверждённому через Twitch OAuth аккаунту — либо с
+// совпадающим twitchId, либо с логином OWNER_USERNAME. Локальная регистрация
+// паролем владельцем стать не может.
+function applyOwnerRole(u) {
+  if (!u || u.role === 'bot' || !OWNER) return u;
+  try {
+    const lower = String(u.lower || u.username || '').toLowerCase();
+    let twId = String(u.twitchId || '');
+    let twLogin = u.provider === 'twitch' ? String(u.twitchLogin || lower).toLowerCase() : String(u.twitchLogin || '').toLowerCase();
+    if (lower === OWNER && (!twId || !twLogin)) {
+      // Канал мог быть привязан к парольному аккаунту через «Подключить Twitch»:
+      // OAuth-подключение канала тоже подтверждает Twitch-логин владельца.
+      const t = (require('./lib/queue').settingsFor(u.id).twitch) || {};
+      twId = twId || String(t.broadcasterId || '');
+      twLogin = twLogin || String(t.login || '').toLowerCase();
+    }
+    const ok = (OWNER_ID && twId && twId === OWNER_ID) || (twLogin && twLogin === OWNER);
+    if (ok && u.role !== 'owner') u.role = 'owner';
+  } catch { /* очередь ещё не поднята при старте — проверим при следующем запросе */ }
+  return u;
+}
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 function safeEqualStr(a, b) {
   const x = Buffer.from(String(a || ''));
@@ -280,7 +303,7 @@ function currentUser(req) {
   if (!token) return null;
   const s = sessionCache.get(sha(token));
   if (!s || s.exp < Date.now()) return null;
-  return db.users.find(u => u.id === s.userId) || null;
+  return applyOwnerRole(db.users.find(u => u.id === s.userId) || null);
 }
 // За Cloudflare + Render req.ip часто оказывается IP самого прокси — тогда
 // лимит на IP бьёт по всем зрителям сразу. Cloudflare передаёт настоящий адрес

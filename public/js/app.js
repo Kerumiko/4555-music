@@ -2303,20 +2303,13 @@ function paintBotControl(on, globalOff) {
   }
 }
 function paintModMode(mode) {
-  const isAdmin = !!(me && me.role === 'owner');
   document.querySelectorAll('#sp-moder [data-mod-mode]').forEach(r => {
     r.checked = r.dataset.modMode === mode;
     const card = r.closest('.mod-mode');
     if (card) card.classList.toggle('on', r.checked);
   });
-  const wrap = $('#adminPendingWrap');
-  if (wrap) {
-    const show = isAdmin && mode === 'manual';
-    const shouldLoad = show && wrap.dataset.mode !== 'manual';
-    wrap.hidden = !show;
-    wrap.dataset.mode = show ? 'manual' : '';
-    if (shouldLoad) loadAdminPending();
-  }
+  // Общий блок «Ждут твоего одобрения» живёт во вкладке «Очередь» и не зависит
+  // от личного режима модерации владельца — его рисует paintAdminPending().
   if (lastState && lastState.bot) paintBotControl(!!lastState.bot.enabled, lastState.bot.globalEnabled === false);
 }
 let modBusy = false;
@@ -2439,7 +2432,32 @@ async function loadBotStatus() {
   }
 }
 
+let adminPendingTimer = null;
+let adminPendingSig = null;
+let adminPendingPrimed = false;
+const knownAdminPendingIds = new Set();
+
+function paintAdminPending() {
+  const show = !!(me && me.role === 'owner');
+  const wrap = $('#adminPendingWrap');
+  if (wrap) wrap.hidden = !show;
+  if (!show) {
+    const nav = $('#navPending');
+    if (nav) nav.hidden = true;
+    if (adminPendingTimer) { clearInterval(adminPendingTimer); adminPendingTimer = null; }
+    return;
+  }
+  if (!adminPendingTimer) adminPendingTimer = setInterval(loadAdminPending, 4000);
+  loadAdminPending();
+}
+
+const PENDING_WHY = {
+  bot: 'на проверке бота', 'bot-review': 'вопрос от бота', auto: 'флаг автопроверки',
+  sight: 'нужен взгляд', deep: 'после досмотра'
+};
+
 async function loadAdminPending() {
+  if (!me || me.role !== 'owner') return;
   try {
     const d = await api('/api/admin/pending');
     const items = Array.isArray(d.items) ? d.items : [];
@@ -2447,19 +2465,55 @@ async function loadAdminPending() {
     if (count) count.textContent = String(items.length);
     const wrap = $('#adminPendingWrap');
     if (wrap) wrap.classList.toggle('is-empty', !items.length);
-    $('#adminPendingBox').innerHTML = items.length ? items.map(i => `
+
+    // Счётчик в меню «Очередь» видно из любого раздела — сразу заметно,
+    // что кто-то ждёт одобрения.
+    const nav = $('#navPending');
+    if (nav) {
+      nav.hidden = items.length === 0;
+      nav.textContent = String(items.length);
+    }
+
+    // Сигналим только о НОВЫХ заказах (при первой загрузке страницы не пищим).
+    const fresh = [];
+    for (const i of items) {
+      if (!knownAdminPendingIds.has(i.id)) {
+        knownAdminPendingIds.add(i.id);
+        if (adminPendingPrimed) fresh.push(i);
+      }
+    }
+    if (fresh.length) {
+      toast(`На модерации новый заказ (${fresh.length}) — ждёт в «Очереди»`);
+      try { beep('review'); } catch {}
+    }
+    adminPendingPrimed = true;
+
+    // Перерисовываем список только при изменении состава/статуса, чтобы
+    // кнопки под курсором не прыгали и не мешали нажатию.
+    const sig = items.map(i => [i.id, i.status, i.needsReview, i.deep && i.deep.state].join(':')).join('|');
+    if (sig === adminPendingSig) return;
+    adminPendingSig = sig;
+    const box = $('#adminPendingBox');
+    if (!box) return;
+    box.innerHTML = items.length ? items.map(i => {
+      const deepState = i.deep && i.deep.state;
+      const why = (deepState && deepState !== 'clean')
+        ? 'проверка: ' + ({ flagged: 'флаг', error: 'ошибка', checking: 'идёт досмотр' }[deepState] || deepState)
+        : (PENDING_WHY[i.needsReview] || 'на проверке');
+      return `
       <div class="card">
         <div class="info">
           <div class="t">${esc(i.title || i.youtubeId)}</div>
-          <div class="m"><span>канал: @${esc(i.owner)}</span><span>от: ${esc(i.requester)}</span><span>${esc(i.via)}</span></div>
+          <div class="m"><span>канал: @${esc(i.owner)}</span><span>от: ${esc(i.requester)}</span><span>${esc(why)}</span></div>
         </div>
         <div class="acts">
           ${ytButton(i.youtubeId)}
-          <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">Одобрить</button>
-          <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">Отклонить</button>
+          <button class="sm ok" type="button" data-amod="approve" data-id="${esc(i.id)}">Одобрить</button>
+          <button class="sm bad" type="button" data-amod="reject" data-id="${esc(i.id)}">Отклонить</button>
         </div>
-      </div>`).join('') : '<div class="mod-pending-empty">очередь пуста</div>';
-  } catch (e) { /* не владелец или ошибка — блок просто пустой */ }
+      </div>`;
+    }).join('') : '<div class="mod-pending-empty">Сейчас ничего не ждёт — новые заказы появятся здесь сами.</div>';
+  } catch (e) { /* не владелец или сбой сети — повторим на следующем опросе */ }
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-amod]');
@@ -2934,6 +2988,7 @@ async function init() {
   if (!d.user) return redirectToLogin();
   me = d.user;
   const isAdmin = me.role === 'owner';
+  paintAdminPending();
   // Режим выбирается в кабинете: владелец может стать зрителем для примерки,
   // при этом роль owner и админка остаются.
   const streamer = me.accountType === 'streamer';
