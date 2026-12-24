@@ -19,7 +19,7 @@
   host.className = 'news-host';
   host.innerHTML = `
     <button class="news-fab" id="newsFab" type="button" aria-label="Новости сайта">
-      <span class="news-bell" aria-hidden="true">&#128276;</span><i id="newsDot" hidden></i>
+      <span class="news-bell" aria-hidden="true"><img src="/news-bell.svg" alt=""></span><i id="newsDot" hidden></i>
     </button>
     <section class="news-panel" id="newsPanel" hidden aria-label="Новости сайта">
       <header class="sup-head">

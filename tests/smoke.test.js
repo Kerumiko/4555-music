@@ -236,12 +236,12 @@ test('the tools shop lives inside the panel, not only on a separate page', () =>
   assert.match(html, /<section id="sec-shop">/, 'shop section must be in the panel');
   assert.match(html, /id="shopSheet"/, 'shop item dialog must be in the panel');
   assert.match(html, /data-shop-connect="rating"/, 'connect buttons must stay available');
-  assert.match(html, /data-go="sec-shop"[^>]*title="Магазин инструментов"/, 'nav item must switch the tab');
+  assert.match(html, /data-go="sec-shop"[^>]*title="Инструменты и оформление канала"/, 'nav item must switch the tab');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(ui, /function loadShop\(\)/, 'shop loader must exist');
   assert.match(ui, /function openShopDetail\(id(?:, fromHistory)?\)/, 'detail dialog opener must exist');
   assert.match(ui, /'\/api\/shop\/connect'/, 'shop connect must reuse the API');
-  assert.match(ui, /'sec-shop': 'Магазин'/, 'tab title must be registered');
+  assert.match(ui, /'sec-shop': 'Инструменты'/, 'tab title must be registered');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.shop-tile/, 'shop tile styles must exist');
   assert.match(css, /\.ss-card/, 'shop dialog styles must exist');
@@ -390,6 +390,9 @@ test('news bell is on public pages and news list is well-formed', () => {
   }
   const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'news.js'), 'utf8');
   assert.match(js, /fetch\('\/news\.json'/, 'news list is fetched from news.json');
+  assert.match(js, /news-bell\.svg/, 'bell button uses the custom icon instead of an emoji');
+  assert.match(js, /id="newsDot"/, 'unread counter is kept');
+  assert.ok(fs.existsSync(path.join(ROOT, 'public', 'news-bell.svg')), 'bell icon file exists');
   assert.match(js, /news_seen/, 'read state is kept in localStorage');
   assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
@@ -591,6 +594,31 @@ test('cabinet is split into three tabs with a two-column overview and wide histo
     'cabinet uses the wider content grid');
   assert.match(css, /\.cab-grid \{[\s\S]{0,120}grid-template-columns: minmax\(0, 1\.6fr\) minmax\(280px, 1fr\)/,
     'overview is two columns');
+});
+
+test('library and shop are merged into one tools screen with frame previews', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="navShop"[^>]*>[\s\S]{0,120}Инструменты/, 'one nav item replaces Library and Shop');
+  assert.ok(!html.includes('id="navLibrary"') && !html.includes('id="sec-library"'),
+    'the duplicated library screen is gone');
+  assert.ok(!html.includes('class="soon">free'), 'the free badge next to the nav item is gone');
+  const shopStart = html.indexOf('<section id="sec-shop">');
+  const shopEnd = html.indexOf('<section id="sec-search">', shopStart);
+  const shop = html.slice(shopStart, shopEnd);
+  assert.match(shop, /Все инструменты бесплатны/, 'one free line replaces repeated badges');
+  assert.match(shop, /id="toolsConnected"[\s\S]*id="libList"/, 'connected tools section exists');
+  assert.match(shop, /id="toolsCatalog"[\s\S]*class="tool-preview"/, 'catalog has real previews');
+  assert.match(shop, /data-tool-frame="gold"[\s\S]*frame-gold\.svg/, 'frames preview their images');
+  assert.match(shop, /data-shop-open="rating"[\s\S]*panels\/rating-panel\.png/, 'widget preview uses a real screenshot');
+  assert.ok(!/shop-tile-logo|покупка не нужна|Подключение в один клик/.test(shop),
+    'placeholder letters and repeated free copy are gone');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function activeFrameOf\(s\)/, 'active frame is separated from added items');
+  assert.match(ui, /используется в плеере/, 'active frame status is explicit');
+  assert.match(ui, /btn\.textContent = active \? 'Используется' : 'Выбрать'/, 'only one frame is active at a time');
+  assert.match(ui, /async function chooseLib\(id, btn\)/, 'catalog uses the same API as connected tools');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /\.tool-preview \{[\s\S]{0,120}aspect-ratio: 16 \/ 9/, 'frame previews are 16:9');
 });
 
 test('owner can audit an account sessions and messages', () => {

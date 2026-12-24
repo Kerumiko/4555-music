@@ -65,9 +65,8 @@
       <button class="mi" id="navSettings" data-go="sec-settings"><svg class="ic"><use href="#i-settings"/></svg><span class="mi-t">Настройки</span></button>
       <button class="mi" id="navObs" data-go="sec-obs"><svg class="ic"><use href="#i-obs"/></svg><span class="mi-t">OBS</span></button>
       <button class="mi" data-go="sec-cabinet"><svg class="ic"><use href="#i-user"/></svg><span class="mi-t">Кабинет</span></button>
-      <button class="mi" id="navLibrary" data-go="sec-library"><svg class="ic"><use href="#i-list"/></svg><span class="mi-t">Библиотека</span></button>
+      <button class="mi" id="navShop" type="button" data-go="sec-shop" title="Инструменты и оформление канала"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Инструменты</span></button>
       <button class="mi" id="navSearch" type="button" data-go="sec-search" title="Поиск каналов и зрителей"><svg class="ic"><use href="#i-globe"/></svg><span class="mi-t">Поиск</span></button>
-      <button class="mi" id="navShop" type="button" data-go="sec-shop" title="Магазин инструментов"><svg class="ic"><use href="#i-shop"/></svg><span class="mi-t">Магазин</span><span class="soon">free</span></button>
       <button class="mi" id="navOrder" type="button" data-go="sec-cabinet" data-scroll="viewerOrderCard" title="Заказать музыку у стримера"><svg class="ic"><use href="#i-play"/></svg><span class="mi-t">Заказать</span></button>
       <button class="mi" data-go="sec-owner" id="navOwner" hidden><svg class="ic"><use href="#i-shield"/></svg><span class="mi-t">Админ</span></button>
     </nav>
@@ -628,74 +627,102 @@
         </div>
       </section>
 
-      <section id="sec-library">
-        <div class="panel">
-          <div class="admin-title" style="margin-bottom:8px">Библиотека</div>
-          <div class="hint" style="margin-top:0">Все инструменты и рамки, которые подключены к твоему каналу. Всё бесплатно — покупка не нужна. Включённое можно выключить и включить обратно.</div>
-          <div class="list mt" id="libList"><div class="empty">Загрузка…</div></div>
-          <div class="mt"><button class="primary sm" type="button" data-go="sec-shop">Открыть магазин</button></div>
-        </div>
-      </section>
-
       <section id="sec-shop">
-        <div class="panel shop-hero">
-          <div class="shop-hero-l">
-            <span class="shop-hero-ic"><svg class="ic"><use href="#i-shop"/></svg></span>
-            <div>
-              <div class="admin-title" style="margin-bottom:4px">Магазин инструментов</div>
-              <div class="strong">Инструменты для эфира — бесплатно</div>
-              <div class="muted">Виджет рейтинга и рамки плеера. Подключение в один клик, покупка не нужна.</div>
-            </div>
+        <div class="tools-head">
+          <div>
+            <h2 class="tools-title">Инструменты</h2>
+            <div class="muted">Все инструменты бесплатны</div>
           </div>
           <div class="shop-role" id="shopRole">Проверяем роль…</div>
         </div>
-        <div class="shop-cats" id="shopCats">
+        <nav class="set-tabs tools-tabs" id="shopCats" aria-label="Категории инструментов">
           <button type="button" class="on" data-shop-cat="all">Все</button>
+          <button type="button" data-shop-cat="frame">Рамки</button>
           <button type="button" data-shop-cat="widget">Виджеты</button>
-          <button type="button" data-shop-cat="frame">Рамки плеера</button>
-          <button type="button" data-shop-cat="random">Рандом-награды</button>
-        </div>
+        </nav>
         <div class="msg" id="shopMsg" role="alert" aria-live="polite"></div>
-        <div class="shop-tiles">
-          <article class="panel shop-tile" data-cat="widget" data-shop-open="rating">
-            <div class="shop-tile-top">
-              <span class="shop-tile-logo">#</span>
-              <span class="shop-free">Бесплатно</span>
-              <span class="muted">покупка не нужна</span>
-            </div>
-            <div class="shop-tile-n">Рейтинг заказов</div>
-            <p>Топ заказов канала, обновление раз в 5 секунд. В OBS, на Twitch и в описании.</p>
-            <div class="shop-tile-foot">
-              <span>Виджет · стримеры</span>
+
+        <div class="tools-section" id="toolsConnected">
+          <div class="tools-sec-title">Подключено</div>
+          <div class="list" id="libList"><div class="empty">Загрузка…</div></div>
+        </div>
+
+        <div class="tools-section" id="toolsCatalog">
+          <div class="tools-sec-title">Каталог</div>
+          <div class="tools-catalog" id="toolsCatalogGrid">
+            <article class="panel shop-tile" data-cat="frame" data-tool-frame="neon">
+              <div class="tool-preview"><img src="/frames/frame-neon.svg" alt="Рамка Неон"></div>
+              <div class="tool-body">
+                <div class="tool-name">Неон</div>
+                <div class="muted">Рамка плеера</div>
+              </div>
+              <button class="sm" type="button" data-lib="neon">Выбрать</button>
+            </article>
+            <article class="panel shop-tile" data-cat="frame" data-tool-frame="gold">
+              <div class="tool-preview"><img src="/frames/frame-gold.svg" alt="Рамка Золото"></div>
+              <div class="tool-body">
+                <div class="tool-name">Золото</div>
+                <div class="muted">Рамка плеера</div>
+              </div>
+              <button class="sm" type="button" data-lib="gold">Выбрать</button>
+            </article>
+            <article class="panel shop-tile" data-cat="frame" data-tool-frame="ice">
+              <div class="tool-preview"><img src="/frames/frame-ice.svg" alt="Рамка Лёд"></div>
+              <div class="tool-body">
+                <div class="tool-name">Лёд</div>
+                <div class="muted">Рамка плеера</div>
+              </div>
+              <button class="sm" type="button" data-lib="ice">Выбрать</button>
+            </article>
+            <article class="panel shop-tile" data-cat="frame" data-tool-frame="fantasy">
+              <div class="tool-preview"><img src="/frames/frame-fantasy.png" alt="Рамка Фэнтези"></div>
+              <div class="tool-body">
+                <div class="tool-name">Фэнтези</div>
+                <div class="muted">Рамка плеера</div>
+              </div>
+              <button class="sm" type="button" data-lib="fantasy">Выбрать</button>
+            </article>
+            <article class="panel shop-tile exclusive" data-cat="frame" data-tool-frame="enot">
+              <div class="tool-preview"><img src="/frames/raccoon_player_frame_1920x1080.png" alt="Рамка Енот"></div>
+              <div class="tool-body">
+                <div class="tool-name">Енот</div>
+                <div class="muted">Только канал enenot_</div>
+              </div>
+              <button class="sm" type="button" data-lib="enot">Выбрать</button>
+            </article>
+            <article class="panel shop-tile exclusive" data-cat="frame" data-tool-frame="enotNewYear">
+              <div class="tool-preview"><img src="/frames/frame-enot-newyear.png" alt="Рамка Енот: Новый год"></div>
+              <div class="tool-body">
+                <div class="tool-name">Енот: Новый год</div>
+                <div class="muted">Только канал enenot_</div>
+              </div>
+              <button class="sm" type="button" data-lib="enotNewYear">Выбрать</button>
+            </article>
+            <article class="panel shop-tile" data-cat="frame" data-tool-frame="none">
+              <div class="tool-preview tool-preview-none">Без рамки</div>
+              <div class="tool-body">
+                <div class="tool-name">Без рамки</div>
+                <div class="muted">Чистый плеер</div>
+              </div>
+              <button class="sm" type="button" data-lib="none">Выбрать</button>
+            </article>
+            <article class="panel shop-tile" data-cat="widget" data-shop-open="rating">
+              <div class="tool-preview"><img src="/panels/rating-panel.png" alt="Пример виджета Рейтинг заказов"></div>
+              <div class="tool-body">
+                <div class="tool-name">Рейтинг заказов</div>
+                <div class="muted">Виджет для OBS и панели Twitch</div>
+              </div>
               <button class="sm" type="button" data-shop-open="rating">Открыть</button>
-            </div>
-          </article>
-          <article class="panel shop-tile" data-cat="frame" data-shop-open="frames">
-            <div class="shop-tile-top">
-              <span class="shop-tile-logo">F</span>
-              <span class="shop-free">Бесплатно</span>
-              <span class="muted">покупка не нужна</span>
-            </div>
-            <div class="shop-tile-n">Рамки для плеера</div>
-            <p>Пять рамок в один клик. «Енот» уникальна и доступна только каналу enenot_.</p>
-            <div class="shop-tile-foot">
-              <span>Плеер · стримеры</span>
-              <button class="sm" type="button" data-shop-open="frames">Открыть</button>
-            </div>
-          </article>
-          <article class="panel shop-tile" data-cat="random" data-shop-open="packs">
-            <div class="shop-tile-top">
-              <span class="shop-tile-logo">?</span>
-              <span class="shop-free">Бесплатно</span>
-              <span class="muted">тестовая идея</span>
-            </div>
-            <div class="shop-tile-n">Рандом-награды</div>
-            <p>Свои пачки картинок, гиф и видео. Зритель выкупает награду — эфир показывает случайный арт с музыкой.</p>
-            <div class="shop-tile-foot">
-              <span>Награды · стримеры</span>
+            </article>
+            <article class="panel shop-tile" data-cat="widget" data-shop-open="packs">
+              <div class="tool-preview"><img src="/frames/frame-spring.svg" alt="Пример случайной награды"></div>
+              <div class="tool-body">
+                <div class="tool-name">Рандом-награды</div>
+                <div class="muted">Пачки арта для наград Twitch</div>
+              </div>
               <button class="sm" type="button" data-shop-open="packs">Открыть</button>
-            </div>
-          </article>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -919,11 +946,10 @@
 
     <section class="ss-detail" id="shopDetail-rating" hidden>
       <div class="ss-head">
-        <span class="shop-tile-logo">#</span>
         <div class="ss-head-t">
-          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Виджет · пока только стримеры</span></div>
+          <div class="shop-tile-top"><span class="muted">Виджет · только стримеры</span></div>
           <div class="ss-title">Рейтинг заказов</div>
-          <div class="ss-sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете. Покупать не нужно.</div>
+          <div class="ss-sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете.</div>
         </div>
       </div>
 
@@ -940,10 +966,9 @@
             <button class="sm" type="button" data-shop-copy="widgetUrl">Копировать</button>
           </div>
           <div class="hint">Подставляется автоматически — вставляй в OBS или ставь ссылкой на панели.</div>
-          <div class="ss-fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
           <div class="ss-fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
           <div class="ss-row">
-            <button class="primary" type="button" data-shop-connect="rating">Подключить</button>
+            <button class="primary" type="button" data-shop-connect="rating">Добавить</button>
             <a class="ss-link" id="shopOpenTwitch" href="https://www.twitch.tv/" target="_blank" rel="noopener">открыть канал Twitch</a>
           </div>
         </div>
@@ -971,7 +996,7 @@
       </div>
 
       <div class="ss-steps">
-        <div class="ss-step"><span class="ss-step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Подключить» — он появится в библиотеке кабинета.</p></div></div>
+        <div class="ss-step"><span class="ss-step-n">1</span><div><b>Подключи инструмент</b><p>Нажми «Добавить» — он появится в разделе «Подключено».</p></div></div>
         <div class="ss-step"><span class="ss-step-n">2</span><div><b>Панель на Twitch</b><p>Канал → «Редактировать панели» → «+». Название: «Рейтинг заказов». В «Ссылка-изображения на» вставь ссылку на картинку, в «Описание» — готовую ссылку из скобок.</p></div></div>
         <div class="ss-step"><span class="ss-step-n">3</span><div><b>В OBS</b><p>Источники → «+» → «Браузер» → ссылка на виджет, размер <code>420×520</code>. Прозрачный фон — <code>&amp;bg=transparent</code>.</p></div></div>
       </div>
@@ -979,11 +1004,10 @@
 
     <section class="ss-detail" id="shopDetail-frames" hidden>
       <div class="ss-head">
-        <span class="shop-tile-logo">F</span>
         <div class="ss-head-t">
-          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Плеер · пока только стримеры</span></div>
+          <div class="shop-tile-top"><span class="muted">Плеер · только стримеры</span></div>
           <div class="ss-title">Рамки для плеера</div>
-          <div class="ss-sub">Все рамки бесплатны и подключаются кнопкой. «Енот» уникальна — она доступна только каналу enenot_.</div>
+          <div class="ss-sub">Выбери рамку — она сразу станет активной в плеере. «Енот» уникальна и доступна только каналу enenot_.</div>
         </div>
       </div>
       <div class="ss-frames">
@@ -1022,14 +1046,13 @@
           <button class="sm" type="button" data-shop-connect="frame:none">Подключить</button>
         </div>
       </div>
-      <div class="hint">Подключённая рамка сразу появляется в библиотеке кабинета. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
+      <div class="hint">Рамка сразу становится активной в плеере. Плеер подхватит её при следующем обновлении — эфир не прерывается.</div>
     </section>
 
     <section class="ss-detail" id="shopDetail-packs" hidden>
       <div class="ss-head">
-        <span class="shop-tile-logo">?</span>
         <div class="ss-head-t">
-          <div class="shop-tile-top"><span class="shop-free">Бесплатно</span><span class="muted">Награды · только стример</span></div>
+          <div class="shop-tile-top"><span class="muted">Награды · только стример</span></div>
           <div class="ss-title">Рандом-награды с пачками</div>
           <div class="ss-sub">Загрузи свои картинки/гиф/видео и привяжи пачку к награде Twitch. Зритель тратит баллы канала и получает случайный арт. У каждой награды — своя пачка, они не смешиваются.</div>
         </div>

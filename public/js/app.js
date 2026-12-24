@@ -451,12 +451,66 @@ for (const box of ['#myOrders', '#myOrdersRecent']) {
 }
 
 const LIB_NAMES = {
-  rating: 'Рейтинг заказов', enot: 'Енот (уникальная)',
-  enotNewYear: 'Енот: Новый год (уникальная)', neon: 'Неон',
+  rating: 'Рейтинг заказов', enot: 'Енот',
+  enotNewYear: 'Енот: Новый год', neon: 'Неон',
   gold: 'Золото', ice: 'Лёд', fantasy: 'Фэнтези', none: 'Без рамки'
 };
+const LIB_FRAMES = ['neon', 'gold', 'ice', 'fantasy', 'enot', 'enotNewYear', 'none'];
 let libItems = {};
+let libActiveFrame = '';
 
+function activeFrameOf(s) {
+  const raw = String(s && s.playerFrame || '');
+  return LIB_FRAMES.includes(raw) ? raw : 'neon';
+}
+// Одна рамка используется в плеере одновременно; остальные могут быть
+// добавлены в канал, но не активны. Раньше эти два состояния смешивались.
+function paintConnectedTools() {
+  const box = $('#libList');
+  if (!box) return;
+  const rows = [];
+  if (libItems.rating) {
+    rows.push(`<div class="li"><span class="li-t"><span class="li-n">Рейтинг заказов</span>` +
+      `<span class="li-s">Виджет · добавлено</span></span>` +
+      `<button class="sm" type="button" data-lib="rating" data-on="1">Отключить</button></div>`);
+  }
+  if (libActiveFrame !== 'none') {
+    rows.push(`<div class="li"><span class="li-t"><span class="li-n">${esc(LIB_NAMES[libActiveFrame] || libActiveFrame)}</span>` +
+      `<span class="li-s">Рамка · используется в плеере</span></span>` +
+      `<span class="tag clean">Используется</span></div>`);
+  }
+  box.innerHTML = rows.length ? rows.join('') : '<div class="empty">Пока ничего не подключено — выбери инструмент в каталоге ниже.</div>';
+
+  const catalog = $('#toolsCatalogGrid');
+  if (catalog) {
+    catalog.querySelectorAll('[data-tool-frame]').forEach(card => {
+      const id = card.dataset.toolFrame;
+      const active = id === libActiveFrame;
+      const btn = card.querySelector('button[data-lib]');
+      if (btn) {
+        btn.textContent = active ? 'Используется' : 'Выбрать';
+        btn.classList.toggle('primary', active);
+        btn.classList.toggle('ok', false);
+        btn.disabled = active;
+      }
+      card.classList.toggle('is-active', active);
+      const status = card.querySelector('.tool-state');
+      if (status) status.remove();
+    });
+    const ratingCard = catalog.querySelector('[data-shop-open="rating"]');
+    if (ratingCard) {
+      let badge = ratingCard.querySelector('.tool-state');
+      if (libItems.rating) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'tag clean tool-state';
+          badge.textContent = 'Добавлено';
+          ratingCard.querySelector('.tool-body').append(badge);
+        }
+      } else if (badge) badge.remove();
+    }
+  }
+}
 async function loadLibrary() {
   const box = $('#libList');
   if (!box) return;
@@ -464,42 +518,36 @@ async function loadLibrary() {
     const d = await api('/api/queue');
     const s = d.settings || {};
     libItems = s.shopItems || {};
-    const frame = String(s.playerFrame || '');
-    box.innerHTML = Object.entries(LIB_NAMES).map(([id, name]) => {
-      const on = id === 'rating' ? !!libItems.rating
-        : id === 'none' ? frame === 'none'
-          : frame === id || (!frame && id === 'neon');
-      const kind = id === 'rating' ? 'виджет' : 'рамка';
-      return `<div class="li"><span class="li-t"><span class="li-n">${esc(name)}</span>` +
-        `<span class="li-s">${kind} · бесплатно · ${on ? 'включено' : 'выключено'}</span></span>` +
-        `<button class="sm ${on ? 'primary' : ''}" type="button" data-lib="${id}" data-on="${on ? '1' : ''}">` +
-        `${on ? 'выключить' : 'включить'}</button></div>`;
-    }).join('');
+    libActiveFrame = activeFrameOf(s);
+    paintConnectedTools();
   } catch {
-    box.innerHTML = '<div class="empty">Не удалось загрузить библиотеку</div>';
+    box.innerHTML = '<div class="empty">Не удалось загрузить инструменты</div>';
   }
 }
 
-$('#libList').addEventListener('click', async e => {
-  const b = e.target.closest('button[data-lib]');
-  if (!b) return;
-  const id = b.dataset.lib;
-  const next = b.dataset.on !== '1';
-  b.disabled = true;
+async function chooseLib(id, btn) {
+  if (!shopStreamer()) { shopSay('Инструменты доступны стримерам.', true); return; }
+  if (btn) btn.disabled = true;
   try {
     if (id === 'rating') {
       const items = { ...libItems };
-      if (next) items.rating = true; else delete items.rating;
+      if (items.rating) delete items.rating; else items.rating = true;
       await api('/api/settings', { method: 'POST', body: JSON.stringify({ shopItems: items }) });
+      toast(items.rating ? 'Виджет добавлен' : 'Виджет отключён');
     } else {
-      await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: next ? id : 'none' }) });
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ playerFrame: id }) });
+      libActiveFrame = activeFrameOf({ playerFrame: id });
+      toast(id === 'none' ? 'Рамка выключена' : `Рамка «${LIB_NAMES[id] || id}» используется в плеере`);
     }
-    toast(next ? 'Подключено — уже в библиотеке' : 'Выключено');
     await loadLibrary();
   } catch (err) {
     toast(err.message || 'Не удалось изменить', true);
-    b.disabled = false;
+    if (btn) btn.disabled = false;
   }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-lib]');
+  if (b) chooseLib(b.dataset.lib, b);
 });
 
 // «5:07» — человеку понятнее, чем 307.
@@ -1027,7 +1075,7 @@ document.addEventListener('click', e => {
 function showTab(id) {
   const titles = {
     'sec-queue': 'Очередь', 'sec-settings': 'Настройки', 'sec-obs': 'OBS', 'sec-cabinet': 'Кабинет',
-    'sec-library': 'Библиотека', 'sec-shop': 'Магазин', 'sec-search': 'Поиск', 'sec-owner': 'Админ'
+    'sec-shop': 'Инструменты', 'sec-search': 'Поиск', 'sec-owner': 'Админ'
   };
   if (!titles[id]) id = 'sec-queue';
   document.querySelectorAll('.wrap > section').forEach(s => s.classList.toggle('on', s.id === id));
@@ -1035,7 +1083,7 @@ function showTab(id) {
   $('#pageTitle').textContent = titles[id];
   document.body.classList.remove('menu-open');
   window.scrollTo(0, 0);
-  if (id === 'sec-shop') loadShop();
+  if (id === 'sec-shop') { loadShop(); loadLibrary(); }
   if (id === 'sec-cabinet') loadViewerOrder();
   if (id === 'sec-queue') loadStreamSummary();
 }
@@ -1151,13 +1199,15 @@ function paintShopRole() {
   const box = $('#shopRole');
   if (!box) return;
   if (shopStreamer()) {
-    box.innerHTML = '<span class="shop-free">Стример</span> Все инструменты бесплатны — подключай в один клик.';
+    box.textContent = 'Стример';
   } else if (shopMe && shopMe.user) {
-    box.innerHTML = '<span class="shop-soon">Зритель</span> Пока здесь инструменты для стримеров.';
+    box.textContent = 'Зритель · только для стримеров';
   } else {
-    box.innerHTML = '<span class="shop-soon">Гость</span> Войди в кабинет как стример, чтобы подключить инструмент.';
+    box.textContent = 'Войди как стример';
   }
-  document.querySelectorAll('#sec-shop .shop-tile').forEach(t => t.classList.toggle('locked', !shopStreamer()));
+  document.querySelectorAll('#sec-shop .shop-tile button, #sec-shop #libList button').forEach(b => {
+    b.disabled = !shopStreamer() || b.classList.contains('primary');
+  });
 }
 function setShopLinks() {
   const user = (shopMe && shopMe.user) || {};
@@ -1240,7 +1290,7 @@ async function connectShopTool(raw, btn) {
     await api('/api/shop/connect', { method: 'POST', body: JSON.stringify({ id }) });
     btn.textContent = 'Подключено';
     btn.classList.add('ok');
-    shopSay('Инструмент подключён — он в библиотеке кабинета');
+    shopSay('Инструмент подключён');
     await loadLibrary();
   } catch (err) {
     shopSay(err.message || 'Не удалось подключить', true);
@@ -1353,6 +1403,7 @@ document.addEventListener('click', e => {
     document.querySelectorAll('#sec-shop .shop-tile').forEach(tile => {
       tile.hidden = cat.dataset.shopCat !== 'all' && tile.dataset.cat !== cat.dataset.shopCat;
     });
+
     return;
   }
   const copy = e.target.closest('[data-shop-copy]');
@@ -2900,13 +2951,13 @@ async function init() {
   // Инструменты канала — только стримерам. Зритель видит кабинет, поиск,
   // заказ музыки, ежедневный бонус и админку (если он владелец).
   // Магазин зрителям пока не нужен: он вернётся при переключении на стримера.
-  for (const id of ['navQueue', 'navSettings', 'navObs', 'navLibrary', 'navShop']) {
+  for (const id of ['navQueue', 'navSettings', 'navObs', 'navShop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
   const navOrder = document.getElementById('navOrder');
   if (navOrder) navOrder.hidden = streamer;
-  for (const id of ['allSettings', 'sec-obs', 'sec-library', 'sec-shop']) {
+  for (const id of ['allSettings', 'sec-obs', 'sec-shop']) {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }

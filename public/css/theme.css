@@ -2304,7 +2304,8 @@ body.page-app #voFileWrap[hidden] { display: none; }
 }
 .news-fab:hover { filter: brightness(1.08); }
 .news-fab.has-new { border-color: var(--acc); }
-.news-bell { font-size: 24px; line-height: 1; }
+.news-bell { display: grid; place-items: center; width: 24px; height: 24px; line-height: 1; }
+.news-bell img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .news-fab.has-new .news-bell { animation: news-ring 1.6s ease-in-out infinite; }
 @keyframes news-ring {
   0%, 60%, 100% { transform: rotate(0); }
@@ -2629,4 +2630,46 @@ body.page-app .cab-mini-grid .an-col .panel-title { margin-bottom: 6px; }
   body.page-app .cab-stats-grid,
   body.page-app .cab-mini-grid { grid-template-columns: 1fr; }
   body.page-app .vo-top .field:first-child { max-width: none; }
+}
+
+/* ==================== Инструменты: единый экран вместо «Библиотека» + «Магазин» ==================== */
+body.page-app .tools-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+}
+body.page-app .tools-title { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+body.page-app .tools-head .muted { font-size: 13.5px; margin-top: 2px; }
+body.page-app .tools-tabs { margin-bottom: 20px; }
+body.page-app .tools-section { margin-top: 22px; }
+body.page-app .tools-sec-title {
+  font-size: 15px; font-weight: 600; margin-bottom: 10px; color: var(--txt);
+}
+body.page-app #toolsConnected .list { max-width: 760px; }
+body.page-app #toolsConnected .li .tag { flex: none; }
+body.page-app .tools-catalog {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+body.page-app .tools-catalog .shop-tile {
+  display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 12px;
+  cursor: default;
+}
+body.page-app .tools-catalog .shop-tile[hidden] { display: none; }
+body.page-app .tools-catalog .shop-tile.is-active { border-color: var(--acc); }
+body.page-app .tool-preview {
+  width: 100%; aspect-ratio: 16 / 9; overflow: hidden;
+  display: grid; place-items: center;
+  border-radius: 9px; border: 1px solid var(--line); background: #0b0b0b;
+}
+body.page-app .tool-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+body.page-app .tool-preview-none { color: var(--mut); font-size: 14px; background: var(--surface-2); }
+body.page-app .tool-body { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; flex: 1; }
+body.page-app .tool-name { font-size: 14.5px; font-weight: 600; color: var(--txt); }
+body.page-app .tool-body .muted { font-size: 13px; }
+body.page-app .tools-catalog .shop-tile > button { width: 100%; }
+body.page-app .tools-catalog .shop-tile.exclusive { border-color: var(--line-strong); }
+body.page-app .tools-catalog .shop-tile.exclusive.is-active { border-color: var(--acc); }
+
+@media (max-width: 560px) {
+  body.page-app .tools-catalog { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 }
