@@ -2304,7 +2304,10 @@ body.page-app #voFileWrap[hidden] { display: none; }
 }
 .news-fab:hover { filter: brightness(1.08); }
 .news-fab.has-new { border-color: var(--acc); }
-.news-bell { display: grid; place-items: center; width: 24px; height: 24px; line-height: 1; }
+.news-bell { display: grid; place-items: center; width: 28px; height: 28px; line-height: 1; }
+#newsHeaderSlot .news-fab { border-color: transparent; background: transparent; box-shadow: none; }
+#newsHeaderSlot .news-fab:hover { background: var(--surface-2); }
+#newsHeaderSlot .news-fab.has-new { border-color: transparent; }
 .news-bell img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .news-fab.has-new .news-bell { animation: news-ring 1.6s ease-in-out infinite; }
 @keyframes news-ring {
