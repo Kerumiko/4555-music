@@ -2404,3 +2404,126 @@ body.page-app .sum-none { color: var(--dim); font-size: 12px; }
 @media (max-width: 560px) {
   body.page-app .sum-row { grid-template-columns: 1fr; gap: 4px; }
 }
+
+/* ==================== Модерация: плоский рабочий экран ==================== */
+/* Рабочая ширина настроек — 1000–1100px, чтобы не было узкой длинной колонки. */
+body.page-app .wrap > section#sec-settings:not(#sec-obs):not(#sec-queue) { max-width: 1080px; }
+/* Только у «Модерации» убираем внешнюю карточку и вложенные рамки. */
+body.page-app #allSettings .settings-block#sp-moder {
+  margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent;
+}
+body.page-app #sp-moder .mod-title {
+  margin: 2px 0 16px;
+  font-size: 24px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2;
+  color: var(--txt);
+}
+body.page-app #sp-moder .mod-section { padding: 18px 0; }
+body.page-app #sp-moder .mod-flow { padding: 0 0 10px; }
+body.page-app #sp-moder .mod-bot-row { padding: 8px 0 18px; }
+body.page-app #sp-moder #modFiltersBlock,
+body.page-app #sp-moder .mod-pending { border-top: 1px solid var(--line); }
+body.page-app #sp-moder .mod-pending { padding-bottom: 0; }
+body.page-app #sp-moder .mod-head { margin: 0 0 10px; }
+body.page-app #sp-moder .mod-head h3 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--txt); }
+body.page-app #sp-moder .mod-sub { margin: 4px 0 0; font-size: 13px; color: var(--mut); line-height: 1.4; }
+
+/* Два режима: радио-строки без карточек. Фиолетовый — только активный выбор. */
+body.page-app #sp-moder .mod-modes { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; }
+body.page-app #sp-moder .mod-mode {
+  position: relative; display: flex; align-items: flex-start; gap: 12px;
+  padding: 9px 12px; margin: 0 -12px; border-radius: 10px;
+  cursor: pointer; transition: background .15s;
+}
+body.page-app #sp-moder .mod-mode:hover { background: var(--field); }
+body.page-app #sp-moder .mod-mode input[type="radio"] {
+  position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none;
+}
+body.page-app #sp-moder .mod-mode-dot {
+  position: relative; flex: none; width: 20px; height: 20px; margin-top: 1px;
+  display: grid; place-items: center;
+  border: 2px solid var(--dim); border-radius: 50%;
+  transition: border-color .15s;
+}
+body.page-app #sp-moder .mod-mode:hover .mod-mode-dot { border-color: var(--mut); }
+body.page-app #sp-moder .mod-mode input[type="radio"]:checked + .mod-mode-dot { border-color: var(--acc); }
+body.page-app #sp-moder .mod-mode input[type="radio"]:checked + .mod-mode-dot::after {
+  content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--acc);
+}
+body.page-app #sp-moder .mod-mode input[type="radio"]:focus-visible + .mod-mode-dot { outline: 2px solid var(--acc); outline-offset: 3px; }
+body.page-app #sp-moder .mod-mode-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+body.page-app #sp-moder .mod-mode-txt b { font-size: 14.5px; font-weight: 600; color: var(--txt); line-height: 1.3; }
+body.page-app #sp-moder .mod-mode-txt span { font-size: 13px; color: var(--mut); line-height: 1.4; }
+
+/* Бот-проверщик: одна строка, справа компактный переключатель. */
+body.page-app #sp-moder .mod-bot-row { display: flex; align-items: center; gap: 14px; }
+body.page-app #sp-moder .mod-bot-row .strong { font-size: 14.5px; font-weight: 600; line-height: 1.3; }
+body.page-app #sp-moder .mod-bot-row .muted { margin-top: 2px; font-size: 13px; line-height: 1.4; }
+body.page-app #sp-moder .mod-switch-txt { flex: none; min-width: 54px; text-align: right; font-size: 12.5px; color: var(--mut); }
+body.page-app #sp-moder .mod-switch-txt.on { color: var(--txt); }
+body.page-app #sp-moder .mod-switch {
+  position: relative; flex: none; width: 42px; height: 24px; padding: 0;
+  border: 1px solid var(--line-strong); border-radius: 999px;
+  background: var(--surface-3); box-shadow: none;
+  transition: background .15s, border-color .15s;
+}
+body.page-app #sp-moder .mod-switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 50%; background: #fff; transition: transform .15s;
+}
+body.page-app #sp-moder .mod-switch:hover { background: var(--surface-3); border-color: var(--line-strong); }
+body.page-app #sp-moder .mod-switch.on { background: var(--acc); border-color: transparent; }
+body.page-app #sp-moder .mod-switch.on:hover { background: var(--acc-hi); border-color: transparent; }
+body.page-app #sp-moder .mod-switch.on::after { transform: translateX(18px); }
+
+/* Что блокировать: компактные чипы без тяжёлых плиток. */
+body.page-app #sp-moder .mod-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 0; }
+body.page-app #sp-moder #modFiltersForm label.field.check {
+  flex: 0 0 auto; display: inline-flex; flex-direction: row; align-items: center;
+  padding: 7px 13px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--field);
+  font-size: 13px; font-weight: 500; color: var(--mut); cursor: pointer;
+  transition: border-color .15s, background .15s, color .15s;
+}
+body.page-app #sp-moder #modFiltersForm label.field.check .check-txt { flex: none; }
+body.page-app #sp-moder #modFiltersForm label.field.check:hover { border-color: var(--line-strong); background: var(--surface-2); color: var(--txt); }
+body.page-app #sp-moder #modFiltersForm label.field.check:has(input:checked) {
+  border-color: var(--acc); background: var(--acc-soft); color: var(--txt);
+}
+body.page-app #sp-moder .mod-filter-actions { gap: 8px; margin-top: 14px; }
+
+/* Ожидают проверки: только ручной режим; пусто — одна строка. */
+body.page-app #sp-moder .mod-pending-head { margin: 0 0 10px; }
+body.page-app #sp-moder .mod-pending-head h3 { font-size: 14px; font-weight: 600; color: var(--txt); }
+body.page-app #sp-moder #adminPendingCount { font-variant-numeric: tabular-nums; }
+body.page-app #sp-moder .mod-pending-list {
+  display: flex; flex-direction: column; gap: 8px;
+  margin: 0; padding: 0; background: transparent; border-radius: 0;
+}
+body.page-app #sp-moder .mod-pending-list .card {
+  margin: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--surface); box-shadow: none;
+}
+body.page-app #sp-moder .mod-pending-list .card:hover { border-color: var(--line-strong); background: var(--surface-2); }
+body.page-app #sp-moder .mod-pending-list .card + .card { box-shadow: none; }
+body.page-app #sp-moder .mod-pending-empty { font-size: 13px; color: var(--mut); padding: 0; }
+body.page-app #sp-moder .mod-pending.is-empty { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+body.page-app #sp-moder .mod-pending.is-empty .mod-pending-head { margin: 0; }
+
+/* 2FA переехала в «Кабинет → Безопасность». */
+body.page-app .security-panel .panel-title { margin-bottom: 10px; }
+body.page-app .security-panel .mfa-row { align-items: flex-start; gap: 12px; }
+body.page-app .security-panel .mfa-row .row { flex: none; }
+body.page-app .security-panel .mfa-setup {
+  display: grid; gap: 8px; justify-items: start;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);
+}
+body.page-app .security-panel .mfa-setup .muted { margin: 0; line-height: 1.45; }
+body.page-app .security-panel .mfa-setup input { width: 100%; max-width: 240px; }
+
+@media (max-width: 560px) {
+  body.page-app #sp-moder .mod-bot-row { gap: 10px; }
+  body.page-app #sp-moder .mod-switch-txt { min-width: 0; }
+  body.page-app #sp-moder #modFiltersForm label.field.check { padding: 6px 11px; }
+  body.page-app .security-panel .mfa-row { flex-direction: column; align-items: stretch; }
+}

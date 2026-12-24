@@ -811,33 +811,7 @@ function render(s) {
   }
 
   if (s.settings) {
-    const on = !!s.settings.requireModeration;
-    const botOn = !!(s.bot && s.bot.enabled);
-    const manual = !!s.settings.botManualApprove;
-    $('#modHint').textContent = botOn
-      ? (manual ? 'бот проверяет, но чистые заказы ждут твоего одобрения'
-                : 'бот проверяет автоматически — ручное одобрение не нужно')
-      : (on ? 'включена — заказы ждут одобрения' : 'выключена — заказы сразу попадают в очередь');
-    const b = $('#btnMod');
-    // Кнопка показывает ДЕЙСТВИЕ и всегда доступна, даже когда бот включён:
-    // владелец может включить ручное одобрение, не выключая бота.
-    b.textContent = on ? 'Выключить' : 'Включить';
-    b.className = 'sm ' + (on ? '' : 'ok');
-    b.disabled = false;
-    setCheck('#setManualApprove', manual);
-    const am = $('#adminModMode');
-    if (am) {
-      am.textContent = `Бот: ${botOn ? 'ВКЛ' : 'ВЫКЛ'} · ручная проверка: ${on ? 'ВКЛ' : 'ВЫКЛ'}`;
-      am.style.color = on ? '#8df0bb' : '#ffd88a';
-      $('#adminModHint').textContent = botOn
-        ? (manual ? 'Бот проверяет, но без твоего одобрения трек не выйдет в эфир.'
-                  : 'Бот проверяет баны и цензуру: чистые заказы идут в эфир сразу.')
-        : (on ? 'Заказы на проверке видны ниже — и твои, и всех стримеров.'
-              : 'Все заказы идут сразу в эфир. Включи проверку, если хочешь фильтровать.');
-      const ab = $('#btnAdminMod');
-      ab.textContent = on ? 'Выключить ручную проверку' : 'Включить ручную проверку';
-      ab.className = 'sm ' + (on ? '' : 'ok');
-    }
+    paintModMode(modModeOf(s));
     if (formClean('rewardForm')) {
       setField('#rewardName', s.settings.rewardName || '');
       setField('#rewardCost', s.settings.rewardCost || 100);
@@ -1061,11 +1035,13 @@ async function loadStreamSummary() {
   } catch { box.textContent = 'Не удалось загрузить статистику'; }
 }
 // Вкладки внутри экрана настроек: одна активная секция вместо простыни.
+function setSettingsTab(id) {
+  document.querySelectorAll('#setTabs button').forEach(x => x.classList.toggle('on', x.dataset.set === id));
+  document.querySelectorAll('#allSettings .settings-block').forEach(s => { s.hidden = s.id !== id; });
+}
 $('#setTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-set]');
-  if (!b) return;
-  document.querySelectorAll('#setTabs button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('#allSettings .settings-block').forEach(s => { s.hidden = s.id !== b.dataset.set; });
+  if (b) setSettingsTab(b.dataset.set);
 });
 // Поиск людей — прямо в панели; профиль из результата открывается в окне.
 let searchTimer = null;
@@ -2192,28 +2168,110 @@ $('#btnRefresh').addEventListener('click', () => { scheduleLoad(); toast('Обн
 $('#btnSkip').addEventListener('click', () => act('skip'));
 $('#btnPlayer').addEventListener('click', () => window.open(obsPlayerUrl(), '_blank'));
 
-function toggleModeration(btn) {
-  const on = !(lastState && lastState.settings && lastState.settings.requireModeration);
-  withButton(btn, async () => {
-    await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: on }) });
-    toast(on ? 'Ручная проверка включена' : 'Авто-режим: заказы без проверки');
-    scheduleLoad();
-  });
+// --- Модерация: два понятных режима вместо трёх переключателей ---
+// «Автоматически»: бот проверяет и сам пропускает чистые заказы.
+// «С моим одобрением»: после проверки заказ ждёт решения стримера.
+// На сервере это существующие флаги requireModeration + botManualApprove.
+function modModeOf(s) {
+  const st = (s && s.settings) || {};
+  const botOn = !!(s && s.bot && s.bot.enabled);
+  if (st.botManualApprove) return 'manual';
+  if (!botOn && st.requireModeration) return 'manual';
+  return 'auto';
 }
-$('#btnMod').addEventListener('click', () => toggleModeration($('#btnMod')));
-// Отдельный флаг: бот проверяет, но финальное слово остаётся за стримером.
-$('#setManualApprove').addEventListener('change', e => withButton(e.target, async () => {
-  await api('/api/settings', { method: 'POST', body: JSON.stringify({ botManualApprove: e.target.checked }) });
-  toast(e.target.checked ? 'Бот проверяет, но ждёт твоего одобрения' : 'Бот снова пропускает чистые заказы сам');
-  scheduleLoad();
-}));
-$('#btnBotToggle').addEventListener('click', () => withButton($('#btnBotToggle'), async () => {
-  const cur = await api('/api/bot/status');
-  const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.channelEnabled }) });
-  toast(d.enabled ? 'Бот включён в твоём канале' : 'Бот выключен: заказы ждут твоего одобрения');
-  loadBotStatus();
-  scheduleLoad();
-}));
+function paintBotControl(on, globalOff) {
+  const sw = $('#btnBotToggle');
+  const active = !!on && !globalOff;
+  if (sw) {
+    sw.classList.toggle('on', active);
+    sw.setAttribute('aria-checked', active ? 'true' : 'false');
+    sw.disabled = !!globalOff;
+    sw.title = globalOff ? 'Бот выключен администратором' : active ? 'Выключить бота' : 'Включить бота';
+  }
+  const pill = $('#botPill');
+  if (pill) {
+    pill.textContent = globalOff ? 'Недоступен' : active ? 'Вкл' : 'Выкл';
+    pill.classList.toggle('on', active);
+  }
+  const hint = $('#botHint');
+  if (hint) {
+    hint.textContent = globalOff
+      ? 'Выключен администратором для всех каналов.'
+      : active
+        ? 'Проверяет заказы в твоём канале.'
+        : (modModeOf(lastState) === 'manual'
+          ? 'Выключен — заказы ждут твоего подтверждения.'
+          : 'Выключен — заказы идут в очередь без проверки.');
+  }
+}
+function paintModMode(mode) {
+  const isAdmin = !!(me && me.role === 'owner');
+  document.querySelectorAll('#sp-moder [data-mod-mode]').forEach(r => {
+    r.checked = r.dataset.modMode === mode;
+    const card = r.closest('.mod-mode');
+    if (card) card.classList.toggle('on', r.checked);
+  });
+  const wrap = $('#adminPendingWrap');
+  if (wrap) {
+    const show = isAdmin && mode === 'manual';
+    const shouldLoad = show && wrap.dataset.mode !== 'manual';
+    wrap.hidden = !show;
+    wrap.dataset.mode = show ? 'manual' : '';
+    if (shouldLoad) loadAdminPending();
+  }
+  if (lastState && lastState.bot) paintBotControl(!!lastState.bot.enabled, lastState.bot.globalEnabled === false);
+}
+let modBusy = false;
+async function saveModMode(mode) {
+  if (modBusy) return;
+  modBusy = true;
+  const s = lastState || {};
+  const botOn = !!(s.bot && s.bot.enabled);
+  const body = mode === 'manual'
+    ? { requireModeration: true, botManualApprove: true }
+    : { requireModeration: botOn, botManualApprove: false };
+  try {
+    await api('/api/settings', { method: 'POST', body: JSON.stringify(body) });
+    if (s.settings) Object.assign(s.settings, body);
+    paintModMode(mode);
+    toast(mode === 'manual'
+      ? 'Заказы ждут твоего одобрения'
+      : botOn ? 'Бот проверяет заказы автоматически' : 'Заказы сразу попадают в очередь');
+    scheduleLoad();
+  } catch (e) {
+    toast(e.message, true);
+    paintModMode(modModeOf(lastState));
+  } finally { modBusy = false; }
+}
+document.querySelectorAll('#sp-moder [data-mod-mode]').forEach(r =>
+  r.addEventListener('change', () => { if (r.checked) saveModMode(r.dataset.modMode); }));
+$('#btnBotToggle').addEventListener('click', async () => {
+  if (modBusy) return;
+  modBusy = true;
+  try {
+    const cur = await api('/api/bot/status');
+    if (!cur.globalEnabled) { toast('Бот выключен администратором', true); return; }
+    const next = !cur.channelEnabled;
+    const d = await api('/api/bot/toggle', { method: 'POST', body: JSON.stringify({ enabled: next }) });
+    const mode = modModeOf(lastState);
+    // В автоматическом режиме выключенный бот не должен оставлять заказы висеть:
+    // без бота заказы сразу идут в очередь, с ботом — снова проверяются.
+    if (mode === 'auto') {
+      await api('/api/settings', { method: 'POST', body: JSON.stringify({ requireModeration: next }) });
+      if (lastState && lastState.settings) lastState.settings.requireModeration = next;
+    }
+    if (lastState && lastState.bot) {
+      lastState.bot.enabled = !!next && !!d.globalEnabled;
+      lastState.bot.channelEnabled = !!next;
+    }
+    toast(next ? 'Бот включён в твоём канале'
+      : mode === 'manual' ? 'Бот выключен: заказы ждут твоего одобрения' : 'Бот выключен: заказы сразу попадают в очередь');
+    paintModMode(modModeOf(lastState));
+    await loadBotStatus();
+    scheduleLoad();
+  } catch (e) { toast(e.message, true); }
+  finally { modBusy = false; }
+});
 $('#btnBotGlobal').addEventListener('click', () => withButton($('#btnBotGlobal'), async () => {
   const cur = await api('/api/bot/status');
   const d = await api('/api/bot/global-toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.globalEnabled }) });
@@ -2221,7 +2279,6 @@ $('#btnBotGlobal').addEventListener('click', () => withButton($('#btnBotGlobal')
   loadBotStatus();
   scheduleLoad();
 }));
-$('#btnAdminMod').addEventListener('click', () => toggleModeration($('#btnAdminMod')));
 
 // Общий бан-лист владельца: один список на все каналы.
 const BL_FIELDS = { bannedArtists: '#blArtists', bannedWords: '#blWords', bannedDomains: '#blDomains', bannedUsers: '#blUsers' };
@@ -2259,16 +2316,13 @@ $('#btnOut2').addEventListener('click', logout);
 async function loadBotStatus() {
   try {
     const d = await api('/api/bot/status');
-    const globalOff = !d.globalEnabled;
-    const on = !!d.enabled;
-    $('#botPill').textContent = globalOff ? 'бот: недоступен' : on ? 'бот: включён' : 'бот: выключен';
-    $('#botPill').className = 'pill ' + (on ? 'on' : 'off');
-    const btn = $('#btnBotToggle');
-    btn.textContent = globalOff ? 'Бот временно недоступен' : on ? 'Выключить бота' : 'Включить бота';
-    btn.disabled = globalOff;
-    $('#botHint').textContent = globalOff
-      ? 'администратор выключил бота для всех каналов'
-      : on ? 'проверяет заказы в твоём канале' : 'заказы ждут твоего ручного одобрения';
+    if (lastState) {
+      lastState.bot = Object.assign({}, lastState.bot, {
+        enabled: !!d.enabled, globalEnabled: !!d.globalEnabled, channelEnabled: d.channelEnabled !== false
+      });
+    }
+    paintBotControl(!!d.enabled, !d.globalEnabled);
+    if (lastState && lastState.settings) paintModMode(modModeOf(lastState));
 
     // Глобальный блок — только у владельца (сама секция скрыта для остальных).
     const gp = $('#botGlobalPill');
@@ -2280,15 +2334,24 @@ async function loadBotStatus() {
         : 'выключен для всех каналов, служебный ключ не действует';
       $('#btnBotGlobal').textContent = d.globalEnabled ? 'Выключить бота для всех' : 'Включить бота для всех';
     }
-  } catch { $('#botPill').textContent = 'бот: нет доступа'; }
+  } catch {
+    const sw = $('#btnBotToggle');
+    if (sw) sw.disabled = true;
+    const pill = $('#botPill');
+    if (pill) pill.textContent = 'нет доступа';
+  }
 }
 
 async function loadAdminPending() {
   try {
     const d = await api('/api/admin/pending');
     const items = Array.isArray(d.items) ? d.items : [];
+    const count = $('#adminPendingCount');
+    if (count) count.textContent = String(items.length);
+    const wrap = $('#adminPendingWrap');
+    if (wrap) wrap.classList.toggle('is-empty', !items.length);
     $('#adminPendingBox').innerHTML = items.length ? items.map(i => `
-      <div class="card" style="margin-bottom:8px">
+      <div class="card">
         <div class="info">
           <div class="t">${esc(i.title || i.youtubeId)}</div>
           <div class="m"><span>канал: @${esc(i.owner)}</span><span>от: ${esc(i.requester)}</span><span>${esc(i.via)}</span></div>
@@ -2298,7 +2361,7 @@ async function loadAdminPending() {
           <button class="sm ok" data-amod="approve" data-id="${esc(i.id)}">Одобрить</button>
           <button class="sm bad" data-amod="reject" data-id="${esc(i.id)}">Отклонить</button>
         </div>
-      </div>`).join('') : '<div class="empty">Очередь проверок пуста — все заказы обработаны</div>';
+      </div>`).join('') : '<div class="mod-pending-empty">очередь пуста</div>';
   } catch (e) { /* не владелец или ошибка — блок просто пустой */ }
 }
 document.addEventListener('click', async e => {
@@ -2821,15 +2884,18 @@ async function init() {
     roleModeWrap.querySelectorAll('[data-mode]').forEach(b =>
       b.classList.toggle('on', b.dataset.mode === (streamer ? 'streamer' : 'viewer')));
   }
-  $('#qAdminWrap').hidden = !isAdmin;
-  $('#adminPendingWrap').hidden = !isAdmin;
   // Глобальный выключатель бота admin-only; обычный зритель его не трогает.
   if (isAdmin) {
     $('#navOwner').hidden = false;
     $('#sec-owner').hidden = false;
+    const mfaCard = document.getElementById('mfaCard');
+    if (mfaCard) mfaCard.hidden = false;
     loadAdmin();
     loadMfaStatus();
   }
+  // В настройках при входе открыта только «Модерация», а не все блоки подряд.
+  const firstSetTab = document.querySelector('#setTabs button.on') || document.querySelector('#setTabs button[data-set]');
+  if (firstSetTab) setSettingsTab(firstSetTab.dataset.set);
   showTab(streamer ? 'sec-queue' : 'sec-cabinet');
   // Статус нужен всем: у обычного стримера — свой переключатель канала,
   // у владельца дополнительно глобальный.

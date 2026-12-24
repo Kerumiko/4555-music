@@ -136,7 +136,6 @@
     </section>
 
     <section id="sec-settings">
-      <h2 class="sec-title">Настройки</h2>
       <nav class="set-tabs" id="setTabs" aria-label="Разделы настроек">
         <button type="button" class="on" data-set="sp-moder">Модерация</button>
         <button type="button" data-set="sp-twitch">Twitch</button>
@@ -149,65 +148,46 @@
       <div id="allSettings">
 
         <div class="settings-block" id="sp-moder">
-          <div class="subpage-head"><span class="sb-ic"><svg class="ic"><use href="#i-shield"/></svg></span><h3>Модерация</h3></div>
-          <div class="panel" id="qAdminWrap" hidden>
-            <div class="admin-title">Панель владельца · настройки твоего канала</div>
-            <div class="row between">
-              <div class="grow">
-                <div class="strong" id="adminModMode">…</div>
-                <div class="muted" id="adminModHint">…</div>
-              </div>
-              <button class="sm" id="btnAdminMod">Переключить</button>
+          <h2 class="mod-title">Модерация</h2>
+
+          <div class="mod-section mod-flow">
+            <div class="mod-head">
+              <h3>Проверка заказов</h3>
+              <p class="mod-sub">Как заказы попадают в эфир?</p>
             </div>
-            <div id="adminPendingWrap" hidden>
-              <div class="admin-block">
-                <div class="admin-title">На проверке — все каналы</div>
-                <div class="list" id="adminPendingBox" aria-live="polite"></div>
-              </div>
-            </div>
-            <div class="admin-block">
-              <div class="admin-title">Двухфакторная защита входа (2FA)</div>
-              <div class="muted" id="mfaStatus">…</div>
-              <div class="row" style="margin-top:8px">
-                <button class="sm" id="btnMfaSetup">Настроить</button>
-                <button class="sm" id="btnMfaDisable" hidden>Выключить</button>
-              </div>
-              <div id="mfaSetupWrap" hidden>
-                <div class="muted" style="margin-top:8px">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
-                <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
-                <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
-                <input id="mfaSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Код из приложения аутентификации" placeholder="Код из приложения" style="margin-top:8px;width:100%">
-                <button class="sm" id="btnMfaEnable" style="margin-top:6px">Включить 2FA</button>
-                <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
-              </div>
+            <div class="mod-modes" role="radiogroup" aria-label="Режим проверки заказов">
+              <label class="mod-mode">
+                <input type="radio" name="modMode" value="auto" data-mod-mode="auto" checked>
+                <span class="mod-mode-dot" aria-hidden="true"></span>
+                <span class="mod-mode-txt">
+                  <b>Автоматически</b>
+                  <span>Бот проверяет заказ, чистые треки сразу попадают в очередь.</span>
+                </span>
+              </label>
+              <label class="mod-mode">
+                <input type="radio" name="modMode" value="manual" data-mod-mode="manual">
+                <span class="mod-mode-dot" aria-hidden="true"></span>
+                <span class="mod-mode-txt">
+                  <b>С моим одобрением</b>
+                  <span>После проверки ботом заказ ждёт твоего подтверждения.</span>
+                </span>
+              </label>
             </div>
           </div>
-          <div class="panel">
-            <div class="row between">
-              <div class="grow">
-                <div class="strong">Ручная проверка заказов</div>
-                <div class="muted" id="modHint">…</div>
-              </div>
-              <button class="sm" id="btnMod">Переключить</button>
+
+          <div class="mod-section mod-bot-row" id="botBlock">
+            <div class="grow">
+              <div class="strong">Бот-проверщик</div>
+              <div class="muted" id="botHint">Проверяет заказы в твоём канале.</div>
             </div>
-            <label class="field check" id="manualApproveWrap"><input id="setManualApprove" type="checkbox"><span class="check-txt">При включённом боте всё равно ждать моего одобрения</span></label>
-            <div class="hint">Бот проверяет баны и цензуру, но чистые заказы не уходят в эфир без твоего «Одобрить».</div>
-            <div class="admin-block" id="botBlock">
-              <div class="row between">
-                <div class="grow">
-                  <div class="strong">Бот-проверщик</div>
-                  <div class="muted" id="botHint">проверяет заказы в твоём канале</div>
-                </div>
-                <span class="pill" id="botPill">—</span>
-              </div>
-              <div class="hint">Бот проверяет заказы в твоём канале: пропускает чистые, отклоняет нарушения. Выключишь — заказы будут ждать твоего ручного одобрения. Другие каналы это не затрагивает.</div>
-              <div class="mt"><button class="sm" id="btnBotToggle">Включить бота</button></div>
-            </div>
-            <div class="admin-block" id="modFiltersBlock">
-              <div class="admin-title">Что бот считает нарушением</div>
-              <div class="hint">Категории, которые бот проверяет в твоём канале.</div>
-              <form id="modFiltersForm" class="mt">
-                <div class="mod-chips">
+            <span class="mod-switch-txt" id="botPill">—</span>
+            <button class="mod-switch" id="btnBotToggle" type="button" role="switch" aria-checked="false" aria-label="Бот-проверщик"></button>
+          </div>
+
+          <div class="mod-section" id="modFiltersBlock">
+            <div class="mod-head"><h3>Что блокировать</h3></div>
+            <form id="modFiltersForm">
+              <div class="mod-chips">
                 <label class="field check"><input type="checkbox" data-mod-cat="adult" checked><span class="check-txt">18+</span></label>
                 <label class="field check"><input type="checkbox" data-mod-cat="violence" checked><span class="check-txt">Насилие</span></label>
                 <label class="field check"><input type="checkbox" data-mod-cat="smoking" checked><span class="check-txt">Курение</span></label>
@@ -218,14 +198,20 @@
                 <label class="field check"><input type="checkbox" data-mod-cat="extremism" checked><span class="check-txt">Экстремизм</span></label>
                 <label class="field check"><input type="checkbox" data-mod-cat="profanity" checked><span class="check-txt">Брань</span></label>
                 <label class="field check"><input type="checkbox" data-mod-cat="hate" checked><span class="check-txt">Ненависть</span></label>
-                </div>
-                <div class="row" style="grid-column:1/-1">
-                  <button class="sm" type="button" id="modFiltersStrict">Проверять всё</button>
-                  <button class="sm" type="button" id="modFiltersSoft">Только 18+ и экстремизм</button>
-                </div>
-                <div style="grid-column:1/-1"><button class="primary" type="submit">Сохранить фильтры</button></div>
-              </form>
+              </div>
+              <div class="row mod-filter-actions">
+                <button class="sm" type="button" id="modFiltersStrict">Проверять всё</button>
+                <button class="sm" type="button" id="modFiltersSoft">Только 18+ и экстремизм</button>
+                <button class="primary sm" type="submit">Сохранить фильтры</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="mod-section mod-pending" id="adminPendingWrap" hidden>
+            <div class="mod-head mod-pending-head">
+              <h3>Ожидают проверки: <span id="adminPendingCount">0</span></h3>
             </div>
+            <div class="list mod-pending-list" id="adminPendingBox" aria-live="polite"></div>
           </div>
         </div>
 
@@ -839,6 +825,28 @@
             <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
             <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
             <div class="stat"><div class="v" id="stCoins">0</div><div class="k">монет</div></div>
+          </div>
+        </div>
+
+        <div class="panel security-panel" id="mfaCard" hidden>
+          <div class="panel-title">Безопасность</div>
+          <div class="row between mfa-row">
+            <div class="grow">
+              <div class="strong">Двухфакторная защита входа (2FA)</div>
+              <div class="muted" id="mfaStatus">…</div>
+            </div>
+            <div class="row">
+              <button class="sm" id="btnMfaSetup">Настроить</button>
+              <button class="sm" id="btnMfaDisable" hidden>Выключить</button>
+            </div>
+          </div>
+          <div class="mfa-setup" id="mfaSetupWrap" hidden>
+            <div class="muted">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
+            <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
+            <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
+            <input id="mfaSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Код из приложения аутентификации" placeholder="Код из приложения">
+            <button class="sm" id="btnMfaEnable" type="button">Включить 2FA</button>
+            <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
           </div>
         </div>
 

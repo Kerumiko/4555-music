@@ -508,6 +508,62 @@ test('OBS screen is split into link and auto modes with hidden secrets', () => {
   assert.match(css, /\.summary-grid \{[\s\S]{0,100}repeat\(3, minmax\(0, 1fr\)\)/, 'stream metrics take three equal columns');
 });
 
+test('moderation is a flat two-mode screen and 2FA lives in cabinet security', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  const modStart = html.indexOf('<div class="settings-block" id="sp-moder">');
+  const modEnd = html.indexOf('<div class="settings-block" id="sp-twitch">');
+  assert.ok(modStart > 0 && modEnd > modStart, 'moderation block is present');
+  const mod = html.slice(modStart, modEnd);
+  assert.match(mod, /<h2 class="mod-title">Модерация<\/h2>/, 'one clear moderation heading');
+  assert.match(mod, /data-mod-mode="auto"/, 'automatic mode radio exists');
+  assert.match(mod, /data-mod-mode="manual"/, 'manual approval mode radio exists');
+  assert.match(mod, /Автоматически[\s\S]*Бот проверяет заказ, чистые треки сразу попадают в очередь\./,
+    'automatic mode description fits one line');
+  assert.match(mod, /С моим одобрением[\s\S]*После проверки ботом заказ ждёт твоего подтверждения\./,
+    'manual mode description fits one line');
+  assert.match(mod, /id="botBlock"[\s\S]*id="btnBotToggle"/, 'bot toggle is a separate switch row');
+  assert.match(mod, /id="modFiltersForm"[\s\S]*class="mod-chips"/, 'blocked categories stay compact chips');
+  assert.match(mod, /id="adminPendingWrap"[\s\S]*id="adminPendingBox"/, 'pending queue block exists');
+  for (const gone of ['qAdminWrap', 'btnAdminMod', 'btnMod', 'setManualApprove', 'adminModMode', 'modHint']) {
+    assert.ok(!mod.includes(gone), `duplicated moderation control ${gone} is gone`);
+  }
+  assert.ok(!mod.includes('mfa'), '2FA is not in moderation anymore');
+
+  const cabStart = html.indexOf('<section id="sec-cabinet">');
+  const cabEnd = html.indexOf('</section>', cabStart);
+  assert.ok(cabStart > 0 && cabEnd > cabStart, 'cabinet section exists');
+  const cab = html.slice(cabStart, cabEnd);
+  assert.match(cab, /id="mfaCard"[\s\S]*Безопасность[\s\S]*id="mfaStatus"[\s\S]*id="btnMfaSetup"[\s\S]*id="mfaSetupWrap"[\s\S]*id="btnMfaEnable"/,
+    '2FA moved into cabinet under security');
+
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function modModeOf\(s\)/, 'two modes map onto existing server flags');
+  assert.match(ui, /function paintModMode\(mode\)/, 'moderation mode is rendered from state');
+  assert.match(ui, /async function saveModMode\(mode\)/, 'mode switch saves moderation flags');
+  assert.match(ui, /mode === 'manual'[\s\S]*requireModeration: true, botManualApprove: true/,
+    'manual mode requires approval after bot check');
+  assert.match(ui, /requireModeration: botOn, botManualApprove: false/,
+    'automatic mode lets the bot queue clean tracks');
+  assert.match(ui, /wrap\.hidden = !show/, 'pending queue shows only in manual mode');
+  assert.match(ui, /classList\.toggle\('is-empty', !items\.length\)/, 'pending empty state is compact');
+  assert.ok(!/toggleModeration|#btnAdminMod|#setManualApprove|#qAdminWrap/.test(ui),
+    'old duplicated moderation handlers are gone');
+  assert.match(ui, /mfaCard\.hidden = false/, 'owner sees security card in cabinet');
+  assert.match(ui, /function setSettingsTab\(id\)[\s\S]*?s\.hidden = s\.id !== id/,
+    'settings show only the selected tab block');
+  assert.match(ui, /if \(firstSetTab\) setSettingsTab\(firstSetTab\.dataset\.set\)/,
+    'settings tabs are applied on first load too');
+
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /#sec-settings:not\(#sec-obs\):not\(#sec-queue\) \{ max-width: 1080px; \}/,
+    'settings workspace is 1000–1100px wide');
+  assert.match(css, /#allSettings \.settings-block#sp-moder \{[\s\S]*?border: 0;/, 'moderation has no outer card');
+  assert.match(css, /#sp-moder \.mod-switch\.on \{ background: var\(--acc\)/, 'bot switch uses accent for active state');
+  assert.match(css, /#sp-moder #modFiltersForm label\.field\.check:has\(input:checked\)/,
+    'active filter chips use accent state');
+  assert.match(css, /#sp-moder \.mod-pending\.is-empty \{ display: flex/, 'empty pending state is one line');
+});
+
 test('owner can audit an account sessions and messages', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');
