@@ -50,7 +50,9 @@
         <button class="primary" id="supSend" type="submit">Отправить</button>
       </form>
     </section>`;
-  document.body.appendChild(host);
+  // В панели знак вопроса живёт в верхней шапке рядом с темой и обновлением;
+  // на публичных страницах без слота остаётся плавающей кнопкой.
+  (document.getElementById('supportHeaderSlot') || document.body).appendChild(host);
 
   function renderMessages() {
     const box = q('#supMessages');

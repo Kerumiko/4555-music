@@ -466,7 +466,7 @@ test('owner can review every manual chat message sent through the bot', () => {
 test('settings is a separate screen with horizontal tabs and no nested cards', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
   assert.match(html, /id="navSettings" data-go="sec-settings"/, 'nav opens its own screen');
-  assert.match(html, /<section class="wrap" id="sec-settings"/, 'settings screen exists');
+  assert.match(html, /<section id="sec-settings">/, 'settings screen exists');
   assert.match(html, /class="set-tabs" id="setTabs"/, 'horizontal settings tabs exist');
   assert.match(html, /class="mod-chips"/, 'compact filter chips replace checkbox cards');
   assert.match(html, /id="newsHeaderSlot"/, 'bell lives in the header');
@@ -480,8 +480,32 @@ test('settings is a separate screen with horizontal tabs and no nested cards', (
   assert.match(html, /id="saveBar"/, 'one save bar for unsaved forms');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(html, /Перетащи PNG\/SVG/, 'drop zone copy');
-  assert.match(html, /id="playerPill" data-go="sec-obs"/, 'player pill opens OBS');
-  assert.match(ui, /Плеер не подключён · Открыть OBS/, 'offline pill is actionable');
+  assert.match(html, /id="playerPill"/, 'player pill exists in the header');
+  assert.match(ui, /Плеер не подключён · Открыть окно плеера/, 'offline pill opens the player window');
+  assert.match(ui, /openPlayerWindow/, 'player preview buttons share one opener');
+});
+
+test('OBS screen is split into link and auto modes with hidden secrets', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="obsModeTabs"/, 'OBS has explicit mode tabs');
+  assert.match(html, /id="obsModeLink"[\s\S]*?id="obsLink" type="password"/, 'OBS link is hidden by default');
+  assert.match(html, /id="obsModeAuto"[\s\S]*?id="btnObsConnect"/, 'auto binding lives in its own scenario');
+  assert.match(html, /<details class="obs-adv">[\s\S]*?id="obsUrl" type="password"/, 'wss tunnel is a spoiler with hidden address');
+  assert.match(html, /id="btnPlayerReload"[^>]*hidden/, 'reload button waits for a connected OBS');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /setObsMode\('auto'\)/, 'OBS quick connect opens the auto scenario');
+  assert.match(ui, /setObsConnected\(true/, 'OBS success reflects in the pill');
+  assert.match(ui, /reload\.hidden = !on/, 'reload button appears only after connection');
+  assert.match(ui, /wireSecretEye\('#btnObsLinkReveal'/, 'link reveal toggles the password field');
+  assert.match(html, /id="supportHeaderSlot"/, 'support question mark moved to the header');
+  const support = fs.readFileSync(path.join(ROOT, 'public', 'js', 'support.js'), 'utf8');
+  assert.match(support, /supportHeaderSlot/, 'support mounts into the header slot');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /grid-template-columns: minmax\(0, 1\.5fr\) minmax\(280px, 1fr\)/, 'OBS uses two columns on wide screens');
+  assert.ok(!/border-left: 3px solid var\(--acc\)/.test(css), 'the purple stripe inner card is gone');
+  assert.match(html, /<section id="sec-queue">[\s\S]*?id="streamSummary"[\s\S]*?<\/section>/, 'stream summary lives in the queue screen');
+  assert.ok(!/id="sec-obs"[\s\S]{0,2500}id="streamSummary"/.test(html), 'stream summary is not in OBS');
+  assert.match(css, /\.summary-grid \{[\s\S]{0,100}repeat\(3, minmax\(0, 1fr\)\)/, 'stream metrics take three equal columns');
 });
 
 test('owner can audit an account sessions and messages', () => {

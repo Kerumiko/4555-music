@@ -89,11 +89,12 @@
       <button class="icon-btn menu-toggle" id="btnMenu" aria-label="Меню"><svg class="ic"><use href="#i-menu"/></svg></button>
       <div class="tb-text">
         <div class="tb-title" id="pageTitle">Очередь</div>
-        <div class="tb-sub"><button type="button" class="pill" id="playerPill" data-go="sec-obs" title="Открыть OBS">плеер: —</button></div>
+        <div class="tb-sub"><button type="button" class="pill" id="playerPill" title="Открыть окно плеера">плеер: —</button></div>
       </div>
       <div class="tb-acts">
         <button class="icon-btn" id="btnTheme" title="Переключить тему" aria-label="Переключить тему"><svg class="ic"><use href="#i-sun"/></svg></button>
         <button class="icon-btn" id="btnRefresh" title="Обновить" aria-label="Обновить"><svg class="ic"><use href="#i-refresh"/></svg></button>
+        <span id="supportHeaderSlot"></span>
         <span id="newsHeaderSlot"></span>
       </div>
     </header>
@@ -101,28 +102,37 @@
     <div class="wrap">
 
       <section id="sec-queue">
-        <div class="list" id="nowBox"></div>
+        <div class="queue-layout">
+          <div class="queue-main">
+            <div class="list" id="nowBox"></div>
 
-        <h2 class="sec-title">Очередь <span id="queueCount"></span></h2>
-        <div class="list" id="queueBox"></div>
+            <h2 class="sec-title">Очередь <span id="queueCount"></span></h2>
+            <div class="list" id="queueBox"></div>
 
-        <div id="sec-pending" hidden>
-          <h2 class="sec-title">Ждут одобрения <span id="pendingCount"></span></h2>
-          <div class="list" id="pendingBox"></div>
+            <div id="sec-pending" hidden>
+              <h2 class="sec-title">Ждут одобрения <span id="pendingCount"></span></h2>
+              <div class="list" id="pendingBox"></div>
+            </div>
+
+            <h2 class="sec-title">Новый заказ</h2>
+            <div class="panel">
+              <form class="row" id="orderForm">
+                <span class="grow" style="flex-basis:240px"><input id="url" placeholder="Ссылка на YouTube" aria-label="Ссылка на YouTube" maxlength="200" autocomplete="off" required></span>
+                <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"><span class="check-txt">Приоритет</span></label>
+                <button class="primary" type="submit" id="orderBtn">Заказать</button>
+              </form>
+              <div class="msg" id="orderMsg" role="alert" aria-live="polite"></div>
+              <div class="hint" id="orderHint">Вставь ссылку на YouTube — видео или музыку.</div>
+              <div id="myPendingBox"></div>
+            </div>
+          </div>
+          <aside class="queue-side">
+            <div class="panel stream-panel">
+              <div class="panel-title row between">Статистика эфира <button type="button" class="sm" id="btnStreamSummary">Обновить</button></div>
+              <div class="muted stream-summary" id="streamSummary">Последние 6 часов: заказы, топ треков и заказчиков.</div>
+            </div>
+          </aside>
         </div>
-
-        <h2 class="sec-title">Новый заказ</h2>
-        <div class="panel">
-          <form class="row" id="orderForm">
-            <span class="grow" style="flex-basis:240px"><input id="url" placeholder="Ссылка на YouTube" aria-label="Ссылка на YouTube" maxlength="200" autocomplete="off" required></span>
-            <label class="field check" id="priorityWrap" title="Прыгает в начало очереди"><input id="priorityOrder" type="checkbox"><span class="check-txt">Приоритет</span></label>
-            <button class="primary" type="submit" id="orderBtn">Заказать</button>
-          </form>
-          <div class="msg" id="orderMsg" role="alert" aria-live="polite"></div>
-          <div class="hint" id="orderHint">Вставь ссылку на YouTube — видео или музыку.</div>
-          <div id="myPendingBox"></div>
-        </div>
-
     </section>
 
     <section id="sec-settings">
@@ -409,35 +419,89 @@
 
 
       <section id="sec-obs">
-        <div class="panel obs-hero">
-          <div class="row between">
-            <div class="grow obs-head">
-              <span class="obs-hero-ic"><svg class="ic"><use href="#i-obs"/></svg></span>
-              <div>
-                <div class="strong">Автопривязка плеера к OBS Studio</div>
-                <div class="muted">Сам найдёт или создаст источник «4555 — плеер» в текущей сцене OBS и подставит актуальный адрес с ключом.</div>
+        <div class="obs-grid">
+          <div class="panel obs-hero">
+            <div class="row between obs-top">
+              <div class="grow obs-head">
+                <span class="obs-hero-ic"><svg class="ic"><use href="#i-obs"/></svg></span>
+                <div>
+                  <div class="strong">Подключение плеера к OBS</div>
+                  <div class="muted">Два способа на выбор: вставить готовую ссылку или привязать источник автоматически.</div>
+                </div>
               </div>
+              <span class="pill" id="obsPill">OBS: не привязан</span>
             </div>
-            <span class="pill" id="obsPill">OBS: не привязан</span>
+
+            <div class="seg obs-tabs" id="obsModeTabs" role="tablist" aria-label="Способ подключения">
+              <button type="button" class="on" data-obs-mode="link" role="tab" aria-selected="true">Ссылка для OBS</button>
+              <button type="button" data-obs-mode="auto" role="tab" aria-selected="false">Автопривязка</button>
+            </div>
+
+            <div class="obs-mode" id="obsModeLink">
+              <div class="field">
+                <label class="field-label" for="obsLink">Ссылка для источника «Браузер» <em>скрыта, чтобы ключ не попал в эфир</em></label>
+                <div class="secret-row">
+                  <input id="obsLink" type="password" readonly autocomplete="off" spellcheck="false" aria-label="Ссылка для OBS">
+                  <button type="button" class="icon-btn secret-eye" id="btnObsLinkReveal" title="Показать ссылку" aria-label="Показать ссылку" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button>
+                </div>
+              </div>
+              <div class="row mt">
+                <button class="primary" id="btnObsCopy" type="button">Скопировать ссылку</button>
+                <button type="button" id="btnPlayerPreview">Открыть окно плеера</button>
+              </div>
+              <div class="hint">В OBS: Источники → + → «Браузер» → вставь ссылку, размер 1920×1080. Ссылка постоянная — менять её не нужно.</div>
+            </div>
+
+            <div class="obs-mode" id="obsModeAuto" hidden>
+              <div class="row end">
+                <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
+                <div class="field grow">
+                  <label class="field-label" for="obsPass">Пароль OBS WebSocket (если включён)</label>
+                  <div class="secret-row">
+                    <input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="new-password">
+                    <button type="button" class="icon-btn secret-eye" id="btnObsPassReveal" title="Показать пароль" aria-label="Показать пароль" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button>
+                  </div>
+                </div>
+              </div>
+              <div class="row mt">
+                <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
+                <button id="btnPlayerReload" data-player-reload type="button" hidden>Обновить плеер</button>
+              </div>
+              <div class="hint">OBS → Инструменты → Настройки веб-сокета → Включить сервер. Порт по умолчанию 4455. Сайт сам найдёт или создаст источник «4555 — плеер» в текущей сцене.</div>
+              <details class="obs-adv">
+                <summary>Настройка wss-туннеля (для продвинутых)</summary>
+                <div class="field">
+                  <label class="field-label" for="obsUrl">Сетевой адрес OBS (wss://…)</label>
+                  <div class="secret-row">
+                    <input id="obsUrl" type="password" placeholder="пусто = 127.0.0.1" autocomplete="off" spellcheck="false">
+                    <button type="button" class="icon-btn secret-eye" id="btnObsUrlReveal" title="Показать адрес" aria-label="Показать адрес" aria-pressed="false"><svg class="ic"><use href="#i-eye"/></svg></button>
+                  </div>
+                </div>
+                <div class="hint">Нужен только если OBS запущен на другом компьютере. Обычно оставляй поле пустым.</div>
+              </details>
+            </div>
+            <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
           </div>
-          <div class="row end mt">
-            <label class="field" style="flex:0 0 130px">Порт OBS<input id="obsPort" type="number" min="1" max="65535" value="4455"></label>
-            <label class="field" style="flex:2 1 200px">Пароль OBS WebSocket (если включён)<input id="obsPass" type="password" placeholder="пусто, если без пароля" autocomplete="new-password"></label>
-          </div>
-          <div class="mt">
-            <label class="field">Сетевой адрес OBS (wss://…)<input id="obsUrl" placeholder="wss://… — для подключения не с этого ПК; пусто = 127.0.0.1" autocomplete="off"></label>
-          </div>
-          <div class="row mt">
-            <button class="primary" id="btnObsConnect" type="button">Подключить к OBS</button>
-            <button id="btnObsCopy" type="button">Скопировать ссылку для OBS</button>
-            <button id="btnPlayerReload" data-player-reload type="button">Обновить плеер</button>
-          </div>
-          <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
-          <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Если браузер блокирует ws://127.0.0.1, укажи свой wss-туннель. Адрес туннеля владельца подставляется только в панели владельца и доступен только ему.</div>
-        </div>
-        <div class="panel">
-          <div class="panel-title row between">Статистика эфира <button type="button" class="sm" id="btnStreamSummary">Обновить</button></div>
-          <div class="muted" id="streamSummary">Последние 6 часов: заказы, топ треков и заказчиков.</div>
+
+          <aside class="obs-side">
+            <div class="panel obs-guide">
+              <div class="panel-title">Как подключить</div>
+              <ol class="obs-steps">
+                <li><b>Скопируй ссылку</b><span>Она уже с ключом канала — вводить ничего не нужно.</span></li>
+                <li><b>Добавь источник «Браузер»</b><span>В OBS: Источники → + → Браузер.</span></li>
+                <li><b>Вставь ссылку, размер 1920×1080</b><span>Плеер покажет карточку ожидания, пока трек не заказан.</span></li>
+              </ol>
+              <div class="hint">Не хочешь вставлять вручную? Открой вкладку «Автопривязка» — сайт сам создаст источник.</div>
+            </div>
+            <div class="panel obs-check">
+              <div class="panel-title">Проверка плеера</div>
+              <div class="muted">Открой плеер в новой вкладке и посмотри, как выглядит эфир, не трогая OBS.</div>
+              <div class="row mt">
+                <button type="button" class="sm" id="btnPlayerPreview2">Открыть окно плеера</button>
+              </div>
+              <div class="hint" id="obsCheckHint">Плеер не подключён.</div>
+            </div>
+          </aside>
         </div>
       </section>
 

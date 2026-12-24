@@ -8,6 +8,7 @@ let loadTimer = null;
 let loadInFlight = false;
 let actionBusy = false;
 let obsBusy = false;
+let obsConnected = false;      // OBS WebSocket подключён в этой сессии
 let obsPassword = '';          // OBS password lives in memory only, never in localStorage
 let subOpen = false;
 let prevNowId = null;
@@ -678,8 +679,29 @@ function render(s) {
   const owner = !!me;
 
   const pill = $('#playerPill');
-  if (num(s.players) > 0) { pill.className = 'pill on'; pill.textContent = 'плеер онлайн'; }
-  else { pill.className = 'pill off act'; pill.textContent = 'Плеер не подключён · Открыть OBS'; }
+  const playersOnline = num(s.players) > 0;
+  if (playersOnline) {
+    pill.className = 'pill on';
+    pill.textContent = 'плеер онлайн';
+    pill.title = 'Плеер в эфире — открыть окно плеера';
+  } else {
+    pill.className = 'pill off act';
+    pill.textContent = 'Плеер не подключён · Открыть окно плеера';
+    pill.title = 'Плеер не подключён — открыть окно плеера';
+  }
+  // Ссылка для OBS живёт в поле-пароле: ключ канала не виден на стриме,
+  // пока стример сам не нажмёт на глазик.
+  const obsLinkInput = $('#obsLink');
+  if (obsLinkInput) {
+    const u = obsPlayerUrl();
+    if (obsLinkInput.value !== u) obsLinkInput.value = u;
+  }
+  const obsCheckHint = $('#obsCheckHint');
+  if (obsCheckHint) {
+    obsCheckHint.textContent = playersOnline
+      ? `Плеер в эфире: подключено ${num(s.players)}.`
+      : 'Плеер не подключён. Открой окно плеера или проверь адрес в OBS.';
+  }
 
   const ownerRemove = owner ? '<button class="sm bad" data-act="remove" data-id="ID">Убрать</button>' : '';
   // Действия над карточкой: свой заказ можно отменить, владелец может убрать любой.
@@ -1013,7 +1035,7 @@ function showTab(id) {
   window.scrollTo(0, 0);
   if (id === 'sec-shop') loadShop();
   if (id === 'sec-cabinet') loadViewerOrder();
-  if (id === 'sec-obs') loadStreamSummary();
+  if (id === 'sec-queue') loadStreamSummary();
 }
 async function loadStreamSummary() {
   const box = $('#streamSummary');
@@ -1021,13 +1043,21 @@ async function loadStreamSummary() {
   box.textContent = 'Загрузка…';
   try {
     const d = await api('/api/stream/summary');
-    const top = arr => (arr || []).slice(0, 3).map(x => `${esc(x.name)} · ${num(x.n)}`).join(', ') || 'нет';
+    const top = arr => {
+      const list = (arr || []).slice(0, 3);
+      if (!list.length) return '<span class="sum-none">пока нет</span>';
+      return list.map(x => `<span class="sum-item"><b>${esc(x.name)}</b><i>${num(x.n)}</i></span>`).join('');
+    };
     box.innerHTML = `<div class="summary-grid">
-      <div><b>${num(d.orders)}</b><span>заказов</span></div>
-      <div><b>${num(d.played)}</b><span>сыграно</span></div>
-      <div><b>${num(d.viewers)}</b><span>зрителей</span></div>
+      <div class="sum-cell"><b>${num(d.orders)}</b><span>заказов</span></div>
+      <div class="sum-cell"><b>${num(d.played)}</b><span>сыграно</span></div>
+      <div class="sum-cell"><b>${num(d.viewers)}</b><span>зрителей</span></div>
     </div>
-    <div class="hint">Топ треков: ${top(d.tracks)}<br>Активные заказчики: ${top(d.requesters)}<br>Больше всего потратили: ${top(d.spenders)}</div>`;
+    <div class="sum-tops">
+      <div class="sum-row"><span class="sum-k">Топ треков</span><div class="sum-v">${top(d.tracks)}</div></div>
+      <div class="sum-row"><span class="sum-k">Активные заказчики</span><div class="sum-v">${top(d.requesters)}</div></div>
+      <div class="sum-row"><span class="sum-k">Больше всего потратили</span><div class="sum-v">${top(d.spenders)}</div></div>
+    </div>`;
   } catch { box.textContent = 'Не удалось загрузить статистику'; }
 }
 // Вкладки внутри экрана настроек: одна активная секция вместо простыни.
@@ -1520,11 +1550,56 @@ function connectBrowserObs(target, password) {
   });
 }
 
+function setObsConnected(on, scene) {
+  obsConnected = !!on;
+  const pill = $('#obsPill');
+  const reload = $('#btnPlayerReload');
+  if (pill) {
+    pill.className = 'pill ' + (on ? 'on' : 'off');
+    pill.textContent = on ? 'OBS: подключён' : 'OBS: ошибка';
+    pill.title = on && scene ? 'Сцена: ' + scene : '';
+  }
+  if (reload) reload.hidden = !on;
+}
+
+// Показать/скрыть значение поля-секрета (ссылка с ключом, пароль, wss-адрес).
+function wireSecretEye(btnSel, inputSel, label) {
+  const b = $(btnSel), inp = $(inputSel);
+  if (!b || !inp) return;
+  b.addEventListener('click', () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    b.setAttribute('aria-pressed', show ? 'true' : 'false');
+    b.title = (show ? 'Скрыть ' : 'Показать ') + label;
+    b.setAttribute('aria-label', b.title);
+    const use = b.querySelector('use');
+    if (use) use.setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+  });
+}
+wireSecretEye('#btnObsLinkReveal', '#obsLink', 'ссылку');
+wireSecretEye('#btnObsPassReveal', '#obsPass', 'пароль');
+wireSecretEye('#btnObsUrlReveal', '#obsUrl', 'адрес');
+
+// Два сценария подключения не смешиваются: «Ссылка» и «Автопривязка».
+function setObsMode(mode) {
+  const auto = mode === 'auto';
+  document.querySelectorAll('#obsModeTabs button').forEach(b => {
+    const on = b.dataset.obsMode === (auto ? 'auto' : 'link');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  const linkBox = $('#obsModeLink');
+  const autoBox = $('#obsModeAuto');
+  if (linkBox) linkBox.hidden = auto;
+  if (autoBox) autoBox.hidden = !auto;
+}
+document.querySelectorAll('#obsModeTabs button').forEach(b =>
+  b.addEventListener('click', () => setObsMode(b.dataset.obsMode)));
+
 async function bindObs() {
   if (obsBusy) return;
   obsBusy = true;
   const msg = $('#obsMsg');
-  const pill = $('#obsPill');
   const btn = $('#btnObsConnect');
   const port = Math.max(1, Math.min(65535, Number($('#obsPort').value) || 4455));
   const netUrl = ($('#obsUrl').value || '').trim();
@@ -1548,8 +1623,7 @@ async function bindObs() {
     }).catch(() => ({ ok: false, fallbackBrowser: true }));
 
     if (srv && srv.ok) {
-      pill.className = 'pill on';
-      pill.textContent = 'OBS: ' + srv.scene;
+      setObsConnected(true, srv.scene);
       msg.className = 'msg ok';
       msg.textContent = `Готово: источник «${srv.source}» в сцене «${srv.scene}» ${srv.action === 'created' ? 'создан' : 'обновлён'}.`;
       toast('OBS подключён');
@@ -1582,8 +1656,7 @@ async function bindObs() {
         await obs.request('SetSceneItemEnabled', { sceneName: scene, sceneItemId: found.sceneItemId, sceneItemEnabled: true });
       }
       try { await obs.request('RefreshBrowserSource', { inputName: source }); } catch {}
-      pill.className = 'pill on';
-      pill.textContent = 'OBS: ' + scene;
+      setObsConnected(true, scene);
       msg.className = 'msg ok';
       msg.textContent = `Готово: источник «${source}» в сцене «${scene}» ${action}.`;
       toast('OBS подключён');
@@ -1591,8 +1664,7 @@ async function bindObs() {
       obs.close();
     }
   } catch (err) {
-    pill.className = 'pill off';
-    pill.textContent = 'OBS: ошибка';
+    setObsConnected(false);
     msg.className = 'msg';
     msg.textContent = err.message;
     if (/пароль/i.test(err.message)) $('#obsPass').focus();
@@ -1605,6 +1677,7 @@ async function bindObs() {
 $('#btnObsConnect').addEventListener('click', bindObs);
 $('#btnObsQuick').addEventListener('click', () => {
   showTab('sec-obs');
+  setObsMode('auto');
   bindObs();
 });
 $('#btnObsCopy').addEventListener('click', async () => {
@@ -1616,6 +1689,11 @@ $('#btnObsCopy').addEventListener('click', async () => {
     prompt('Скопируй ссылку для OBS:', url);
   }
 });
+function openPlayerWindow() { window.open(obsPlayerUrl(), '_blank'); }
+for (const sel of ['#btnPlayerPreview', '#btnPlayerPreview2', '#playerPill']) {
+  const b = $(sel);
+  if (b) b.addEventListener('click', openPlayerWindow);
+}
 // Мягкое обновление: не трогает OBS и не рвёт эфир, страница плеера
 // перезагрузится сама при следующем снимке состояния. Кнопок две: в разделе
 // OBS и в быстрых действиях очереди — обе шлют одну команду.
