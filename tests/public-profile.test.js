@@ -176,7 +176,9 @@ test('поиск по нику, магазин и история заказов 
   const s1 = await (await fetch(base + '/api/public/search?q=dem')).json();
   assert.ok([...s1.channels, ...s1.viewers].some(x => x.name.toLowerCase() === 'demonesa_fox'));
   const s2 = await (await fetch(base + '/api/public/search?q=enen')).json();
-  assert.ok(s2.channels.some(x => x.name === 'enenot_'));
+  const enotHit = s2.channels.find(x => x.name === 'enenot_');
+  assert.ok(enotHit, 'канал enenot_ должен быть в группе Каналы, а не отфильтрован дедупликацией');
+  assert.equal(typeof enotHit.cost, 'number', 'у канала в поиске должна быть цена заказа');
 
   // Профиль по логину Twitch показывает, кому зритель заказывал.
   const prof = await (await fetch(base + '/api/public/profile/demonesa_fox')).json();
