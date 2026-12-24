@@ -267,6 +267,7 @@ body.page-app .mi.on .ic { color: var(--acc); }
 body.page-app .mi .mi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body.page-app .mi .badge { margin-left: auto; }
 body.page-app .owner-pending { margin-top: 16px; margin-bottom: 12px; }
+body.page-app .owner-pending-sub { font-size: 13px; font-weight: 400; color: var(--mut); }
 body.page-app .owner-pending[hidden] { display: none; }
 body.page-app .badge {
   flex: none; min-width: 24px; height: 24px; padding: 0 8px;
@@ -2055,7 +2056,7 @@ body.page-app #sec-owner .panel {
 body.page-app #sec-owner .panel-title { display: flex; align-items: center; gap: 9px; }
 body.page-app #sec-owner .panel-title::before {
   content: ""; width: 6px; height: 6px; flex: none; border-radius: 50%;
-  background: var(--acc); box-shadow: 0 0 0 4px var(--acc-soft);
+  background: var(--line-strong);
 }
 body.page-app #adminUsers, body.page-app #adminObsList { display: grid; gap: 8px; padding: 6px; }
 body.page-app #adminUsers > .empty, body.page-app #adminObsList > .empty { padding: 16px 8px; text-align: center; }
@@ -2686,3 +2687,63 @@ body.page-app .tools-catalog .shop-tile.exclusive.is-active { border-color: var(
 @media (max-width: 560px) {
   body.page-app .tools-catalog { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
 }
+
+/* ==================== Полировка №3–№4: поиск, админ, сетка ширин ==================== */
+/* Сетка по ширинам: формы/настройки 760–900 px, кабинет/магазин/админка 1180–1280 px. */
+body.page-app .wrap > section#sec-settings { max-width: 880px; }
+body.page-app .wrap > section#sec-cabinet,
+body.page-app .wrap > section#sec-shop,
+body.page-app .wrap > section#sec-library,
+body.page-app .wrap > section#sec-owner,
+body.page-app .wrap > section#sec-search { max-width: 1240px; }
+
+/* Фиолетовый — для активных состояний, кнопок действия и ссылок, а не заголовков. */
+body.page-app .admin-title { color: var(--txt); }
+body.page-app .list-head { color: var(--mut); }
+body.page-app .mo-chan { color: var(--mut); }
+
+/* Поиск: узкая форма + широкие результаты */
+.search-form-col { max-width: 520px; margin-bottom: 18px; }
+body.page-app .search-form-col .sec-title { margin: 0 0 10px; }
+.search-group { margin-bottom: 18px; }
+.search-group-t { font-size: 13.5px; font-weight: 600; color: var(--mut); margin: 0 0 8px; }
+.search-group-list { display: grid; gap: 8px; }
+.search-hit-rich { text-decoration: none; color: var(--txt); min-height: 60px; }
+.search-hit-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.search-ava { width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover; background: var(--surface-3); }
+.search-ava-txt { display: inline-grid; place-items: center; font-size: 16px; font-weight: 600; color: var(--txt); border: 1px solid var(--line-strong); }
+.search-hit-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.search-hit-n { font-size: 14.5px; font-weight: 600; color: var(--txt); overflow: hidden; text-overflow: ellipsis; }
+.search-hit-sub { font-size: 13px; color: var(--mut); }
+.search-hit-side { display: flex; align-items: center; gap: 14px; flex: none; }
+.search-price { font-size: 13.5px; color: var(--txt); font-weight: 500; white-space: nowrap; }
+.search-open-btn { pointer-events: none; white-space: nowrap; display: inline-flex; align-items: center; }
+body.page-app .search-hit-rich:hover .search-open-btn { filter: brightness(1.08); }
+
+/* Отдельная страница /search — тот же вид */
+body.page-order .search-card-wide { max-width: 1180px; width: calc(100% - 32px); }
+body.page-order .public-search-bar { max-width: 520px; margin: 10px 0 18px; }
+body.page-order .public-search-bar input { width: 100%; }
+body.page-order .search-hit-rich { background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+
+/* Админ: вкладки, пустая поддержка, тех. детали и опасная зона */
+body.page-app .owner-pane[hidden] { display: none; }
+body.page-app .owner-tabs .owner-sup-badge { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; font-size: 12px; vertical-align: middle; }
+body.page-app .owner-sup-badge[hidden] { display: none; }
+body.page-app .panel-title .tag { vertical-align: middle; margin-left: 6px; }
+.sup-admin-empty { margin-top: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); color: var(--mut); font-size: 14px; }
+.sup-admin-empty[hidden], .sup-admin-wrap[hidden] { display: none; }
+body.page-app .sup-admin-wrap { min-height: 0; align-items: start; }
+.tech-details { margin-top: 10px; border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; background: var(--surface-2); }
+.tech-details summary { cursor: pointer; font-size: 13.5px; color: var(--mut); user-select: none; }
+.tech-details summary:hover { color: var(--txt); }
+body.page-app .tech-details .hint { margin: 8px 0 0; }
+body.page-app .danger-zone { border-color: rgba(255, 95, 95, .35); background: rgba(255, 95, 95, .04); }
+body.page-app .danger-zone .panel-title { color: var(--txt); }
+
+/* Отдельная страница /shop: превью вместо букв и никаких повторов «бесплатно» */
+.tile-preview { width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: #0b0b0b; margin-bottom: 14px; }
+.tile-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tool-logo-img { width: 72px; height: 48px; flex: none; object-fit: contain; border-radius: 8px; background: #0b0b0b; border: 1px solid var(--line); }
+body.page-shop .tool-meta { margin-bottom: 4px; }
+body.page-shop .tool-meta:empty { display: none; }

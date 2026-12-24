@@ -90,26 +90,95 @@ function initNickSearch() {
   const input = document.getElementById('findName');
   const box = document.getElementById('findResults');
   if (!input || !box) return;
+  const RECENT_KEY = '4555:recentSearch';
   let timer = null;
-  const render = d => {
+  let seq = 0;
+  let channelsCache = null;
+  const itemsByName = new Map();
+
+  const loadRecent = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(arr) ? arr.filter(x => x && x.name).slice(0, 6) : [];
+    } catch { return []; }
+  };
+  const saveRecent = x => {
+    try {
+      const cur = loadRecent().filter(r => String(r.name).toLowerCase() !== String(x.name).toLowerCase());
+      cur.unshift({ name: x.name, avatar: x.avatar || '', cost: x.cost, orders: Number(x.orders) || 0 });
+      localStorage.setItem(RECENT_KEY, JSON.stringify(cur.slice(0, 6)));
+    } catch {}
+  };
+
+  const ava = x => (x.avatar && /^https:\/\//i.test(x.avatar))
+    ? `<img class="search-ava" src="${esc(x.avatar)}" alt="" loading="lazy">`
+    : `<span class="search-ava search-ava-txt" aria-hidden="true">${esc(String(x.name || '?').trim().slice(0, 1).toUpperCase() || '?')}</span>`;
+
+  const link = (x, kind) => {
+    itemsByName.set(String(x.name).toLowerCase(), x);
+    const isChannel = kind === 'channel';
+    const orders = Number(x.orders) || 0;
+    const price = isChannel && x.cost !== undefined && x.cost !== null && Number.isFinite(Number(x.cost))
+      ? `<span class="search-price">${Number(x.cost)} монет</span>` : '';
+    const sub = isChannel ? `${orders} зак.` : `${orders} зак. · зритель`;
+    return `<a class="search-hit search-hit-rich" href="/p/${encodeURIComponent(x.name)}" data-search-profile="${esc(x.name)}">` +
+      `<span class="search-hit-who">${ava(x)}<span class="search-hit-meta"><b class="search-hit-n">${esc(x.name)}</b>` +
+      `<span class="search-hit-sub">${sub}</span></span></span>` +
+      `<span class="search-hit-side">${price}<span class="sm primary search-open-btn">Открыть</span></span></a>`;
+  };
+
+  const group = (title, listHtml, emptyText) =>
+    `<section class="search-group"><div class="search-group-t">${esc(title)}</div>` +
+    `<div class="search-group-list">${listHtml || `<div class="muted search-empty">${esc(emptyText || '')}</div>`}</div></section>`;
+
+  const renderResults = d => {
     const channels = Array.isArray(d.channels) ? d.channels : [];
     const viewers = Array.isArray(d.viewers) ? d.viewers : [];
-    const link = (x, kind) => `<a class="search-hit" href="/p/${encodeURIComponent(x.name)}">` +
-      `<span>${esc(x.name)}</span><span class="muted">${kind === 'streamer' ? 'стример' : 'зритель'} · ${Number(x.orders) || 0} зак.</span></a>`;
-    box.innerHTML = (channels.length || viewers.length)
-      ? channels.map(x => link(x, x.accountType || 'viewer')).join('') +
-        viewers.map(x => link(x, 'viewer')).join('')
-      : '<div class="muted search-empty">Ничего не найдено</div>';
+    const chHtml = channels.map(x => link(x, 'channel')).join('');
+    const vwHtml = viewers.map(x => link(x, 'viewer')).join('');
+    if (!channels.length && !viewers.length) {
+      box.innerHTML = `<div class="search-empty">Ничего не найдено по этому нику</div>`;
+      return;
+    }
+    box.innerHTML = group('Каналы', chHtml, 'Каналы не найдены') + group('Зрители', vwHtml, 'Зрители не найдены');
   };
+
+  const renderIdle = async () => {
+    const recent = loadRecent();
+    const mySeq = ++seq;
+    let chans = channelsCache;
+    if (!chans) {
+      try {
+        const r = await fetch('/api/public/channels', { cache: 'no-store' });
+        if (r.ok) { chans = (await r.json()).channels || []; channelsCache = chans; }
+      } catch {}
+    }
+    if (input.value.trim().length >= 2 || mySeq !== seq) return;
+    const recentHtml = recent.map(x => link(x, 'channel')).join('');
+    const availHtml = (chans || []).slice(0, 6).map(x => link(x, 'channel')).join('');
+    box.innerHTML = (recent.length ? group('Недавние', recentHtml) : '') +
+      group('Доступные каналы', availHtml, 'Доступные каналы скоро появятся');
+  };
+
+  box.addEventListener('click', e => {
+    const a = e.target.closest('.search-hit');
+    if (!a) return;
+    const item = itemsByName.get(String(a.dataset.searchProfile || '').toLowerCase());
+    if (item) saveRecent(item);
+  });
+
   input.addEventListener('input', () => {
     clearTimeout(timer);
     const q = input.value.trim();
-    if (q.length < 2) { box.innerHTML = ''; return; }
+    if (q.length < 2) { renderIdle(); return; }
     timer = setTimeout(async () => {
+      const mySeq = ++seq;
       try {
         const r = await fetch('/api/public/search?q=' + encodeURIComponent(q), { cache: 'no-store' });
-        if (r.ok) render(await r.json());
+        if (!r.ok || mySeq !== seq) return;
+        renderResults(await r.json());
       } catch { /* сеть вернётся — следующий ввод повторит запрос */ }
-    }, 250);
+    }, 220);
   });
+  renderIdle();
 }

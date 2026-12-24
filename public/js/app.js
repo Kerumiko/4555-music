@@ -494,8 +494,15 @@ function paintConnectedTools() {
         btn.disabled = active;
       }
       card.classList.toggle('is-active', active);
-      const status = card.querySelector('.tool-state');
-      if (status) status.remove();
+      let status = card.querySelector('.tool-state');
+      if (active) {
+        if (!status) {
+          status = document.createElement('span');
+          status.className = 'tag clean tool-state';
+          card.querySelector('.tool-body').append(status);
+        }
+        status.textContent = `${LIB_NAMES[id] || id} · используется`;
+      } else if (status) status.remove();
     });
     const ratingCard = catalog.querySelector('[data-shop-open="rating"]');
     if (ratingCard) {
@@ -792,8 +799,9 @@ function render(s) {
     : `<div class="empty"><span class="empty-ic">${ic('queue')}</span>Очередь пуста.</div>`;
 
   const pending = Array.isArray(s.pending) ? s.pending : [];
-  // Блок ждущих одобрения сразу под очередью, чтобы не листать вниз.
-  $('#sec-pending').hidden = !pending.length;
+  // Владельцу не дублируем свои заказы вторым списком: общий блок выше
+  // (#adminPendingWrap) уже включает все каналы, включая свой. Стримерам — свой блок.
+  $('#sec-pending').hidden = !pending.length || !!(me && me.role === 'owner');
   $('#pendingCount').textContent = pending.length ? `· ${pending.length}` : '';
   $('#pendingBox').innerHTML = pending.length
     ? pending.map(i => card(i, 'на проверке', 'pending',
@@ -1134,49 +1142,38 @@ $('#setTabs').addEventListener('click', e => {
   const b = e.target.closest('button[data-set]');
   if (b) setSettingsTab(b.dataset.set);
 });
-// Поиск людей — прямо в панели; профиль из результата открывается в окне.
-let searchTimer = null;
-let searchSeq = 0;
-function renderSearch(d) {
-  const box = $('#findResults');
-  if (!box) return;
-  const channels = Array.isArray(d.channels) ? d.channels : [];
-  const viewers = Array.isArray(d.viewers) ? d.viewers : [];
-  const hit = (x, kind) => {
-    const role = kind === 'streamer' ? 'стример' : 'зритель';
-    const orders = Number(x.orders) || 0;
-    return `<button class="search-hit" type="button" data-search-profile="${esc(x.name)}">` +
-      `<span class="search-hit-t"><span class="search-hit-n">${esc(x.name)}</span>` +
-      `<span class="search-hit-s">${role}</span></span>` +
-      `<span class="search-hit-c">${orders} зак.</span></button>`;
-  };
-  box.innerHTML = (channels.length || viewers.length)
-    ? channels.map(x => hit(x, x.accountType)).join('') + viewers.map(x => hit(x, 'viewer')).join('')
-    : '<div class="search-empty">Ничего не найдено</div>';
-}
-function initPanelSearch() {
-  const input = $('#findName');
-  const box = $('#findResults');
-  if (!input || !box) return;
-  input.addEventListener('input', () => {
-    clearTimeout(searchTimer);
-    const q = input.value.trim();
-    if (q.length < 2) { searchSeq++; box.innerHTML = ''; return; }
-    searchTimer = setTimeout(async () => {
-      const seq = ++searchSeq;
-      try {
-        const r = await fetch('/api/public/search?q=' + encodeURIComponent(q), { cache: 'no-store' });
-        if (!r.ok || seq !== searchSeq) return;
-        renderSearch(await r.json());
-      } catch { /* сеть вернётся — следующий ввод повторит запрос */ }
-    }, 250);
-  });
-}
-initPanelSearch();
+// Единый поиск каналов и зрителей живёт в common.js (initNickSearch) —
+// тот же код работает на отдельной странице /search. В панели клик открывает
+// окно профиля поверх вкладки, а не уводит со страницы.
+initNickSearch();
 document.addEventListener('click', e => {
   const hit = e.target.closest('[data-search-profile]');
-  if (hit) openProfile(hit.dataset.searchProfile);
+  if (hit) { e.preventDefault(); openProfile(hit.dataset.searchProfile); }
 });
+
+// Вкладки Админа: Обзор · Поддержка · Пользователи · Система.
+(function initOwnerTabs() {
+  const nav = $('#ownerTabs');
+  if (!nav) return;
+  const apply = id => {
+    nav.querySelectorAll('[data-owner-tab]').forEach(b => b.classList.toggle('on', b.dataset.ownerTab === id));
+    document.querySelectorAll('#sec-owner [data-owner-pane]').forEach(p => { p.hidden = p.dataset.ownerPane !== id; });
+  };
+  nav.addEventListener('click', e => {
+    const b = e.target.closest('[data-owner-tab]');
+    if (b) apply(b.dataset.ownerTab);
+  });
+  // Счётчик непрочитанных обращений дублируем на вкладку «Поддержка», чтобы
+  // его было видно, даже когда открыта другая вкладка админки.
+  const src = $('#supportBadge');
+  const dst = $('#ownerSupBadge');
+  if (src && dst) {
+    const sync = () => { dst.hidden = src.hidden || !Number(src.textContent); dst.textContent = src.textContent; };
+    new MutationObserver(sync).observe(src, { attributes: true, childList: true, characterData: true, subtree: true });
+    sync();
+  }
+  apply('overview');
+})();
 
 // Магазин инструментов: витрина открыта всем, подключение — только стримерам.
 // Живёт прямо в панели отдельной вкладкой, отдельная страница /shop осталась
@@ -2365,6 +2362,10 @@ $('#btnBotToggle').addEventListener('click', async () => {
 });
 $('#btnBotGlobal').addEventListener('click', () => withButton($('#btnBotGlobal'), async () => {
   const cur = await api('/api/bot/status');
+  const warn = cur.globalEnabled
+    ? 'Выключить бота сразу для ВСЕХ каналов? Заказы через бота и команды модерации перестанут работать у всех стримеров, пока ты не включишь его обратно.'
+    : 'Включить бота обратно для всех каналов?';
+  if (!confirm(warn)) return;
   const d = await api('/api/bot/global-toggle', { method: 'POST', body: JSON.stringify({ enabled: !cur.globalEnabled }) });
   toast(d.globalEnabled ? 'Бот включён для всех каналов' : 'Бот выключен для всех каналов');
   loadBotStatus();

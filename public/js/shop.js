@@ -111,7 +111,7 @@ async function loadRole() {
   const box = $('#shopRole');
   box.className = 'role-hint';
   if (isStreamer()) {
-    box.innerHTML = '<span class="free">Стример</span> Все инструменты бесплатны — подключай в один клик.';
+    box.innerHTML = 'Все инструменты бесплатны';
   } else if (me && me.user) {
     box.innerHTML = '<span class="soon-tag">Зритель</span> Пока здесь инструменты для стримеров. Зрительские функции появятся отдельно.';
     document.querySelectorAll('.tile').forEach(t => t.classList.add('locked'));

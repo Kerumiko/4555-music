@@ -19,7 +19,7 @@
   <header class="shop-head">
     <div>
       <div class="shop-brand">4555</div>
-      <div class="shop-tagline">Инструменты для эфира · пока только для стримеров</div>
+      <div class="shop-tagline">Все инструменты бесплатны</div>
     </div>
     <div class="shop-actions">
       <a class="shop-login" href="/search">Поиск</a>
@@ -39,11 +39,7 @@
 
   <div class="shop-tiles">
     <article class="tile card" data-cat="widget" data-open="rating">
-      <div class="tile-top">
-        <span class="tile-logo">#</span>
-        <span class="free">Бесплатно</span>
-        <span class="muted">покупка не нужна</span>
-      </div>
+      <div class="tile-preview"><img src="/panels/rating-panel.png" alt="Пример инструмента"></div>
       <h2>Рейтинг заказов</h2>
       <p>Топ заказов канала, обновление раз в 5 секунд. В OBS, на Twitch и в описании.</p>
       <div class="tile-foot">
@@ -53,11 +49,7 @@
     </article>
 
     <article class="tile card" data-cat="frame" data-open="frames">
-      <div class="tile-top">
-        <span class="tile-logo">F</span>
-        <span class="free">Бесплатно</span>
-        <span class="muted">покупка не нужна</span>
-      </div>
+      <div class="tile-preview"><img src="/frames/frame-gold.svg" alt="Пример инструмента"></div>
       <h2>Рамки для плеера</h2>
       <p>Пять рамок в один клик. «Енот» уникальна и доступна только каналу enenot_.</p>
       <div class="tile-foot">
@@ -67,11 +59,7 @@
     </article>
 
     <article class="tile card" data-cat="random" data-open="packs">
-      <div class="tile-top">
-        <span class="tile-logo">?</span>
-        <span class="free">Бесплатно</span>
-        <span class="muted">тестовая идея</span>
-      </div>
+      <div class="tile-preview"><img src="/panels/random-reward-preview.svg" alt="Пример инструмента"></div>
       <h2>Рандом-награды</h2>
       <p>Свои пачки картинок, гиф и видео. Зритель выкупает награду — эфир показывает случайный арт с музыкой.</p>
       <div class="tile-foot">
@@ -92,11 +80,11 @@
 
     <section class="detail" id="detail-rating" hidden>
       <div class="tool-head">
-        <div class="tool-logo">#</div>
+        <img class="tool-logo-img" src="/panels/rating-panel.png" alt="">
         <div class="grow">
-          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Виджет · пока только стримеры</span></div>
+          <div class="tool-meta"><span class="muted">Виджет · пока только стримеры</span></div>
           <h1>Рейтинг заказов</h1>
-          <div class="sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете. Покупать не нужно.</div>
+          <div class="sub">Готовый блок с топом заказов. Синхронизирован с сайтом: что изменилось в очереди, то появится и в виджете.</div>
         </div>
       </div>
 
@@ -122,8 +110,6 @@
             <button type="button" id="copyUrl">Копировать</button>
           </div>
           <div class="hint" style="margin-top:6px">Ссылка подставляется автоматически — вставляй в OBS или ставь ссылкой на панели.</div>
-
-          <div class="fact"><b>Бесплатно.</b> Подключение в один клик, без покупки.</div>
           <div class="fact"><b>Живой рейтинг — в OBS.</b> Панель Twitch статичная: картинка со ссылкой.</div>
           <div class="fact"><b>Только публичное.</b> Ники и счётчики — без почты и токенов.</div>
           <div class="inline mt"><button type="button" class="primary" data-connect="rating">Подключить</button><a class="shop-login" href="/panels/rating-panel.png" download="rating-4555.png">Скачать картинку</a></div>
@@ -179,11 +165,11 @@
 
     <section class="detail" id="detail-frames" hidden>
       <div class="tool-head">
-        <div class="tool-logo">F</div>
+        <img class="tool-logo-img" src="/frames/frame-gold.svg" alt="">
         <div class="grow">
-          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Плеер · пока только стримеры</span></div>
+          <div class="tool-meta"><span class="muted">Плеер · пока только стримеры</span></div>
           <h1>Рамки для плеера</h1>
-          <div class="sub">Все рамки бесплатны и подключаются кнопкой. «Енот» уникальна — она доступна только каналу enenot_. Покупка не нужна.</div>
+          <div class="sub">Все рамки бесплатны и подключаются кнопкой. «Енот» уникальна — она доступна только каналу enenot_.</div>
         </div>
       </div>
       <div class="frame-grid">
@@ -227,9 +213,9 @@
 
     <section class="detail" id="detail-packs" hidden>
       <div class="tool-head">
-        <div class="tool-logo">?</div>
+        <img class="tool-logo-img" src="/panels/random-reward-preview.svg" alt="">
         <div class="grow">
-          <div class="tool-meta"><span class="free">Бесплатно</span><span class="muted">Награды · только стример</span></div>
+          <div class="tool-meta"><span class="muted">Награды · только стример</span></div>
           <h1>Рандом-награды с пачками</h1>
           <div class="sub">Загрузи свои картинки/гиф/видео и привяжи пачку к награде Twitch. Зритель тратит баллы канала и получает случайный арт. У каждой награды — своя пачка, они не смешиваются.</div>
         </div>

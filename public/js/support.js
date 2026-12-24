@@ -145,12 +145,20 @@
   function renderInbox() {
     const box = q('#supportInbox');
     if (!box) return;
-    box.innerHTML = inbox.length ? inbox.map(t => `
-      <button class="sup-thread ${t.id === activeId ? 'active' : ''} ${t.status === 'closed' ? 'closed' : ''}" type="button" data-id="${esc(t.id)}">
+    const open = inbox.filter(t => t.status !== 'closed');
+    // Нет открытых обращений — показываем один компактный блок вместо двух пустых полей.
+    const emptyBox = q('#supAdminEmpty');
+    const wrapBox = q('#supAdminWrap');
+    if (emptyBox && wrapBox) {
+      emptyBox.hidden = open.length > 0;
+      wrapBox.hidden = open.length === 0;
+    }
+    box.innerHTML = open.length ? open.map(t => `
+      <button class="sup-thread ${t.id === activeId ? 'active' : ''}" type="button" data-id="${esc(t.id)}">
         <span class="sup-t-name">${esc(t.name)}</span>
         <span class="sup-t-last">${esc(t.lastText || 'Нет сообщений')}</span>
-        <span class="sup-t-foot">${esc(time(t.updatedAt))}${t.unread ? `<b>${t.unread}</b>` : ''}${t.status === 'closed' ? '<i>закрыт</i>' : ''}</span>
-      </button>`).join('') : '<div class="empty">Обращений пока нет</div>';
+        <span class="sup-t-foot">${esc(time(t.updatedAt))}${t.unread ? `<b>${t.unread}</b>` : ''}</span>
+      </button>`).join('') : '<div class="empty">Открытых обращений нет</div>';
   }
   async function loadInbox() {
     if (!adminMode || !q('#supportInbox')) return;

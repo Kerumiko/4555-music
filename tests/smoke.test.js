@@ -273,9 +273,14 @@ test('people search opens inside the panel too', () => {
   assert.match(html, /<section id="sec-search">/, 'search section must be in the panel');
   assert.match(html, /id="findResults"/, 'search results container must exist');
   assert.match(html, /data-go="sec-search"/, 'nav must switch to the search tab');
+  assert.match(html, /placeholder="Ник канала или зрителя"/, 'search input has a single clear placeholder');
+  assert.ok(!html.slice(html.indexOf('<section id="sec-search">'), html.indexOf('<section id="sec-cabinet">')).includes('Почта'),
+    'search tab must not mention email or tokens');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
-  assert.match(ui, /function initPanelSearch\(\)/, 'panel search must be wired');
-  assert.match(ui, /data-search-profile=/, 'results must be clickable');
+  const common = fs.readFileSync(path.join(ROOT, 'public', 'js', 'common.js'), 'utf8');
+  assert.match(ui, /initNickSearch\(\)/, 'panel search reuses the shared search helper');
+  assert.match(common, /data-search-profile=/, 'results must be clickable');
+  assert.match(common, /Каналы[\s\S]*Зрители/, 'results are split into channels and viewers');
   assert.match(ui, /openProfile\(hit\.dataset\.searchProfile\)/, 'results must open the profile dialog');
   assert.match(ui, /'sec-search': 'Поиск'/, 'tab title must be registered');
   assert.ok(!/location\.href = '\/search'/.test(ui), 'search must not leave the panel');

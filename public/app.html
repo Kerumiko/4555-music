@@ -110,7 +110,7 @@
 
             <div class="mod-section mod-pending owner-pending" id="adminPendingWrap" hidden>
               <div class="mod-head mod-pending-head">
-                <h3>Ждут твоего одобрения · все каналы: <span id="adminPendingCount">0</span></h3>
+                <h3>Ждут твоего одобрения: <span id="adminPendingCount">0</span> <span class="owner-pending-sub">· все каналы</span></h3>
               </div>
               <div class="list mod-pending-list" id="adminPendingBox" aria-live="polite"></div>
             </div>
@@ -492,6 +492,14 @@
       </section>
 
       <section id="sec-owner" hidden>
+        <nav class="set-tabs owner-tabs" id="ownerTabs" aria-label="Разделы администрирования">
+          <button type="button" class="on" data-owner-tab="overview">Обзор</button>
+          <button type="button" data-owner-tab="support">Поддержка <span class="badge owner-sup-badge" id="ownerSupBadge" hidden>0</span></button>
+          <button type="button" data-owner-tab="users">Пользователи</button>
+          <button type="button" data-owner-tab="system">Система</button>
+        </nav>
+
+        <div class="owner-pane" data-owner-pane="overview">
         <div class="panel role-mode" id="roleModeWrap" hidden>
           <div class="grow">
             <div class="strong">Режим аккаунта</div>
@@ -502,70 +510,21 @@
             <button type="button" data-mode="viewer">Зритель</button>
           </div>
         </div>
-        <div class="panel" id="supportPanelAdmin" hidden>
-          <div class="panel-title row between">Техподдержка · диалоги <span class="tag pending" id="supportBadge" hidden>0</span></div>
-          <div class="hint" style="margin-top:0">Сообщения зрителей из чата поддержки. Отвечай прямо здесь — ответ увидят в том же окне.</div>
-          <div class="sup-admin-wrap">
-            <div class="sup-admin-list" id="supportInbox"><div class="empty">Загрузка…</div></div>
-            <div class="sup-admin-detail" id="supportThread"><div class="empty">Выбери обращение</div></div>
-          </div>
-        </div>
+
         <div class="panel">
-          <div class="panel-title">Бот-модератор</div>
-          <div class="row between">
-            <div class="grow"><div class="muted" id="botGlobalHint">…</div></div>
-            <span class="pill" id="botGlobalPill">—</span>
-          </div>
-          <div class="hint">Глобальный выключатель: действует на все каналы и отключает служебный ключ бота. Каждый стример включает бота у себя отдельно, в разделе модерации.</div>
-          <div class="mt"><button class="sm bad" id="btnBotGlobal">Выключить бота для всех</button></div>
+          <div class="panel-title">Плееры каналов</div>
+          <div class="hint" style="margin-top:0">Статус — это страница плеера: источник OBS или вкладка браузера. Приложение OBS сервер не видит. «Был» — плеер открывался за последние 5 минут.</div>
+          <div class="hint" id="adminObsHint" hidden></div>
+          <div class="row end mt"><button class="sm" type="button" id="btnObsOverviewRefresh">Обновить</button></div>
+          <div class="list mt" id="adminObsList" role="status" aria-live="polite"><div class="empty">Загрузка…</div></div>
         </div>
+
         <div class="panel">
-          <div class="panel-title">Uptime-бот сайта</div>
-          <div class="hint" style="margin-top:0">Облачный таймер каждые 5 минут будит Render — сайт жив даже при выключенном компьютере. Локальный страж следит за ИИ-агентом и поднимает его при падении. Статус сайта берётся из облака, статус бота — с домашней машины.</div>
-          <div class="row between">
-            <div class="grow"><div class="muted" id="uptimeStatus">Загрузка…</div></div>
-            <span class="pill" id="uptimePill">—</span>
-          </div>
-          <div class="row end mt">
-            <button class="sm" id="btnUptimeRefresh" type="button">Обновить статус</button>
-            <button class="sm" id="btnUptimeRestartBot" type="button">Перезапустить бота</button>
-          </div>
+          <div class="panel-title">Каналы</div>
+          <div class="hint" style="margin-top:0">Заказы зрителей по каждому каналу: сколько всего, сколько уже сыграло в эфире и сколько разных зрителей хотя бы раз заказывало. Свои заказы стримера тоже считаются.</div>
+          <div class="list mt" id="adminChannelsList"><div class="empty">Загрузка…</div></div>
         </div>
-        <div class="panel">
-          <div class="panel-title">Написать в чат канала</div>
-          <div class="hint" style="margin-top:0">Только для владельца и только вручную: выбери подключённый канал, напиши сообщение — бот отправит его от имени канала. Не чаще одного сообщения в 10 секунд.</div>
-          <div class="form-grid mt">
-            <label class="field">Канал<select id="adminChatChannel"><option value="">— выбери канал —</option></select></label>
-            <label class="field">Сообщение<input id="adminChatText" maxlength="350" placeholder="Привет, чат!"></label>
-          </div>
-          <div class="row end mt"><button class="sm primary" id="btnAdminChatSend" type="button">Отправить в чат</button></div>
-          <div class="admin-title mt">Кто и куда писал</div>
-          <div class="hint" style="margin-top:0">Последние ручные сообщения: время, канал и текст. Сообщения идут от имени выбранного канала, сервисная учётка бота (<span id="adminChatAccount">…</span>) в чат не светится.</div>
-          <div class="list mt" id="adminChatLog"><div class="empty">Загрузка…</div></div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Розыгрыши</div>
-          <div class="hint" style="margin-top:0">Запуск из чата: <code>!giveaway старт &lt;приз&gt; &lt;секунд&gt;</code> (модератор), зрители пишут <code>!giveaway</code>, остановка и выбор победителя — <code>!giveaway стоп</code>. История ниже.</div>
-          <div class="form-grid mt">
-            <label class="field">Приз<input id="gaPrize" placeholder="например, 500 монет"></label>
-            <label class="field">Длительность, сек<input id="gaDuration" type="number" min="30" max="86400" value="120"></label>
-          </div>
-          <div class="row end mt">
-            <button class="sm primary" id="btnGaStart" type="button">Запустить</button>
-            <button class="sm" id="btnGaStop" type="button">Завершить и выбрать</button>
-          </div>
-          <div class="muted mt" id="gaStatus">Загрузка…</div>
-          <div class="list mt" id="gaHistory"></div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Активность аккаунта</div>
-          <div class="hint" style="margin-top:0">Выбери аккаунт: покажем, откуда он входил (IP и время сессий), что бот писал по его словам и кому. Токены входа не показываются — только хэш.</div>
-          <div class="row end mt">
-            <label class="field">Аккаунт<select id="auditUser"><option value="">— выбери аккаунт —</option></select></label>
-            <button class="sm" id="btnAuditLoad" type="button">Показать</button>
-          </div>
-          <div class="list mt" id="auditList"><div class="empty">Выбери аккаунт выше</div></div>
-        </div>
+
         <div class="panel">
           <div class="panel-title">Монитор зрителей</div>
           <div class="hint" style="margin-top:0">Список участников чата — это не зрители трансляции: в чате бывают боты, а зритель с закрытым чатом в нём не появится. Настоящее число зрителей берём из Twitch и показываем отдельно. Видно только тебе. Для сбора списка канал нужно один раз переподключить заново — появится право <code>moderator:read:chatters</code>.</div>
@@ -578,6 +537,32 @@
           <div class="muted mt" id="cwStatus">Загрузка…</div>
           <div class="cw-grid mt" id="cwList"></div>
         </div>
+        </div>
+
+        <div class="owner-pane" data-owner-pane="support" hidden>
+        <div class="panel" id="supportPanelAdmin" hidden>
+          <div class="panel-title">Поддержка <span class="tag pending" id="supportBadge" hidden>0</span></div>
+          <div class="muted">Сообщения зрителей из поддержки.</div>
+          <div class="sup-admin-empty" id="supAdminEmpty">Открытых обращений нет. Новые сообщения появятся здесь.</div>
+          <div class="sup-admin-wrap" id="supAdminWrap" hidden>
+            <div class="sup-admin-list" id="supportInbox"></div>
+            <div class="sup-admin-detail" id="supportThread"></div>
+          </div>
+        </div>
+        </div>
+
+        <div class="owner-pane" data-owner-pane="users" hidden>
+        <div class="panel">
+          <div class="panel-title">Пользователи</div>
+          <div class="hint" style="margin-top:0">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
+          <form id="adminCoinsForm" class="row end mt">
+            <label class="field">Логин<input id="admUser" required></label>
+            <label class="field">Монеты (+/-)<input id="admAmount" type="number" required></label>
+            <button class="primary" type="submit">Выдать</button>
+          </form>
+          <div class="list mt" id="adminUsers" role="status" aria-live="polite"></div>
+        </div>
+
         <div class="panel">
           <div class="panel-title">Экономика сайта</div>
           <div class="hint" style="margin-top:0">Цена заказа по умолчанию и доли с каждого оплаченного заказа. Стример может поставить свою цену, твоё переопределение важнее. Сумма долей стримера, сайта и кэшбэка должна быть 100%.</div>
@@ -595,28 +580,7 @@
           <div class="hint" style="margin-top:0">Пусто — цена сайта по умолчанию. Введи число, чтобы переопределить цену стримера.</div>
           <div class="list mt" id="ecoStreamers"><div class="empty">Загрузка…</div></div>
         </div>
-        <div class="panel">
-          <div class="panel-title">Плееры каналов</div>
-          <div class="hint" style="margin-top:0">Статус — это страница плеера: источник OBS или вкладка браузера. Приложение OBS сервер не видит. «Был» — плеер открывался за последние 5 минут.</div>
-          <div class="hint" id="adminObsHint" hidden></div>
-          <div class="row end mt"><button class="sm" type="button" id="btnObsOverviewRefresh">Обновить</button></div>
-          <div class="list mt" id="adminObsList" role="status" aria-live="polite"><div class="empty">Загрузка…</div></div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Каналы</div>
-          <div class="hint" style="margin-top:0">Заказы зрителей по каждому каналу: сколько всего, сколько уже сыграло в эфире и сколько разных зрителей хотя бы раз заказывало. Свои заказы стримера тоже считаются.</div>
-          <div class="list mt" id="adminChannelsList"><div class="empty">Загрузка…</div></div>
-        </div>
-        <div class="panel">
-          <div class="panel-title">Пользователи</div>
-          <div class="hint" style="margin-top:0">Выдача монет, блокировка аккаунтов. Монеты тратятся на приоритетные заказы.</div>
-          <form id="adminCoinsForm" class="row end mt">
-            <label class="field">Логин<input id="admUser" required></label>
-            <label class="field">Монеты (+/-)<input id="admAmount" type="number" required></label>
-            <button class="primary" type="submit">Выдать</button>
-          </form>
-          <div class="list mt" id="adminUsers" role="status" aria-live="polite"></div>
-        </div>
+
         <div class="panel">
           <div class="panel-title">Общий бан-лист</div>
           <div class="hint" style="margin-top:0">Действует на все каналы сразу: стример не может снять запись у себя, только дополнить своим списком. По одному значению в строке.</div>
@@ -626,6 +590,76 @@
           <label class="field">Логины зрителей<textarea id="blUsers" rows="2" placeholder="ник в Twitch"></textarea></label>
           <div class="mt"><button class="primary" id="btnBlSave" type="button">Сохранить список</button></div>
         </div>
+
+        <div class="panel">
+          <div class="panel-title">Активность аккаунта</div>
+          <div class="hint" style="margin-top:0">Выбери аккаунт: покажем, откуда он входил (IP и время сессий), что бот писал по его словам и кому. Токены входа не показываются — только хэш.</div>
+          <div class="row end mt">
+            <label class="field">Аккаунт<select id="auditUser"><option value="">— выбери аккаунт —</option></select></label>
+            <button class="sm" id="btnAuditLoad" type="button">Показать</button>
+          </div>
+          <div class="list mt" id="auditList"><div class="empty">Выбери аккаунт выше</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Розыгрыши</div>
+          <div class="hint" style="margin-top:0">Запуск из чата: <code>!giveaway старт &lt;приз&gt; &lt;секунд&gt;</code> (модератор), зрители пишут <code>!giveaway</code>, остановка и выбор победителя — <code>!giveaway стоп</code>. История ниже.</div>
+          <div class="form-grid mt">
+            <label class="field">Приз<input id="gaPrize" placeholder="например, 500 монет"></label>
+            <label class="field">Длительность, сек<input id="gaDuration" type="number" min="30" max="86400" value="120"></label>
+          </div>
+          <div class="row end mt">
+            <button class="sm primary" id="btnGaStart" type="button">Запустить</button>
+            <button class="sm" id="btnGaStop" type="button">Завершить и выбрать</button>
+          </div>
+          <div class="muted mt" id="gaStatus">Загрузка…</div>
+          <div class="list mt" id="gaHistory"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Написать в чат канала</div>
+          <div class="hint" style="margin-top:0">Только для владельца и только вручную: выбери подключённый канал, напиши сообщение — бот отправит его от имени канала. Не чаще одного сообщения в 10 секунд.</div>
+          <div class="form-grid mt">
+            <label class="field">Канал<select id="adminChatChannel"><option value="">— выбери канал —</option></select></label>
+            <label class="field">Сообщение<input id="adminChatText" maxlength="350" placeholder="Привет, чат!"></label>
+          </div>
+          <div class="row end mt"><button class="sm primary" id="btnAdminChatSend" type="button">Отправить в чат</button></div>
+          <div class="admin-title mt">Кто и куда писал</div>
+          <div class="hint" style="margin-top:0">Последние ручные сообщения: время, канал и текст. Сообщения идут от имени выбранного канала, сервисная учётка бота (<span id="adminChatAccount">…</span>) в чат не светится.</div>
+          <div class="list mt" id="adminChatLog"><div class="empty">Загрузка…</div></div>
+        </div>
+        </div>
+
+        <div class="owner-pane" data-owner-pane="system" hidden>
+        <div class="panel">
+          <div class="panel-title">Бот-модератор</div>
+          <div class="row between">
+            <div class="grow"><div class="muted" id="botGlobalHint">…</div></div>
+            <span class="pill" id="botGlobalPill">—</span>
+          </div>
+          <div class="hint">Глобальный выключатель: действует на все каналы и отключает служебный ключ бота. Каждый стример включает бота у себя отдельно, в разделе модерации.</div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Uptime-бот сайта</div>
+          <details class="tech-details"><summary>Технические детали (Render, таймер, домашняя машина)</summary><div class="hint">Облачный таймер каждые 5 минут будит Render — сайт жив даже при выключенном компьютере. Локальный страж следит за ИИ-агентом и поднимает его при падении. Статус сайта берётся из облака, статус бота — с домашней машины.</div></details>
+          <div class="row between">
+            <div class="grow"><div class="muted" id="uptimeStatus">Загрузка…</div></div>
+            <span class="pill" id="uptimePill">—</span>
+          </div>
+          <div class="row end mt">
+            <button class="sm" id="btnUptimeRefresh" type="button">Обновить статус</button>
+            <button class="sm" id="btnUptimeRestartBot" type="button">Перезапустить бота</button>
+          </div>
+        </div>
+
+        <div class="panel danger-zone">
+          <div class="panel-title">Опасные действия</div>
+          <div class="muted">Глобальный выключатель бота действует сразу на все каналы. Перед нажатием сайт попросит подтверждение.</div>
+          <div class="mt"><button class="sm bad" id="btnBotGlobal" type="button">Выключить бота для всех</button></div>
+        </div>
+        </div>
+
       </section>
 
       <section id="sec-shop">
@@ -716,7 +750,7 @@
               <button class="sm" type="button" data-shop-open="rating">Открыть</button>
             </article>
             <article class="panel shop-tile" data-cat="widget" data-shop-open="packs">
-              <div class="tool-preview"><img src="/frames/frame-spring.svg" alt="Пример случайной награды"></div>
+              <div class="tool-preview"><img src="/panels/random-reward-preview.svg" alt="Пример рандом-награды"></div>
               <div class="tool-body">
                 <div class="tool-name">Рандом-награды</div>
                 <div class="muted">Пачки арта для наград Twitch</div>
@@ -728,15 +762,15 @@
       </section>
 
       <section id="sec-search">
-        <div class="panel search-panel">
-          <div class="admin-title" style="margin-bottom:4px">Поиск людей</div>
-          <div class="muted">Каналы и зрители по нику — как поиск людей в соцсети.</div>
-          <div class="search-bar mt">
-            <span class="search-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
-            <input id="findName" placeholder="Ник, например enenot_" maxlength="40" autocomplete="off" aria-label="Поиск по нику">
+        <div class="search-layout">
+          <div class="search-form-col">
+            <h2 class="sec-title">Поиск</h2>
+            <div class="search-bar">
+              <span class="search-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
+              <input id="findName" placeholder="Ник канала или зрителя" maxlength="40" autocomplete="off" aria-label="Ник канала или зрителя">
+            </div>
           </div>
-          <div class="search-results mt" id="findResults"></div>
-          <div class="hint">Открой профиль, чтобы увидеть публичный рейтинг заказов. Почта, токены и балансы не показываются.</div>
+          <div class="search-results" id="findResults"></div>
         </div>
       </section>
 
