@@ -2107,6 +2107,48 @@ async function uploadBlobFile(file) {
   });
   return done.url;
 }
+// Кнопка «Показать арт в эфире» — только владелец. Файл с компьютера уходит
+// как base64 (до 8 МБ) или любая https-ссылка; сервер ставит приоритетный
+// заказ show-art в очередь выбранного канала.
+function paintOwnerArt(show) {
+  const panel = $('#ownerArtPanel');
+  if (panel) panel.hidden = !show;
+}
+(function initOwnerArt() {
+  const btn = $('#btnOwnerArt');
+  if (!btn) return;
+  const readAsData = file => new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('Не удалось прочитать файл'));
+    r.readAsDataURL(file);
+  });
+  btn.addEventListener('click', () => withButton(btn, async () => {
+    const file = ($('#ownerArtFile') && $('#ownerArtFile').files || [])[0];
+    const url = String(($('#ownerArtUrl') || {}).value || '').trim();
+    const channel = String(($('#ownerArtChannel') || {}).value || '').trim() || 'enenot_';
+    const dur = Math.max(3, Math.min(120, Number(($('#ownerArtDur') || {}).value) || 15));
+    const now = !!(($('#ownerArtNow') || {}).checked);
+    let body;
+    if (file) {
+      if (file.size > 8 * 1024 * 1024) return toast('Файл до 8 МБ — гиф/картинка поменьше', true);
+      const data = await readAsData(file);
+      const kind = file.type.startsWith('video/') ? 'video'
+        : (file.type === 'image/gif' ? 'gif' : 'image');
+      body = { channel, data, artKind: kind, durationSec: dur, now };
+    } else if (url) {
+      const kind = /\.(mp4|webm|mov)(\?|#|$)/i.test(url) ? 'video' : (/\.(gif)(\?|#|$)/i.test(url) ? 'gif' : 'image');
+      body = { channel, url, artKind: kind, durationSec: dur, now };
+    } else {
+      return toast('Выбери файл или вставь ссылку на арт', true);
+    }
+    const d = await api('/api/admin/show-art', { method: 'POST', body: JSON.stringify(body) });
+    if ($('#ownerArtFile')) $('#ownerArtFile').value = '';
+    toast(d.ok
+      ? (d.wasPlaying ? 'Арт пошёл в эфир прямо сейчас 🎨' : 'Арт в очереди — покажется следующим 🎨')
+      : (d.error || 'Не получилось'), !d.ok);
+  }));
+})();
 function voPaintCost() {
   const sel = $('#voChannel');
   if (!sel) return;
@@ -2442,6 +2484,7 @@ function paintAdminPending() {
   const show = !!(me && me.role === 'owner');
   const wrap = $('#adminPendingWrap');
   if (wrap) wrap.hidden = !show;
+  paintOwnerArt(show);
   if (!show) {
     const nav = $('#navPending');
     if (nav) nav.hidden = true;

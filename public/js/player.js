@@ -309,13 +309,19 @@ function startTrack(t) {
   clearTimeout(artTimer);
   artTimer = null;
   artHasAudio = false;
-  document.body.classList.remove('art-mode');
+  document.body.classList.remove('art-mode', 'showcase-on');
+  const showcaseImg = $('#showcaseArt');
+  if (showcaseImg) showcaseImg.removeAttribute('src');
   cur = t;
   render();
 
   // Рандом-награда: картинка/гиф на весь экран + необязательная музыка.
   // Видео из пачки уже содержит звук, отдельную дорожку не создаём.
   if (t.kind === 'random') { startRandom(t); return; }
+
+  // Арт от владельца: картинка/гиф/видео на весь экран, N секунд, без
+  // карточки и подписи — «показать всем в эфире».
+  if (t.kind === 'showcase') { startShowcase(t); return; }
 
   const video = isVideo(t);
   const direct = safeUrl(video ? t.videoUrl : (t.audioUrl || t.playUrl));
@@ -480,6 +486,65 @@ function startRandom(t) {
   }
 }
 
+// Арт от владельца. Гиф/картинка показывается «наклейкой» в том же плеере:
+// по центру, небольшой, рамка канала остаётся как при обычном треке —
+// ничего в OBS у стримера менять не нужно. Видео (mp4/webm) играет как
+// обычное видео со своим звуком. Через заданное количество секунд
+// report('next') возвращает эфир к обычной очереди.
+function startShowcase(t) {
+  const art = safeUrl(t.artUrl);
+  if (!art) { notice('Не удалось показать арт'); report('failed'); return; }
+  // Тот же арт уже показывается — не перезапускаем его на каждый опрос,
+  // но восстанавливаем классы и картинку: снимок состояния мог обновиться
+  // (мета/startedAt), и startTrack успел снести показ до этого возврата.
+  if (loadedId === t.id && (engine === 'art' || engine === 'media')) {
+    if (engine === 'art') {
+      document.body.classList.add('showcase-on', 'frame-on');
+      const img = $('#showcaseArt');
+      if (img && !img.getAttribute('src')) img.src = art;
+    } else {
+      document.body.classList.add('media-full', 'showcase-on', 'frame-on');
+    }
+    return;
+  }
+  sent.clear();
+  loadedId = t.id;
+  loadedYoutubeId = '';
+  if (ytReady) yt.stopVideo();
+  audio.pause();
+  audio.removeAttribute('src');
+  media.pause();
+  media.removeAttribute('src');
+  document.body.classList.remove('yt-full', 'vis-mode', 'art-mode', 'media-full');
+  const myId = t.id;
+  const dur = Math.max(1, n(t.duration) || 15);
+
+  if (t.artKind === 'video') {
+    engine = 'media';
+    document.body.classList.add('media-full', 'showcase-on', 'frame-on');
+    media.onloadedmetadata = () => {
+      if (loadedId !== myId || engine !== 'media') return;
+      reportMeta(media.duration || dur);
+      media.play().catch(() => {});
+    };
+    media.onplaying = () => { if (loadedId === myId) report('started'); };
+    media.onended = () => { if (loadedId === myId) report('next'); };
+    media.onerror = () => { if (loadedId === myId) { notice('Не удалось показать видео'); report('failed'); } };
+    media.src = art;
+    media.load();
+    return;
+  }
+
+  engine = 'art';
+  artHasAudio = false;
+  document.body.classList.add('showcase-on', 'frame-on');
+  $('#showcaseArt').src = art;
+  reportMeta(dur);
+  report('started');
+  const left = Math.max(1000, dur * 1000 - startOffset(t) * 1000);
+  artTimer = setTimeout(() => { if (loadedId === myId) report('next'); }, left);
+}
+
 // Запасной путь: YouTube IFrame API. Используется только если yt-dlp не дал
 // прямой поток (или не ответил за 15 секунд).
 function startYoutube(t, video) {
@@ -528,7 +593,9 @@ function stop() {
     cap.textContent = '';
   }
   $('#card').classList.remove('playing');
-  document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on', 'art-mode');
+  document.body.classList.remove('vis-mode', 'yt-full', 'media-full', 'frame-on', 'art-mode', 'showcase-on');
+  const showcaseImg = $('#showcaseArt');
+  if (showcaseImg) showcaseImg.removeAttribute('src');
   const v = $('#visual');
   v.classList.remove('show', 'playing');
   setTimeout(() => { if (!cur) v.hidden = true; }, 500);

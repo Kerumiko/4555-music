@@ -422,7 +422,7 @@ app.use((req, res, next) =>
   (req.path === '/api/media/blob' ? jsonBlob
     : req.path.startsWith('/api/reward-packs') ? jsonPack
       : (req.path === '/api/frame/upload' || req.path === '/api/viewer/order/file'
-        || req.path === '/api/public/order/file' ? jsonUpload : jsonSmall))
+        || req.path === '/api/public/order/file' || req.path === '/api/admin/show-art' ? jsonUpload : jsonSmall))
   (req, res, next));
 // В Express 5 при POST без тела (или с не-JSON content-type) req.body === undefined,
 // и обработчики вида req.body.enabled падают с 500 — подставляем пустой объект.

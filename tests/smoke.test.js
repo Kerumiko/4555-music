@@ -646,3 +646,41 @@ test('owner can audit an account sessions and messages', () => {
   assert.match(srv, /getHumanChat\(\)/, 'audit includes what the person wrote themselves');
   assert.match(ui, /Сам писал в @/, 'panel shows the human messages');
 });
+
+test('show-art: кнопка владельца, endpoint и полноэкранный показ в плеере', () => {
+  const appHtml = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(appHtml, /id="ownerArtPanel" hidden/, 'панель арта скрыта по умолчанию');
+  assert.match(appHtml, /id="ownerArtFile"/, 'загрузка файла с компьютера');
+  assert.match(appHtml, /id="btnOwnerArt"/, 'кнопка показа');
+  assert.match(appHtml, /только для тебя/);
+
+  const appJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(appJs, /\/api\/admin\/show-art/, 'кнопка должна звать endpoint');
+  assert.match(appJs, /function paintOwnerArt\(show\)/, 'панель видна только владельцу');
+  assert.match(appJs, /readAsDataURL/, 'файл уходит как base64');
+
+  const queueJs = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.match(queueJs, /app\.post\('\/api\/admin\/show-art'/, 'endpoint существует');
+  assert.match(queueJs, /Только для владельца/, 'доступ только владельцу или боту-исполнителю');
+  assert.match(queueJs, /kind: 'showcase'/, 'заказ помечается как showcase');
+  assert.match(queueJs, /priority: true/, 'арт идёт с приоритетом');
+  assert.match(queueJs, /registerBlob\(buffer, m\[1\], 'show-art'\)/, 'файл сохраняется как /media/');
+  assert.match(queueJs, /\(i\.kind === 'random' \|\| i\.kind === 'showcase'\) \? \(i\.thumb \|\| ''\)/,
+    'pubItem не подставляет YouTube-превью арту');
+
+  const serverJs = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(serverJs, /\/api\/admin\/show-art' \? jsonUpload/, 'арт-файлы требуют увеличенного лимита тела');
+
+  const playerJs = fs.readFileSync(path.join(ROOT, 'public', 'js', 'player.js'), 'utf8');
+  assert.match(playerJs, /kind === 'showcase'/, 'плеер различает showcase');
+  assert.match(playerJs, /function startShowcase\(t\)/, 'есть старт показа арта');
+  assert.match(playerJs, /'showcase-on'/, 'CSS-класс показа ставится и снимается');
+
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /showcase-on #showcaseArt/, 'арт-«наклейка» показывается в том же плеере');
+  assert.match(css, /showcase-on #showcaseArt { display: block; }/, 'показ включается классом showcase-on');
+  assert.ok(!css.includes('obs.showcase-on #visual'), 'арт не должен открывать скрытый в OBS #visual');
+
+  const playerHtml = fs.readFileSync(path.join(ROOT, 'public', 'player.html'), 'utf8');
+  assert.match(playerHtml, /id="showcaseArt"/, 'в плеере есть элемент для арта');
+});

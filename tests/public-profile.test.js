@@ -470,3 +470,63 @@ test('кабинет показывает рабочий лимит трека �
   assert.match(appJs, /profile\.why \|\| \[\]/,
     'подсказка должна брать причину из ответа авто-профиля');
 });
+
+test('show-art: владелец кидает арт в очередь канала, остальные — нет', async t => {
+  const salt = '0123456789abcdef0123456789abcdef';
+  const passHash = 'scrypt$' + salt + '$' + crypto.scryptSync('pass12345', salt, 64).toString('hex');
+  const seed = {
+    users: { users: [
+      { id: 'own_id', username: 'own', lower: 'own', role: 'owner', provider: 'local', passHash, createdAt: 1 },
+      { id: 'enot_id', username: 'enenot_', lower: 'enenot_', role: 'user', provider: 'twitch',
+        accountType: 'streamer', twitchId: '42', twitchLogin: 'enenot_', passHash, createdAt: 1 },
+      { id: 'view_id', username: 'prof_viewer', lower: 'prof_viewer', role: 'user', provider: 'local',
+        accountType: 'viewer', passHash, createdAt: 1 }
+    ], sessions: [] },
+    userSettings: { enot_id: { twitch: { login: 'enenot_', broadcasterId: '42' }, publicOrders: true } }
+  };
+  const { base } = await boot(t, seed);
+  const login = async username => {
+    const r = await fetch(base + '/api/auth/login', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username, password: 'pass12345' })
+    });
+    assert.equal(r.status, 200, 'логин ' + username);
+    return (r.headers.getSetCookie?.() || []).join(';').match(/sid=[^;]+/)[0];
+  };
+  const ownerCookie = await login('own');
+  const enotCookie = await login('enenot_');
+  const viewerCookie = await login('prof_viewer');
+  const post = (cookie, body) => fetch(base + '/api/admin/show-art', {
+    method: 'POST', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  // Не-владелец не может.
+  const denied = await post(viewerCookie, { channel: 'enenot_', url: 'https://x.test/a.gif' });
+  assert.equal(denied.status, 403);
+  const deniedStream = await post(enotCookie, { channel: 'enenot_', url: 'https://x.test/a.gif' });
+  assert.equal(deniedStream.status, 403, 'стример не владелец сайта');
+
+  // Плохой канал и плохая ссылка.
+  assert.equal((await post(ownerCookie, { channel: 'net_takogo', url: 'https://x.test/a.gif' })).status, 404);
+  assert.equal((await post(ownerCookie, { channel: 'enenot_', url: 'http://x.test/a.gif' })).status, 400);
+
+  // Владелец кидает арт: сервер сам понимает gif по расширению и ставит priority.
+  const ok = await post(ownerCookie, { channel: 'enenot_', url: 'https://x.test/feya.gif', durationSec: 12 });
+  assert.equal(ok.status, 200);
+  const okBody = await ok.json();
+  assert.equal(okBody.ok, true);
+  assert.equal(okBody.item.kind, 'showcase');
+  assert.equal(okBody.item.artKind, 'gif');
+  assert.equal(okBody.item.duration, 12);
+  assert.equal(okBody.item.artUrl, 'https://x.test/feya.gif');
+
+  // Арт виден в очереди канала: метаданные/проверки пропущены, ждёт плеер
+  // или уже показывается (в /api/queue он в queue[] или в now).
+  const q = await (await fetch(base + '/api/queue', { headers: { cookie: enotCookie } })).json();
+  const items = [...(Array.isArray(q.queue) ? q.queue : []), ...(q.now ? [q.now] : [])];
+  const art = items.find(i => i.kind === 'showcase');
+  assert.ok(art, 'арт должен быть в очереди канала');
+  assert.ok(['queued', 'starting', 'playing'].includes(art.status));
+  assert.equal(art.artUrl, 'https://x.test/feya.gif');
+});

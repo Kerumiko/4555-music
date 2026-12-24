@@ -268,6 +268,32 @@ body.page-app .mi .mi-t { flex: 1; min-width: 0; overflow: hidden; text-overflow
 body.page-app .mi .badge { margin-left: auto; }
 body.page-app .owner-pending { margin-top: 16px; margin-bottom: 12px; }
 body.page-app .owner-pending-sub { font-size: 13px; font-weight: 400; color: var(--mut); }
+
+/* ==================== Арт от владельца (showcase) ==================== */
+/* Арт показывается как «наклейка» в том же плеере: по центру, небольшой,
+   рамка канала остаётся как при обычном треке — OBS у стримера не меняется.
+   Гиф анимируется сам (обычный <img>), фон прозрачный — не мешает игре. */
+body.page-player #showcaseArt {
+  position: fixed; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(34vh, 360px); height: auto; max-height: 62vh;
+  object-fit: contain;
+  background: transparent;
+  z-index: 7;
+  display: none;
+  pointer-events: none;
+}
+body.page-player.showcase-on #showcaseArt { display: block; }
+
+/* Кнопка «Показать арт в эфире» — только для владельца, во вкладке Очередь. */
+body.page-app .owner-art .owner-art-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+body.page-app .owner-art .owner-art-row input[type="text"],
+body.page-app .owner-art .owner-art-row input:not([type]) { flex: 1 1 220px; min-width: 0; }
+body.page-app .owner-art .owner-art-row input[type="number"] { width: 76px; }
+body.page-app .owner-art .owner-art-row input[type="file"] { max-width: 230px; font-size: 13px; }
+body.page-app .owner-art .owner-art-now { display: inline-flex; gap: 6px; align-items: center; font-size: 13.5px; color: var(--mut); }
 body.page-app .owner-pending[hidden] { display: none; }
 body.page-app .badge {
   flex: none; min-width: 24px; height: 24px; padding: 0 8px;
