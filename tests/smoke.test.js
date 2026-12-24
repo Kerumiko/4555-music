@@ -433,12 +433,14 @@ test('owner can send a manual chat message from the admin panel', () => {
   assert.match(ui, /\/api\/admin\/chat\/send/, 'composer posts to the owner-only endpoint');
 });
 
-test('OBS player shows a waiting card instead of a black screen between tracks', () => {
+test('OBS player chrome is hidden so only the video and frame show', () => {
   const js = fs.readFileSync(path.join(ROOT, 'public', 'js', 'player.js'), 'utf8');
   assert.match(js, /else document\.body\.classList\.add\('obs'\)/, 'transparent OBS source is marked');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
-  assert.match(css, /body\.page-player\.obs \.card\.idle \{ opacity: 1; transform: none; \}/,
-    'idle card must stay visible in OBS');
+  assert.match(css, /body\.page-player\.obs \.stage[\s\S]{0,260}display: none !important;/,
+    'idle card, queue and captions must be hidden in OBS');
+  assert.match(css, /body\.page-player\.obs \.card\.idle \{ display: none !important; \}/,
+    'idle card is hidden in OBS');
 });
 
 test('verified media survives a Render restart via Supabase Storage', () => {
