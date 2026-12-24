@@ -176,14 +176,17 @@ let lastCoinsAt = 0;
 async function loadCoins(force = false) {
   if (!force && Date.now() - lastCoinsAt < 10000) return;
   lastCoinsAt = Date.now();
-  try { const d = await api('/api/currency'); $('#stCoins').textContent = num(d.balance); }
+  try {
+    const d = await api('/api/currency');
+    $('#stCoins').textContent = num(d.balance);
+  }
   catch { /* при 401 api() уже уводит на вход */ }
 }
 
 const MY_STATUS = {
-  queued: 'в очереди', pending: 'на проверке', starting: 'запускается',
-  playing: 'играет', done: 'сыграно', skipped: 'пропущен',
-  removed: 'снят', rejected: 'отклонён', failed: 'ошибка', interrupted: 'прерван'
+  queued: 'В очереди', pending: 'На проверке', starting: 'Запускается',
+  playing: 'Играет', done: 'Сыграно', skipped: 'Пропущено',
+  removed: 'Снято', rejected: 'Отклонено', failed: 'Ошибка', interrupted: 'Прервано'
 };
 const MY_VIA = { site: 'сайт', twitch: 'Twitch-награда', chat: 'чат', web: 'страница заказа', fallback: 'эфир' };
 const MO_TAG = {
@@ -209,21 +212,20 @@ function moDay(ts) {
 const moClock = ts => ts
   ? new Date(ts).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
   : '';
-function moRow(o) {
+function moRow(o, compact) {
   const status = MY_STATUS[o.status] || o.status || '';
   const via = MY_VIA[o.via] || o.via || 'сайт';
   const thumb = moThumbOk(o.youtubeId)
     ? `<img class="mo-thumb" src="https://i.ytimg.com/vi/${esc(o.youtubeId)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">`
     : '<span class="mo-thumb mo-thumb-ph" aria-hidden="true"><svg class="ic"><use href="#i-play"/></svg></span>';
-  return `<div class="mo-row"${o.channel ? ` data-profile="${esc(o.channel)}"` : ''}>
+  return `<div class="mo-row${compact ? ' compact' : ''}"${o.channel ? ` data-profile="${esc(o.channel)}"` : ''}>
     ${thumb}
     <div class="mo-body">
       <div class="mo-title">${esc(o.title || 'Без названия')}</div>
       <div class="mo-meta">
         <span class="mo-chan">@${esc(o.channel || 'канал')}</span>
+        <span class="mo-via">${esc(via)}${o.points ? ' · ' + num(o.points) + ' б.' : ''}</span>
         <span class="tag ${MO_TAG[o.status] || ''}">${esc(status)}</span>
-        <span class="mo-via">${esc(via)}</span>
-        ${o.points ? `<span class="mo-cost">${num(o.points)} б.</span>` : ''}
         <span class="mo-date">${esc(moClock(o.createdAt))}</span>
       </div>
     </div>
@@ -242,6 +244,12 @@ function renderMyOrders() {
   $('#myOrders').innerHTML = html || `<div class="empty">${moOrders.length
     ? 'По этому фильтру заказов нет'
     : 'Ты ещё ничего не заказывал — заказы с любого канала появятся здесь.'}</div>`;
+  const recent = $('#myOrdersRecent');
+  if (recent) {
+    recent.innerHTML = moOrders.length
+      ? moOrders.slice(0, 4).map(o => moRow(o, true)).join('')
+      : '<div class="empty">Пока нет заказов</div>';
+  }
   const more = $('#moMoreWrap');
   if (more) {
     more.hidden = list.length <= moShown;
@@ -395,7 +403,6 @@ async function loadMyOrders() {
     const rating = d.rating || {};
     $('#moTotal').textContent = num(st.total);
     $('#moPlayed').textContent = num(st.played);
-    $('#moSpent').textContent = num(st.spent);
     $('#moChannels').textContent = num(st.channels);
     $('#myRatingPlace').textContent = rating.place ? '#' + num(rating.place) : '—';
     $('#myRatingHint').textContent = rating.nick
@@ -434,11 +441,14 @@ $('#moFilters').addEventListener('click', e => {
   renderMyOrders();
 });
 $('#moMore').addEventListener('click', () => { moShown += MO_PAGE; renderMyOrders(); });
-$('#myOrders').addEventListener('click', e => {
-  const row = e.target.closest('.mo-row[data-profile]');
-  if (!row || !row.dataset.profile) return;
-  openProfile(row.dataset.profile);
-});
+for (const box of ['#myOrders', '#myOrdersRecent']) {
+  const el = $(box);
+  if (el) el.addEventListener('click', e => {
+    const row = e.target.closest('.mo-row[data-profile]');
+    if (!row || !row.dataset.profile) return;
+    openProfile(row.dataset.profile);
+  });
+}
 
 const LIB_NAMES = {
   rating: 'Рейтинг заказов', enot: 'Енот (уникальная)',
@@ -746,6 +756,7 @@ function render(s) {
   if (s.stats) {
     $('#stTotal').textContent = num(s.stats.total);
     $('#stPlayed').textContent = num(s.stats.played);
+    $('#stViewers').textContent = num(s.stats.uniqueRequesters != null ? s.stats.uniqueRequesters : (s.analytics && s.analytics.uniqueRequesters));
   }
   // валюта и настройки приоритета
   const pc = num(s.settings && s.settings.priorityCost);
@@ -776,8 +787,10 @@ function render(s) {
       <span class="an-n">×${count}</span>
     </div>`;
   };
-  $('#analyticsBox').innerHTML = an ? `
-    <div class="admin-title" style="margin-bottom:8px">Аналитика очереди</div>
+  const anTop = (arr, name) => Array.isArray(arr) && arr.length
+    ? `<div class="an-col"><div class="panel-title">${name}</div>${arr.map((t, i) => anRow(t.name, t.n, t.share, i + 1)).join('')}</div>`
+    : `<div class="an-col"><div class="panel-title">${name}</div><div class="empty">Пока нет данных</div></div>`;
+  const anGrid = an ? `
     <div class="an-grid">
       <div class="an-chip"><div class="v">${esc(num(an.total))}</div><div class="k">всего заказов</div></div>
       <div class="an-chip"><div class="v">${esc(num(an.played))}</div><div class="k">сыграно</div></div>
@@ -785,9 +798,23 @@ function render(s) {
       <div class="an-chip"><div class="v">${esc(num(an.today))}</div><div class="k">за сегодня</div></div>
       <div class="an-chip"><div class="v">${esc(num(an.week))}</div><div class="k">за неделю</div></div>
       <div class="an-chip"><div class="v">${esc(num(an.uniqueRequesters))}</div><div class="k">заказчиков</div></div>
-    </div>
-    ${Array.isArray(an.topTracks) && an.topTracks.length ? `<div class="an-col"><div class="admin-title">Топ треков</div>${an.topTracks.map((t, i) => anRow(t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}
-    ${Array.isArray(an.topRequesters) && an.topRequesters.length ? `<div class="an-col"><div class="admin-title">Топ заказчиков</div>${an.topRequesters.map((t, i) => anRow('@' + t.name, t.n, t.share, i + 1)).join('')}</div>` : ''}` : '';
+    </div>` : '';
+  $('#analyticsBox').innerHTML = an ? `
+    <div class="panel-title">Аналитика канала</div>
+    <div class="muted">Заказы, треки и заказчики за всё время</div>
+    <div class="mt">${anGrid}</div>
+    <div class="cab-mini-grid mt">
+      ${anTop(an.topTracks, 'Топ треков')}
+      ${anTop(an.topRequesters, 'Топ заказчиков')}
+    </div>` : '<div class="empty">Аналитика пока недоступна</div>';
+  const topTracks = $('#cabTopTracks');
+  if (topTracks) topTracks.innerHTML = an && an.topTracks && an.topTracks.length
+    ? an.topTracks.slice(0, 5).map((t, i) => anRow(t.name, t.n, t.share, i + 1)).join('')
+    : '<div class="empty">Пока нет данных</div>';
+  const topRequesters = $('#cabTopRequesters');
+  if (topRequesters) topRequesters.innerHTML = an && an.topRequesters && an.topRequesters.length
+    ? an.topRequesters.slice(0, 5).map((t, i) => anRow('@' + t.name, t.n, t.share, i + 1)).join('')
+    : '<div class="empty">Пока нет данных</div>';
 
   // Прогресс-бар текущего трека. Элемент существует только когда есть
   // текущий трек (его рисует card()), поэтому без него render не должен падать.
@@ -990,8 +1017,9 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) {
     showTab(g.dataset.go);
+    if (g.dataset.scroll === 'viewerOrderCard') setCabTab('cab-overview');
     const target = g.dataset.scroll && document.getElementById(g.dataset.scroll);
-    if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    if (target) setTimeout(() => target.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
   }
 });
 
@@ -1034,6 +1062,21 @@ async function loadStreamSummary() {
     </div>`;
   } catch { box.textContent = 'Не удалось загрузить статистику'; }
 }
+// Вкладки кабинета: обзор, широкая история заказов и аналитика.
+function setCabTab(id) {
+  if (!document.getElementById(id)) id = 'cab-overview';
+  document.querySelectorAll('#cabTabs button').forEach(x => x.classList.toggle('on', x.dataset.cab === id));
+  document.querySelectorAll('#sec-cabinet .cab-block').forEach(b => { b.hidden = b.id !== id; });
+}
+$('#cabTabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cab]');
+  if (b) setCabTab(b.dataset.cab);
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-cab-go]');
+  if (b) setCabTab(b.dataset.cabGo);
+});
+
 // Вкладки внутри экрана настроек: одна активная секция вместо простыни.
 function setSettingsTab(id) {
   document.querySelectorAll('#setTabs button').forEach(x => x.classList.toggle('on', x.dataset.set === id));
@@ -1651,11 +1694,11 @@ async function bindObs() {
 }
 
 $('#btnObsConnect').addEventListener('click', bindObs);
-$('#btnObsQuick').addEventListener('click', () => {
+function quickObsConnect() {
   showTab('sec-obs');
   setObsMode('auto');
   bindObs();
-});
+}
 $('#btnObsCopy').addEventListener('click', async () => {
   const url = obsPlayerUrl();
   try {
@@ -1890,10 +1933,6 @@ $('#modFiltersForm').addEventListener('submit', e => {
   });
 });
 
-$('#btnAddTrack').addEventListener('click', () => {
-  showTab('sec-queue');
-  setTimeout(() => $('#url').focus(), 350);
-});
 $('#btnTwitchUnlink').addEventListener('click', () => withButton($('#btnTwitchUnlink'), async () => {
   if (!confirm('Отключить Twitch-канал? Выкупы за баллы перестанут работать.')) return;
   await api('/api/twitch/disconnect', { method: 'POST' });
@@ -1914,25 +1953,38 @@ function renderDaily(d) {
   if (!card) return;
   if (!d || !d.enabled) { card.hidden = true; return; }
   card.hidden = false;
-  $('#dailyBalance').textContent = num(d.balance);
+  const day = Math.min(7, Math.max(1, Number(d.streak) + 1));
+  $('#dailyDay').textContent = `День ${day} из 7`;
   $('#dailyHint').textContent = d.streak > 0
     ? `Серия: ${d.streak} из 7 · пропустишь день — начнётся заново`
     : 'Заходи каждый день — награда растёт';
-  $('#dailyGrid').innerHTML = (d.calendar || []).map(x =>
+  const cal = Array.isArray(d.calendar) ? d.calendar : [];
+  const next = cal.find(x => !x.claimed && !x.today) || cal[day - 1];
+  $('#dailyNext').textContent = d.claimedToday
+    ? 'Бонус получен — приходи завтра'
+    : next ? `Завтра: +${num(next.reward)}` : '';
+  $('#dailyGrid').innerHTML = cal.map(x =>
     `<div class="daily-day${x.claimed ? ' claimed' : ''}${x.today ? ' today' : ''}">` +
     `<span class="dd-n">День ${x.day}</span>` +
     `<span class="dd-r">+${num(x.reward)}</span>` +
     `<span class="dd-s">${x.claimed ? 'получено' : x.today ? 'сегодня' : ''}</span></div>`
   ).join('');
+  const grid = $('#dailyGrid');
+  if (grid) grid.hidden = !$('#dailyMore')?.open;
   const btn = $('#btnDailyClaim');
   if (btn) {
     btn.disabled = !d.canClaim;
     btn.textContent = d.claimedToday
-      ? 'Бонус получен — приходи завтра'
-      : `Забрать +${num(d.rewardToday)} монет`;
+      ? 'Бонус получен'
+      : `Забрать +${num(d.rewardToday)}`;
   }
 }
 {
+  const more = $('#dailyMore');
+  if (more) more.addEventListener('toggle', () => {
+    const grid = $('#dailyGrid');
+    if (grid) grid.hidden = !more.open;
+  });
   const btn = $('#btnDailyClaim');
   if (btn) btn.addEventListener('click', () => withButton(btn, async () => {
     try {
@@ -2013,6 +2065,7 @@ function voPaintCost() {
   const cur = voChannels.find(x => x.name === sel.value);
   const cost = cur ? num(cur.cost) : 0;
   $('#voCost').textContent = num(cost);
+  $('#voCostLine').textContent = cur ? `@${cur.name} · ${cost > 0 ? cost + ' монет' : 'бесплатно'}` : '';
   const selfOn = voSelf
     ? ` Твой канал @${voSelf.name} есть в списке — зрители видят его точно так же.`
     : '';
@@ -2034,7 +2087,6 @@ async function loadViewerOrder() {
     const d = await api('/api/viewer/order');
     voChannels = Array.isArray(d.channels) ? d.channels : [];
     voSelf = d.self || null;
-    $('#voBalance').textContent = num(d.balance);
     sel.innerHTML = voChannels.length
       ? voChannels.map(c => `<option value="${esc(c.name)}">@${esc(c.name)} · ${num(c.cost)} монет</option>`).join('')
       : `<option value="">${voSelf ? 'Ты принимаешь заказы с сайта' : 'Пока никто не принимает заказы'}</option>`;
@@ -2071,7 +2123,6 @@ async function loadViewerOrder() {
             method: 'POST', body: JSON.stringify({ channel, url, source: 'file' })
           });
           $('#voFile').value = '';
-          $('#voBalance').textContent = num(d.balance);
           toast(`Файл ушёл на проверку ботом, затем в очередь @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
           loadCoins(true); loadMyOrders(); loadDaily();
         } catch (err) {
@@ -2089,7 +2140,6 @@ async function loadViewerOrder() {
           method: 'POST', body: JSON.stringify({ channel, url, source: voSource })
         });
         $('#voUrl').value = '';
-        $('#voBalance').textContent = num(d.balance);
         toast(`${voSource === 'youtube' ? 'Трек ушёл в очередь' : 'Трек ушёл на проверку ботом'} @${channel}${d.cost ? ' · −' + num(d.cost) + ' монет' : ''}`);
         loadCoins(true);
         loadMyOrders();
@@ -2165,9 +2215,6 @@ $('#btnSub').addEventListener('click', () => withButton($('#btnSub'), async () =
 }));
 
 $('#btnRefresh').addEventListener('click', () => { scheduleLoad(); toast('Обновлено'); });
-$('#btnSkip').addEventListener('click', () => act('skip'));
-$('#btnPlayer').addEventListener('click', () => window.open(obsPlayerUrl(), '_blank'));
-
 // --- Модерация: два понятных режима вместо трёх переключателей ---
 // «Автоматически»: бот проверяет и сам пропускает чистые заказы.
 // «С моим одобрением»: после проверки заказ ждёт решения стримера.
@@ -2310,7 +2357,6 @@ const logout = async () => {
   location.href = '/';
 };
 $('#btnOut').addEventListener('click', logout);
-$('#btnOut2').addEventListener('click', logout);
 
 // --- админ-панель и аналитика ---
 async function loadBotStatus() {
@@ -2864,18 +2910,15 @@ async function init() {
     const el = document.getElementById(id);
     if (el) el.hidden = !streamer;
   }
-  for (const id of ['btnAddTrack', 'btnSkip', 'btnObsQuick', 'btnSub']) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = !streamer;
-  }
-  const tipObs = document.getElementById('tipObs');
-  if (tipObs) tipObs.hidden = !streamer;
   const viewerNote = document.getElementById('viewerNote');
   if (viewerNote) viewerNote.hidden = streamer;
-  // Карточку «Заказать музыку» показываем всем: стример так видит, что его
+  const subBtn = document.getElementById('btnSub');
+  if (subBtn) subBtn.hidden = !streamer;
+  // Карточку «Быстрый заказ» показываем всем: стример так видит, что его
   // канал реально есть в списке у зрителей (свой канал в выборе не показываем).
   const viewerOrderCard = document.getElementById('viewerOrderCard');
   if (viewerOrderCard) viewerOrderCard.hidden = false;
+  setCabTab('cab-overview');
   loadViewerOrder();
   if (streamer) loadLibrary();
   const roleModeWrap = document.getElementById('roleModeWrap');

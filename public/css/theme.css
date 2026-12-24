@@ -2527,3 +2527,106 @@ body.page-app .security-panel .mfa-setup input { width: 100%; max-width: 240px; 
   body.page-app #sp-moder #modFiltersForm label.field.check { padding: 6px 11px; }
   body.page-app .security-panel .mfa-row { flex-direction: column; align-items: stretch; }
 }
+
+/* ==================== Кабинет: обзор, история, аналитика ==================== */
+/* Контентные страницы шире, но формы остаются соразмерными. */
+body.page-app .wrap > section#sec-cabinet:not(#sec-obs):not(#sec-queue),
+body.page-app .wrap > section#sec-owner:not(#sec-obs):not(#sec-queue),
+body.page-app .wrap > section#sec-shop:not(#sec-obs):not(#sec-queue),
+body.page-app .wrap > section#sec-library:not(#sec-obs):not(#sec-queue) { max-width: 1240px; }
+
+body.page-app .cab-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 14px;
+}
+body.page-app .cab-bar .who { padding: 0; border: 0; }
+body.page-app .cab-name { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+body.page-app .cab-bar-acts { display: flex; align-items: center; gap: 10px; }
+body.page-app .cab-bal {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--line);
+  font-size: 14px; color: var(--mut);
+}
+body.page-app .cab-bal b { font-size: 18px; color: var(--txt); font-weight: 600; font-variant-numeric: tabular-nums; }
+body.page-app .cab-tabs { margin-bottom: 18px; }
+body.page-app .cab-block[hidden] { display: none !important; }
+
+/* Первый экран: быстрый заказ слева, компактный бонус справа. */
+body.page-app .cab-grid {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+  gap: 14px; align-items: stretch;
+}
+body.page-app .cab-card-title {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 14px; font-size: 16px; font-weight: 600; letter-spacing: -.01em;
+}
+body.page-app .cab-card-ic {
+  width: 34px; height: 34px; flex: none; display: grid; place-items: center;
+  border-radius: 10px; background: var(--surface-3); color: var(--txt);
+}
+body.page-app .cab-card-ic .ic { width: 18px; height: 18px; }
+body.page-app .cab-cost { margin-left: auto; font-size: 13px; font-weight: 400; }
+body.page-app .cab-order { border: 1px solid var(--line); background: var(--surface); }
+body.page-app #viewerOrderCard .vo-form {
+  display: flex; flex-direction: column; align-items: stretch;
+  gap: 12px; margin-top: 0;
+}
+body.page-app #viewerOrderCard .vo-form label.field,
+body.page-app #viewerOrderCard .vo-form > *,
+body.page-app #viewerOrderCard .vo-top > * { flex: 0 0 auto; }
+body.page-app .vo-top { display: flex; flex-direction: column; gap: 10px; }
+body.page-app .vo-top .field:first-child { max-width: 320px; }
+body.page-app .vo-bottom { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+body.page-app .vo-bottom .vo-url { flex: 1 1 280px; }
+body.page-app .vo-bottom .vo-go { flex: none; height: 40px; }
+body.page-app .vo-src { gap: 5px; }
+body.page-app .vo-src button { height: 28px; padding: 0 9px; font-size: 12.5px; border-radius: 7px; }
+body.page-app .cab-order .hint { font-size: 13px; line-height: 1.45; }
+body.page-app .cab-order #voBotHint { display: none; }
+
+body.page-app .daily-card { border: 1px solid var(--line); background: var(--surface); display: flex; flex-direction: column; }
+body.page-app .daily-now { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+body.page-app .daily-streak { display: flex; flex-direction: column; gap: 3px; }
+body.page-app .daily-streak b { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+body.page-app .daily-streak .muted, body.page-app .daily-next { font-size: 13px; line-height: 1.4; }
+body.page-app .daily-next { margin-top: 4px; }
+body.page-app .daily-go { width: 100%; height: 40px; margin-top: auto; }
+body.page-app .daily-more { margin-top: 12px; }
+body.page-app .daily-more summary { cursor: pointer; font-size: 13px; color: var(--mut); padding: 4px 0; }
+body.page-app .daily-more summary:hover { color: var(--txt); }
+body.page-app .daily-more[open] summary { margin-bottom: 10px; color: var(--txt); }
+body.page-app .daily-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 0; }
+body.page-app .daily-day { padding: 7px 3px; font-size: 11px; }
+
+/* Статистика: «Мой канал» против «Моя активность» — без противоречий в цифрах. */
+body.page-app .cab-stats-grid,
+body.page-app .cab-mini-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px; margin-top: 14px; align-items: stretch;
+}
+body.page-app .cab-stat-panel .muted { font-size: 13px; }
+body.page-app .cab-mini .mo-list { border: 0; background: transparent; }
+body.page-app .cab-mini .mo-row { padding: 8px 6px; }
+body.page-app .cab-mini .mo-row + .mo-row { box-shadow: 0 -1px 0 var(--line); }
+
+/* История заказов: одна широкая строка на весь экран. */
+body.page-app .cab-wide { max-width: none; }
+body.page-app #myOrders .mo-row { padding: 10px 14px; gap: 14px; }
+body.page-app #myOrders .mo-thumb { width: 80px; height: 45px; }
+body.page-app #myOrders .mo-title { font-size: 14.5px; -webkit-line-clamp: 1; }
+body.page-app #myOrders .mo-meta { gap: 10px; font-size: 13px; }
+body.page-app #myOrders .mo-date { margin-left: auto; }
+body.page-app .mo-row.compact .mo-title { -webkit-line-clamp: 1; font-size: 13.5px; }
+body.page-app .mo-row.compact .mo-meta { gap: 8px; font-size: 12.5px; }
+body.page-app .mo-row.compact .mo-thumb { width: 48px; height: 28px; }
+body.page-app #cabRecentWrap .mo-list > .empty { padding: 10px 6px; text-align: left; }
+body.page-app .cab-mini-grid .an-col { margin-top: 0; }
+body.page-app .cab-mini-grid .an-col .panel-title { margin-bottom: 6px; }
+
+@media (max-width: 900px) {
+  body.page-app .cab-grid,
+  body.page-app .cab-stats-grid,
+  body.page-app .cab-mini-grid { grid-template-columns: 1fr; }
+  body.page-app .vo-top .field:first-child { max-width: none; }
+}

@@ -713,171 +713,195 @@
       </section>
 
       <section id="sec-cabinet">
-        <div class="panel viewer-note" id="viewerNote" hidden>
-          <span class="vn-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
-          <div class="grow">
-            <div class="strong">Ты в режиме зрителя</div>
-            <div class="muted">Найди канал и закажи музыку — заказы и история появятся здесь.</div>
-          </div>
-          <button class="sm primary" type="button" data-go="sec-search">Найти канал</button>
-        </div>
-        <div class="panel viewer-order" id="viewerOrderCard" hidden>
-          <div class="vo-head">
-            <div class="vo-head-l">
-              <span class="vo-ic"><svg class="ic"><use href="#i-play"/></svg></span>
-              <div>
-                <div class="admin-title" style="margin:0">Заказать музыку</div>
-                <div class="muted">Выбери стримера — трек встанет в его очередь за монетки.</div>
+        <div class="cab-bar">
+          <div class="cab-title">
+            <div class="who">
+              <div class="ava" id="avaBig">?</div>
+              <div class="grow">
+                <div class="cab-name" id="meName2">…</div>
+                <div class="muted" id="meRole2"></div>
               </div>
             </div>
-            <div class="vo-bal"><span class="vo-coin"><svg class="ic"><use href="#i-coin"/></svg></span><b id="voBalance">0</b><span>монет</span></div>
           </div>
-          <form id="viewerOrderForm" class="vo-form">
-            <label class="field">Стример
-              <select id="voChannel" required></select>
-            </label>
-            <div class="vo-src" id="voSources">
-              <button type="button" class="sm" data-vo-source="youtube" data-active="1">YouTube</button>
-              <button type="button" class="sm" data-vo-source="tiktok">TikTok</button>
-              <button type="button" class="sm" data-vo-source="rutube">Рутуб</button>
-              <button type="button" class="sm" data-vo-source="vk">VK</button>
-              <button type="button" class="sm" data-vo-source="soundcloud">SoundCloud</button>
-              <button type="button" class="sm" data-vo-source="bandcamp">Bandcamp</button>
-              <button type="button" class="sm" data-vo-source="dzen">Дзен</button>
-              <button type="button" class="sm" data-vo-source="telegram">Telegram</button>
-              <button type="button" class="sm" data-vo-source="dailymotion">Dailymotion</button>
-              <button type="button" class="sm" data-vo-source="vimeo">Vimeo</button>
-              <button type="button" class="sm" data-vo-source="coub">Coub</button>
-              <button type="button" class="sm" data-vo-source="file">Файл с устройства</button>
-            </div>
-            <label class="field vo-url" id="voUrlWrap">Ссылка на YouTube
-              <input id="voUrl" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" required>
-            </label>
-            <label class="field vo-url" id="voFileWrap" hidden>Аудио или видео (до 1 ГБ)
-              <input id="voFile" type="file" accept="video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg">
-            </label>
-            <button class="primary vo-go" id="voGo" type="submit">Заказать · <span id="voCost">0</span> монет</button>
-          </form>
-          <div class="hint" id="voBotHint">TikTok, другие площадки и файл с устройства уходят в эфир только после проверки локальным ботом: кадры, звук и правила канала.</div>
-          <div class="hint" id="voHint">Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.</div>
-          <div class="hint">Выкупаешь треки за баллы Twitch? Монеты капают автоматически: 6% от баллов канала (150 баллов = 9 монет).</div>
+          <div class="cab-bar-acts">
+            <button class="sm" id="btnSub" type="button">Подписка</button>
+            <div class="cab-bal" id="cabBalance" title="Твой баланс монет"><span class="vo-coin"><svg class="ic"><use href="#i-coin"/></svg></span><b id="stCoins">0</b><span>монет</span></div>
+          </div>
         </div>
-        <div class="panel daily-card" id="dailyCard" hidden>
-          <div class="daily-head">
-            <div class="daily-head-l">
-              <span class="daily-ic"><svg class="ic"><use href="#i-gift"/></svg></span>
-              <div>
-                <div class="admin-title" style="margin:0">Ежедневный бонус</div>
-                <div class="muted" id="dailyHint">Заходи каждый день — награда растёт</div>
+
+        <nav class="set-tabs cab-tabs" id="cabTabs" aria-label="Разделы кабинета">
+          <button type="button" class="on" data-cab="cab-overview">Обзор</button>
+          <button type="button" data-cab="cab-orders">История заказов</button>
+          <button type="button" data-cab="cab-analytics">Аналитика</button>
+        </nav>
+
+        <div class="cab-block" id="cab-overview">
+          <div class="panel viewer-note" id="viewerNote" hidden>
+            <span class="vn-ic"><svg class="ic"><use href="#i-globe"/></svg></span>
+            <div class="grow">
+              <div class="strong">Ты в режиме зрителя</div>
+              <div class="muted">Найди канал и закажи музыку — заказы и история появятся здесь.</div>
+            </div>
+            <button class="sm primary" type="button" data-go="sec-search">Найти канал</button>
+          </div>
+
+          <div class="cab-grid">
+            <div class="panel cab-order" id="viewerOrderCard" hidden>
+              <div class="panel-title cab-card-title">
+                <span class="cab-card-ic"><svg class="ic"><use href="#i-play"/></svg></span>
+                <span>Быстрый заказ</span>
+                <span class="muted cab-cost" id="voCostLine"></span>
+              </div>
+              <form id="viewerOrderForm" class="vo-form">
+                <div class="vo-top">
+                  <label class="field">Канал
+                    <select id="voChannel" required></select>
+                  </label>
+                  <div class="field">Источник
+                    <div class="vo-src" id="voSources">
+                      <button type="button" class="sm" data-vo-source="youtube" data-active="1">YouTube</button>
+                      <button type="button" class="sm" data-vo-source="tiktok">TikTok</button>
+                      <button type="button" class="sm" data-vo-source="rutube">Рутуб</button>
+                      <button type="button" class="sm" data-vo-source="vk">VK</button>
+                      <button type="button" class="sm" data-vo-source="soundcloud">SoundCloud</button>
+                      <button type="button" class="sm" data-vo-source="bandcamp">Bandcamp</button>
+                      <button type="button" class="sm" data-vo-source="dzen">Дзен</button>
+                      <button type="button" class="sm" data-vo-source="telegram">Telegram</button>
+                      <button type="button" class="sm" data-vo-source="dailymotion">Dailymotion</button>
+                      <button type="button" class="sm" data-vo-source="vimeo">Vimeo</button>
+                      <button type="button" class="sm" data-vo-source="coub">Coub</button>
+                      <button type="button" class="sm" data-vo-source="file">Файл с устройства</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="vo-bottom">
+                  <label class="field vo-url" id="voUrlWrap">Ссылка на YouTube
+                    <input id="voUrl" type="url" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off" required>
+                  </label>
+                  <label class="field vo-url" id="voFileWrap" hidden>Аудио или видео (до 1 ГБ)
+                    <input id="voFile" type="file" accept="video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg">
+                  </label>
+                  <button class="primary vo-go" id="voGo" type="submit">Заказать · <span id="voCost">0</span> монет</button>
+                </div>
+              </form>
+              <div class="hint" id="voBotHint">TikTok, другие площадки и файл с устройства уходят в эфир только после проверки локальным ботом: кадры, звук и правила канала.</div>
+              <div class="hint" id="voHint">Ни один стример пока не включил заказы с сайта. Заказы за баллы Twitch работают отдельно — награду выкупают в Twitch на канале стримера.</div>
+            </div>
+
+            <div class="panel daily-card" id="dailyCard" hidden>
+              <div class="panel-title cab-card-title">
+                <span class="cab-card-ic"><svg class="ic"><use href="#i-gift"/></svg></span>
+                <span>Ежедневный бонус</span>
+              </div>
+              <div class="daily-now">
+                <div class="daily-streak"><b id="dailyDay">День 1 из 7</b><span class="muted" id="dailyHint">Заходи каждый день — награда растёт</span></div>
+                <div class="daily-next muted" id="dailyNext">Завтра: +60</div>
+              </div>
+              <div class="daily-grid" id="dailyGrid" hidden></div>
+              <button class="primary daily-go" id="btnDailyClaim" type="button">Забрать бонус</button>
+              <details class="daily-more" id="dailyMore">
+                <summary>Календарь наград</summary>
+              </details>
+            </div>
+          </div>
+
+          <div class="cab-stats-grid">
+            <div class="panel cab-stat-panel">
+              <div class="panel-title">Мой канал</div>
+              <div class="muted">Что заказывали у меня</div>
+              <div class="grid mt" id="myChannelStats">
+                <div class="stat"><div class="v" id="stTotal">0</div><div class="k">заказов</div></div>
+                <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
+                <div class="stat"><div class="v" id="stViewers">0</div><div class="k">заказчиков</div></div>
               </div>
             </div>
-            <div class="daily-bal"><span class="vo-coin"><svg class="ic"><use href="#i-coin"/></svg></span><b id="dailyBalance">0</b></div>
-          </div>
-          <div class="daily-grid" id="dailyGrid"></div>
-          <button class="primary" id="btnDailyClaim" type="button">Забрать бонус</button>
-        </div>
-        <div class="panel cabinet-hero mo-hero">
-          <div class="mo-head">
-            <div class="mo-rating">
-              <div class="mo-rank" id="myRatingPlace">—</div>
-              <div class="mo-rating-txt">
-                <div class="mo-rating-k">мой рейтинг</div>
-                <div class="muted" id="myRatingHint">Публичный профиль появится после первого заказа</div>
+            <div class="panel cab-stat-panel">
+              <div class="panel-title">Моя активность</div>
+              <div class="muted">Что я заказывал на других каналах</div>
+              <div class="grid mt" id="myOrderStats">
+                <div class="stat"><div class="v" id="moTotal">0</div><div class="k">заказов</div></div>
+                <div class="stat"><div class="v" id="moPlayed">0</div><div class="k">сыграно</div></div>
+                <div class="stat"><div class="v" id="moChannels">0</div><div class="k">каналов</div></div>
               </div>
             </div>
-            <button class="sm" id="btnMyProfile" type="button" disabled>профиль</button>
           </div>
-          <div class="grid mt" id="myOrderStats">
-            <div class="stat mo-stat"><div class="v" id="moTotal">0</div><div class="k">заказов</div></div>
-            <div class="stat mo-stat ok"><div class="v" id="moPlayed">0</div><div class="k">сыграно</div></div>
-            <div class="stat mo-stat warn"><div class="v" id="moSpent">0</div><div class="k">потрачено баллов</div></div>
-            <div class="stat mo-stat"><div class="v" id="moChannels">0</div><div class="k">каналов</div></div>
+
+          <div class="cab-mini-grid">
+            <div class="panel cab-mini" id="cabRecentWrap">
+              <div class="panel-title row between">Последние заказы <button class="sm" type="button" data-cab-go="cab-orders">Вся история</button></div>
+              <div class="mo-list mt" id="myOrdersRecent"><div class="empty">Загрузка…</div></div>
+            </div>
+            <div class="panel cab-mini" id="cabTopWrap">
+              <div class="panel-title">Популярные треки</div>
+              <div class="an-col mt" id="cabTopTracks"><div class="empty">Загрузка…</div></div>
+              <div class="panel-title mt">Топ заказчиков</div>
+              <div class="an-col mt" id="cabTopRequesters"><div class="empty">Загрузка…</div></div>
+            </div>
           </div>
-          <div class="admin-block">
-            <div class="panel-title">По каналам</div>
-            <div class="mo-channels mt" id="myOrderChannels"><div class="empty">Загрузка…</div></div>
+
+          <div class="panel security-panel" id="mfaCard" hidden>
+            <div class="panel-title">Безопасность</div>
+            <div class="row between mfa-row">
+              <div class="grow">
+                <div class="strong">Двухфакторная защита входа (2FA)</div>
+                <div class="muted" id="mfaStatus">…</div>
+              </div>
+              <div class="row">
+                <button class="sm" id="btnMfaSetup">Настроить</button>
+                <button class="sm" id="btnMfaDisable" hidden>Выключить</button>
+              </div>
+            </div>
+            <div class="mfa-setup" id="mfaSetupWrap" hidden>
+              <div class="muted">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
+              <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
+              <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
+              <input id="mfaSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Код из приложения аутентификации" placeholder="Код из приложения">
+              <button class="sm" id="btnMfaEnable" type="button">Включить 2FA</button>
+              <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
+            </div>
           </div>
-          <div class="admin-block">
+        </div>
+
+        <div class="cab-block" id="cab-orders" hidden>
+          <div class="panel cab-wide">
             <div class="row between mo-hist-head">
-              <div class="panel-title" style="margin:0">История заказов</div>
+              <div>
+                <div class="panel-title">История заказов</div>
+                <div class="muted">Все твои заказы на любых каналах</div>
+              </div>
               <div class="mo-filters" id="moFilters">
                 <button class="sm primary" type="button" data-mo-filter="all">Все</button>
                 <button class="sm" type="button" data-mo-filter="done">Сыграно</button>
-                <button class="sm" type="button" data-mo-filter="skipped">Пропущен</button>
-                <button class="sm" type="button" data-mo-filter="removed">Снят</button>
-                <button class="sm" type="button" data-mo-filter="rejected">Отклонён</button>
+                <button class="sm" type="button" data-mo-filter="skipped">Пропущено</button>
+                <button class="sm" type="button" data-mo-filter="removed">Снято</button>
+                <button class="sm" type="button" data-mo-filter="rejected">Отклонено</button>
+                <button class="sm" type="button" data-mo-filter="interrupted">Прервано</button>
               </div>
             </div>
             <div class="mo-list mt" id="myOrders"><div class="empty">Загрузка…</div></div>
             <div class="row center mt" id="moMoreWrap" hidden><button class="sm" id="moMore" type="button">Показать ещё</button></div>
           </div>
-        </div>
-
-        <div class="panel">
-          <div class="who">
-            <div class="ava" id="avaBig">?</div>
-            <div class="grow">
-              <div style="font-size:18px;font-weight:500" id="meName2">…</div>
-              <div class="muted" id="meRole2"></div>
+          <div class="panel cab-wide" id="myRatingPanel">
+            <div class="mo-head">
+              <div class="mo-rating">
+                <div class="mo-rank" id="myRatingPlace">—</div>
+                <div class="mo-rating-txt">
+                  <div class="mo-rating-k">мой рейтинг</div>
+                  <div class="muted" id="myRatingHint">Публичный профиль появится после первого заказа</div>
+                </div>
+              </div>
+              <button class="sm" id="btnMyProfile" type="button" disabled>профиль</button>
             </div>
-          </div>
-          <div class="grid mt">
-            <div class="stat"><div class="v" id="stTotal">0</div><div class="k">всего заказов</div></div>
-            <div class="stat"><div class="v" id="stPlayed">0</div><div class="k">сыграно</div></div>
-            <div class="stat"><div class="v" id="stCoins">0</div><div class="k">монет</div></div>
-          </div>
-        </div>
-
-        <div class="panel security-panel" id="mfaCard" hidden>
-          <div class="panel-title">Безопасность</div>
-          <div class="row between mfa-row">
-            <div class="grow">
-              <div class="strong">Двухфакторная защита входа (2FA)</div>
-              <div class="muted" id="mfaStatus">…</div>
-            </div>
-            <div class="row">
-              <button class="sm" id="btnMfaSetup">Настроить</button>
-              <button class="sm" id="btnMfaDisable" hidden>Выключить</button>
-            </div>
-          </div>
-          <div class="mfa-setup" id="mfaSetupWrap" hidden>
-            <div class="muted">Открой ссылку в приложении аутентификации, затем введи 6 цифр:</div>
-            <div class="muted" id="mfaUrl" style="word-break:break-all"></div>
-            <div class="muted" id="mfaSecret" style="word-break:break-all"></div>
-            <input id="mfaSetupCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]*" aria-label="Код из приложения аутентификации" placeholder="Код из приложения">
-            <button class="sm" id="btnMfaEnable" type="button">Включить 2FA</button>
-            <div class="muted" id="mfaRecovery" style="word-break:break-all"></div>
+            <div class="admin-title mt">Каналы, где я заказывал</div>
+            <div class="mo-channels mt" id="myOrderChannels"><div class="empty">Загрузка…</div></div>
           </div>
         </div>
 
-        <div class="list">
-          <button class="li" id="btnAddTrack"><span class="li-ic blue"><svg class="ic"><use href="#i-plus"/></svg></span><span class="li-t"><span class="li-n">Добавить трек</span><span class="li-s">Ссылка на YouTube</span></span></button>
-          <button class="li" id="btnSkip"><span class="li-ic grey"><svg class="ic"><use href="#i-skip"/></svg></span><span class="li-t"><span class="li-n">Пропустить текущий</span><span class="li-s">Перейти к следующему в очереди</span></span></button>
-          <button class="li" id="btnPlayer"><span class="li-ic orange"><svg class="ic"><use href="#i-play"/></svg></span><span class="li-t"><span class="li-n">Открыть плеер</span><span class="li-s">В новой вкладке</span></span></button>
-          <button class="li" id="btnPlayerReloadQuick" data-player-reload><span class="li-ic orange"><svg class="ic"><use href="#i-refresh"/></svg></span><span class="li-t"><span class="li-n">Обновить плеер</span><span class="li-s">Если завис на стриме — перезагрузить</span></span></button>
-          <button class="li" id="btnObsQuick"><span class="li-ic"><svg class="ic"><use href="#i-obs"/></svg></span><span class="li-t"><span class="li-n">Подключить OBS</span><span class="li-s">Найти или создать источник плеера</span></span></button>
-          <button class="li" id="btnSub"><span class="li-ic green"><svg class="ic"><use href="#i-star"/></svg></span><span class="li-t"><span class="li-n">Подписка</span><span class="li-s">Планы за монеты</span></span></button>
-          <button class="li" id="btnOut2"><span class="li-ic red"><svg class="ic"><use href="#i-out"/></svg></span><span class="li-t"><span class="li-n">Выйти из аккаунта</span></span></button>
+        <div class="cab-block" id="cab-analytics" hidden>
+          <div class="panel cab-wide" id="analyticsBox"></div>
         </div>
-        <div class="panel mo-tips">
-          <div class="mo-tip">
-            <span class="mo-tip-ic"><svg class="ic"><use href="#i-play"/></svg></span>
-            <div class="mo-tip-txt">
-              <div class="mo-tip-t">Плеер — в новой вкладке</div>
-              <div class="mo-tip-s">Открой его, чтобы проверить, как заказ выглядит в эфире, не трогая OBS.</div>
-            </div>
-          </div>
-          <div class="mo-tip" id="tipObs">
-            <span class="mo-tip-ic acc"><svg class="ic"><use href="#i-obs"/></svg></span>
-            <div class="mo-tip-txt">
-              <div class="mo-tip-t">OBS — адрес с ключом</div>
-              <div class="mo-tip-s">Добавь его в источник «Браузер», ключ подставится сам.</div>
-            </div>
-            <button class="sm" type="button" data-go="sec-obs">Настроить</button>
-          </div>
-        </div>
+
         <div id="subBox" hidden aria-live="polite"></div>
-        <div id="analyticsBox" class="mt"></div>
       </section>
 
     </div>

@@ -564,6 +564,35 @@ test('moderation is a flat two-mode screen and 2FA lives in cabinet security', (
   assert.match(css, /#sp-moder \.mod-pending\.is-empty \{ display: flex/, 'empty pending state is one line');
 });
 
+test('cabinet is split into three tabs with a two-column overview and wide history', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  const cabStart = html.indexOf('<section id="sec-cabinet">');
+  const cabEnd = html.indexOf('</section>', cabStart);
+  const cab = html.slice(cabStart, cabEnd);
+  assert.match(cab, /id="cabTabs"[\s\S]*data-cab="cab-overview"[\s\S]*data-cab="cab-orders"[\s\S]*data-cab="cab-analytics"/,
+    'cabinet has three tabs');
+  assert.match(cab, /id="cabBalance"[\s\S]*id="stCoins"/, 'balance is shown once in the cabinet header');
+  assert.ok(!cab.includes('id="voBalance"') && !cab.includes('id="dailyBalance"'),
+    'balance is not duplicated in the order and bonus cards');
+  assert.match(cab, /class="cab-grid"[\s\S]*id="viewerOrderCard"[\s\S]*id="dailyCard"[\s\S]*id="dailyGrid"[\s\S]*id="btnDailyClaim"/,
+    'order and compact bonus sit side by side with a collapsible calendar');
+  assert.match(cab, /Мой канал[\s\S]*Что заказывали у меня[\s\S]*Моя активность[\s\S]*Что я заказывал на других каналах/,
+    'channel and viewer statistics are explicitly separated');
+  assert.match(cab, /data-mo-filter="interrupted"/, 'interrupted orders have their own filter');
+  for (const gone of ['btnAddTrack', 'btnSkip', 'btnPlayerReloadQuick', 'btnObsQuick', 'btnPlayer"', 'moSpent', 'moTips']) {
+    assert.ok(!cab.includes(gone), `duplicated cabinet control ${gone} is gone`);
+  }
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /function setCabTab\(id\)/, 'cabinet tabs switch between blocks');
+  assert.match(ui, /interrupted: 'Прервано'/, 'status labels are unified');
+  assert.match(ui, /dailyMore/, 'daily calendar expands on demand');
+  const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
+  assert.match(css, /section#sec-cabinet[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*max-width: 1240px/,
+    'cabinet uses the wider content grid');
+  assert.match(css, /\.cab-grid \{[\s\S]{0,120}grid-template-columns: minmax\(0, 1\.6fr\) minmax\(280px, 1fr\)/,
+    'overview is two columns');
+});
+
 test('owner can audit an account sessions and messages', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');
