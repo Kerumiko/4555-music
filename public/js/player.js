@@ -517,7 +517,7 @@ function startShowcase(t) {
   media.removeAttribute('src');
   document.body.classList.remove('yt-full', 'vis-mode', 'art-mode', 'media-full');
   const myId = t.id;
-  const dur = Math.max(1, n(t.duration) || 15);
+  const dur = Math.max(1, n(t.duration) || 10);
 
   if (t.artKind === 'video') {
     engine = 'media';

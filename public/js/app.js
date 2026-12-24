@@ -2127,7 +2127,7 @@ function paintOwnerArt(show) {
     const file = ($('#ownerArtFile') && $('#ownerArtFile').files || [])[0];
     const url = String(($('#ownerArtUrl') || {}).value || '').trim();
     const channel = String(($('#ownerArtChannel') || {}).value || '').trim() || 'enenot_';
-    const dur = Math.max(3, Math.min(120, Number(($('#ownerArtDur') || {}).value) || 15));
+    const dur = Math.max(3, Math.min(120, Number(($('#ownerArtDur') || {}).value) || 10));
     const now = !!(($('#ownerArtNow') || {}).checked);
     let body;
     if (file) {

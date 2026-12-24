@@ -276,7 +276,7 @@ body.page-app .owner-pending-sub { font-size: 13px; font-weight: 400; color: var
 body.page-player #showcaseArt {
   position: fixed; left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  width: min(34vh, 360px); height: auto; max-height: 62vh;
+  width: min(52vh, 54vw); height: auto; max-height: 72vh;
   object-fit: contain;
   background: transparent;
   z-index: 7;
