@@ -1,0 +1,17 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd34d"/><stop offset=".5" stop-color="#ff8a3d"/><stop offset="1" stop-color="#39c5ff"/></linearGradient>
+    <filter id="g"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="14" y="14" width="1892" height="1052" rx="44" fill="none" stroke="url(#s)" stroke-width="18" filter="url(#g)"/>
+  <rect x="34" y="34" width="1852" height="1012" rx="32" fill="none" stroke="#fff4c2" stroke-width="3" opacity=".55"/>
+  <g stroke="#ffd34d" stroke-width="8" stroke-linecap="round" opacity=".85">
+    <g transform="translate(130 130)"><circle r="22" fill="#ffd34d" stroke="none"/><path d="M0-40V-54M0 40V54M-40 0H-54M40 0H54M-28-28l-10-10M28 28l10 10M28-28l10-10M-28 28l-10 10"/></g>
+    <g transform="translate(1790 950)"><circle r="22" fill="#ffd34d" stroke="none"/><path d="M0-40V-54M0 40V54M-40 0H-54M40 0H54M-28-28l-10-10M28 28l10 10M28-28l10-10M-28 28l-10 10"/></g>
+  </g>
+  <g fill="none" stroke="#39c5ff" stroke-width="5" opacity=".8">
+    <path d="M1480 80 q30 -22 60 0 t60 0 t60 0"/>
+    <path d="M1500 112 q30 -22 60 0 t60 0 t60 0"/>
+    <path d="M220 1000 q30 -22 60 0 t60 0 t60 0"/>
+  </g>
+</svg>

@@ -85,6 +85,12 @@ const FRAME_PRESETS = Object.freeze({
   gold: '/frames/frame-gold.svg',
   ice: '/frames/frame-ice.svg',
   fantasy: '/frames/frame-fantasy.png',
+  spring: '/frames/frame-spring.svg',
+  summer: '/frames/frame-summer.svg',
+  autumn: '/frames/frame-autumn.svg',
+  winter: '/frames/frame-winter.svg',
+  halloween: '/frames/frame-halloween.svg',
+  birthday: '/frames/frame-birthday.svg',
   none: ''
 });
 function safeCustomFrame(raw) {
@@ -842,6 +848,7 @@ function render(s) {
     setField('#setAlertText', s.settings.alertText || '');
     setField('#setAlertSound', s.settings.alertSound || '');
     setCheck('#setTtsEnabled', !!s.settings.ttsEnabled);
+    setCheck('#setTtsReadChat', !!s.settings.ttsReadChat);
     setField('#setTtsVoice', s.settings.ttsVoice || '');
     setField('#setTtsCooldown', s.settings.ttsCooldownSec ?? 20);
     setField('#setGoals', (s.settings.goals || []).map(g => `${g.name}|${g.current}|${g.target}`).join('\n'));
@@ -1006,6 +1013,22 @@ function showTab(id) {
   window.scrollTo(0, 0);
   if (id === 'sec-shop') loadShop();
   if (id === 'sec-cabinet') loadViewerOrder();
+  if (id === 'sec-obs') loadStreamSummary();
+}
+async function loadStreamSummary() {
+  const box = $('#streamSummary');
+  if (!box) return;
+  box.textContent = 'Загрузка…';
+  try {
+    const d = await api('/api/stream/summary');
+    const top = arr => (arr || []).slice(0, 3).map(x => `${esc(x.name)} · ${num(x.n)}`).join(', ') || 'нет';
+    box.innerHTML = `<div class="summary-grid">
+      <div><b>${num(d.orders)}</b><span>заказов</span></div>
+      <div><b>${num(d.played)}</b><span>сыграно</span></div>
+      <div><b>${num(d.viewers)}</b><span>зрителей</span></div>
+    </div>
+    <div class="hint">Топ треков: ${top(d.tracks)}<br>Активные заказчики: ${top(d.requesters)}<br>Больше всего потратили: ${top(d.spenders)}</div>`;
+  } catch { box.textContent = 'Не удалось загрузить статистику'; }
 }
 // Вкладки внутри экрана настроек: одна активная секция вместо простыни.
 $('#setTabs').addEventListener('click', e => {
@@ -1646,6 +1669,7 @@ $('#chatSettingsForm').addEventListener('submit', e => {
       alertText: $('#setAlertText').value,
       alertSound: $('#setAlertSound').value,
       ttsEnabled: $('#setTtsEnabled').checked,
+    ttsReadChat: $('#setTtsReadChat').checked,
       ttsVoice: $('#setTtsVoice').value,
       ttsCooldownSec: Number($('#setTtsCooldown').value),
       goals: ($('#setGoals').value || '').split('\n').map(l => {
@@ -1743,6 +1767,9 @@ if (frameDrop && frameInput) {
   });
   frameInput.addEventListener('change', () => setFrameFile(frameInput.files && frameInput.files[0]));
 }
+
+const btnStreamSummary = $('#btnStreamSummary');
+if (btnStreamSummary) btnStreamSummary.addEventListener('click', loadStreamSummary);
 
 // Одна плашка сохранения вместо десятка кнопок: собирает все изменённые формы.
 const saveBar = $('#saveBar');

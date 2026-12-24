@@ -61,6 +61,68 @@ test('чат распознаёт giveaway, свои команды, uptime, sho
   assert.match(t, /shoutout/, 'shoutout');
 });
 
+test('мини-игры: факт, шар, рулетка и викторина', () => {
+  const games = require('../lib/chat-games.cjs');
+  assert.ok(games.fact().length > 10);
+  assert.ok(games.eightBall().length > 1);
+  assert.equal(games.roulette(100, () => 0.1).win, true);
+  assert.equal(games.roulette(100, () => 0.9).win, false);
+  assert.equal(games.roulette(100, () => 0.1).payout, 200);
+  const quiz = games.newQuiz();
+  assert.ok(quiz.q.length > 3 && quiz.answers.length > 0);
+  assert.equal(games.quizAnswerOk(quiz, quiz.answers[0].toUpperCase()), true);
+  assert.equal(games.quizAnswerOk(quiz, 'неправильный ответ'), false);
+});
+
+test('сезонные рамки: файлы на месте и доступны в настройках', () => {
+  const pf = require('../lib/player-frame.cjs');
+  for (const id of ['spring', 'summer', 'autumn', 'winter', 'halloween', 'birthday']) {
+    assert.ok(pf.BUILTIN[id], `рамка ${id} в BUILTIN`);
+    assert.equal(pf.normalizeFrame(id), id);
+    const file = path.join(ROOT, 'public', pf.BUILTIN[id]);
+    assert.ok(fs.existsSync(file), `файл рамки ${id} существует`);
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /value="halloween"/);
+});
+
+test('оповещения по умолчанию включены, TTS и шаблон работают', async () => {
+  const q = require('../lib/queue.js');
+  store.load();
+  const s = q.settingsFor('alertsChan');
+  assert.equal(s.alertsEnabled, true, 'алерты включены по умолчанию');
+  s.alertText = 'Спасибо за {text}';
+  const ok = await q.pushAlert('alertsChan', 'подписку', { useTemplate: true });
+  assert.equal(ok, true);
+  const list = store.get('alerts', []);
+  const last = list.filter(x => x.channelId === 'alertsChan').slice(-1)[0];
+  assert.equal(last && last.text, 'Спасибо за подписку');
+  await q.pushAlert('alertsChan', 'привет', { tts: true, banner: false });
+  const tts = store.get('alerts', []).filter(x => x.channelId === 'alertsChan').slice(-1)[0];
+  assert.equal(tts.tts, true);
+  assert.equal(tts.banner, false);
+  assert.equal(await q.notifyDiscord('alertsChan', 'test'), false);
+});
+
+test('новые фичи подключены в чат-боте: модерация, таймеры, EventSub-алерты', () => {
+  const t = fs.readFileSync(path.join(ROOT, 'lib', 'twitch-rewards.js'), 'utf8');
+  assert.match(t, /queue\.approvePending/, 'одобрение из чата');
+  assert.match(t, /queue\.rejectPending/, 'отклонение из чата');
+  assert.match(t, /startTimers/, 'таймеры чата запускаются');
+  assert.match(t, /channel\.follow/, 'алерт фолловера');
+  assert.match(t, /channel\.subscribe/, 'алерт подписки');
+  assert.match(t, /channel\.cheer/, 'алерт битов');
+  assert.match(t, /channel\.raid/, 'алерт рейда');
+  assert.match(t, /stream\.online/, 'уведомление о начале стрима');
+  assert.match(t, /games\.roulette/, 'рулетка в чате');
+  assert.match(t, /games\.newQuiz/, 'викторина в чате');
+  assert.match(t, /ttsReadChat/, 'TTS сообщений зрителей');
+  assert.doesNotMatch(t, /api\(channelKey, '\/api\/alerts\/push'/, 'TTS не ходит в Twitch API');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /id="setTtsReadChat"/);
+  assert.match(html, /id="streamSummary"/);
+});
+
 test('админка показывает розыгрыши и все новые поля настроек', () => {
   const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');

@@ -2315,3 +2315,9 @@ body.page-app .drop-zone:hover, body.page-app .drop-zone.over { border-color: va
   body.page-app .frame-layout { grid-template-columns: 1fr; }
   body.page-app .frame-layout .frame-preview { position: static; max-width: 320px; }
 }
+
+/* Stream summary cards */
+.summary-grid { display: flex; gap: 24px; margin-bottom: 10px; }
+.summary-grid div { display: flex; flex-direction: column; }
+.summary-grid b { font: 600 22px var(--mono); color: var(--txt); }
+.summary-grid span { font-size: 12px; color: var(--mut); }

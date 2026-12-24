@@ -6,7 +6,7 @@ var __defProp = Object.defineProperty;
 var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
 
 // worker.js
-var DEFAULT_ORIGIN = "http://free.cloudblaze.org:13961";
+var DEFAULT_ORIGIN = "https://77-221-143-59.nip.io";
 async function resolveOrigin(env) {
   try {
     const o = await env.STATE.get("origin");

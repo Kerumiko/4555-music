@@ -278,6 +278,12 @@
                   <option value="gold">Золото</option>
                   <option value="ice">Лёд</option>
                   <option value="fantasy">Фэнтези</option>
+                  <option value="spring">Весна</option>
+                  <option value="summer">Лето</option>
+                  <option value="autumn">Осень</option>
+                  <option value="winter">Зима</option>
+                  <option value="halloween">Хэллоуин</option>
+                  <option value="birthday">День рождения</option>
                   <option value="none">Без рамки</option>
                   <option value="custom">Своя картинка по ссылке</option>
                 </select>
@@ -338,7 +344,8 @@
               <label class="field check"><input id="setAlertsEnabled" type="checkbox"><span class="check-txt">Оповещения в OBS-виджет</span></label>
               <label class="field">Текст оповещения<input id="setAlertText" placeholder="Спасибо за заказ!"></label>
               <label class="field">Ссылка на звук (https)<input id="setAlertSound" placeholder="https://..."></label>
-              <label class="field check"><input id="setTtsEnabled" type="checkbox"><span class="check-txt">Озвучивать AI-ответы (TTS в OBS-виджете)</span></label>
+              <label class="field check"><input id="setTtsEnabled" type="checkbox"><span class="check-txt">Включить TTS в OBS-виджете</span></label>
+              <label class="field check"><input id="setTtsReadChat" type="checkbox"><span class="check-txt">Читать сообщения зрителей голосом</span></label>
               <label class="field">Голос TTS<input id="setTtsVoice" placeholder="по умолчанию"></label>
               <label class="field">Пауза TTS, сек<input id="setTtsCooldown" type="number" min="0" max="3600"></label>
               <label class="field">Цели, формат <code>имя|текущее|цель</code><textarea id="setGoals" rows="3" placeholder="Подписчики|120|200"></textarea></label>
@@ -427,6 +434,10 @@
           </div>
           <div class="msg" id="obsMsg" role="alert" aria-live="polite"></div>
           <div class="hint">В OBS: Инструменты → Настройки веб-сокета → Включить сервер веб-сокета (порт по умолчанию 4455). Если браузер блокирует ws://127.0.0.1, укажи свой wss-туннель. Адрес туннеля владельца подставляется только в панели владельца и доступен только ему.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-title row between">Статистика эфира <button type="button" class="sm" id="btnStreamSummary">Обновить</button></div>
+          <div class="muted" id="streamSummary">Последние 6 часов: заказы, топ треков и заказчиков.</div>
         </div>
       </section>
 
