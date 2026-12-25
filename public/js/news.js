@@ -1,6 +1,6 @@
-/* 4555 news — колокольчик с новостями сайта. Список лежит в /news.json и
-   обновляется с каждым релизом; прочитанное запоминается в localStorage,
-   поэтому значок загорается только когда появилась новая новость. */
+/* 4555 news — кнопка «Новости» (на главной и в панели) с лентой новостей
+   и графиком обновлений. Список лежит в /news.json, прочитанное запоминается
+   в localStorage, поэтому значок загорается только когда появилась новость. */
 'use strict';
 (() => {
   const K_SEEN = 'news_seen';
@@ -19,7 +19,7 @@
   host.className = 'news-host';
   host.innerHTML = `
     <button class="news-fab" id="newsFab" type="button" aria-label="Новости сайта">
-      <span class="news-bell" aria-hidden="true"><img src="/news-bell.svg" alt=""></span><i id="newsDot" hidden></i>
+      <span class="news-bell" aria-hidden="true"><img src="/news-bell.svg" alt=""></span><i id="newsDot" data-news-dot hidden></i>
     </button>
     <section class="news-panel" id="newsPanel" hidden aria-label="Новости сайта">
       <header class="sup-head">
@@ -35,7 +35,6 @@
 
   const fab = document.getElementById('newsFab');
   const panel = document.getElementById('newsPanel');
-  const dot = document.getElementById('newsDot');
   const list = document.getElementById('newsList');
   const timeline = document.getElementById('newsTimeline');
   let items = [];
@@ -44,11 +43,22 @@
   function unread() {
     return items.filter(i => Number(i.id) > seen).length;
   }
+  const triggers = [...document.querySelectorAll('[data-news-open]')];
+  const dots = [...document.querySelectorAll('[data-news-dot]')];
   function drawBadge() {
     const n = unread();
-    dot.textContent = n > 9 ? '9+' : String(n);
-    dot.hidden = n === 0;
+    const label = n > 9 ? '9+' : String(n);
+    for (const d of dots) { d.textContent = label; d.hidden = n === 0; }
     fab.classList.toggle('has-new', n > 0);
+    for (const t of triggers) t.classList.toggle('has-new', n > 0);
+  }
+  if (triggers.length) {
+    // Есть отдельная кнопка «Новости» — плавающий колокольчик не дублируем.
+    fab.hidden = true;
+    for (const t of triggers) t.addEventListener('click', e => {
+      e.stopPropagation();
+      setOpen(panel.hidden);
+    });
   }
   function render() {
     if (!items.length) {
@@ -89,6 +99,7 @@
   function setOpen(open) {
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', open ? 'true' : 'false');
+    for (const t of triggers) t.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open && items.length) {
       // Открыл панель — считаем всё прочитанным.
       seen = Math.max(...items.map(i => Number(i.id) || 0));
@@ -107,7 +118,7 @@
   document.getElementById('newsClose').addEventListener('click', () => setOpen(false));
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) setOpen(false); });
   document.addEventListener('click', e => {
-    if (panel.hidden || host.contains(e.target)) return;
+    if (panel.hidden || host.contains(e.target) || triggers.some(t => t.contains(e.target))) return;
     setOpen(false);
   });
 

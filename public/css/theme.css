@@ -2365,6 +2365,42 @@ body.page-app #voFileWrap[hidden] { display: none; }
   box-shadow: 0 24px 70px rgba(0, 0, 0, .36); overflow: hidden;
 }
 .news-panel[hidden] { display: none; }
+/* Отдельная кнопка «Новости» в шапке панели и на главной */
+body.page-app .tb-news-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px;
+  padding: 0 12px; border-radius: 8px; position: relative;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--txt);
+  font-size: 13px; font-weight: 500;
+}
+body.page-app .tb-news-btn:hover { background: var(--surface-3); border-color: var(--line-strong); }
+body.page-app .tb-news-btn .ic { width: 16px; height: 16px; }
+body.page-app .tb-news-btn.has-new { border-color: var(--acc); }
+.tb-news-btn i, .news-open-btn i {
+  position: absolute; top: -6px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px;
+  border-radius: 999px; background: var(--bad); color: #fff; font-size: 10px; font-style: normal;
+  font-weight: 700; display: grid; place-items: center; border: 2px solid var(--surface);
+}
+body.page-welcome .news-cta {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 18px;
+}
+body.page-welcome .news-open-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-width: 148px; height: 38px; padding: 0 16px; position: relative;
+  border: 1px solid var(--line-strong); border-radius: 10px;
+  background: var(--surface-2); color: var(--txt); font-size: 13.5px; font-weight: 600;
+  transition: background .15s, border-color .15s;
+}
+body.page-welcome .news-open-btn:hover { background: var(--surface-3); border-color: var(--acc); }
+body.page-welcome .news-open-btn .ic { width: 17px; height: 17px; stroke: var(--acc); }
+body.page-welcome .news-open-btn.has-new { border-color: var(--acc); }
+body.page-welcome .upd-entry-link { font-size: 12.5px; color: var(--mut); text-decoration: none; }
+body.page-welcome .upd-entry-link:hover { color: var(--acc); text-decoration: underline; }
+body.page-welcome .news-host { position: static; }
+body.page-welcome .news-panel {
+  position: fixed; left: 50%; right: auto; top: 68px; bottom: auto;
+  transform: translateX(-50%); width: min(440px, calc(100vw - 28px));
+  max-height: min(620px, calc(100vh - 96px));
+}
 .news-list { overflow-y: auto; display: grid; gap: 10px; padding: 12px 14px 16px; }
 .news-list .empty { color: var(--mut); text-align: center; padding: 24px 8px; font-size: 13px; }
 .news-item { padding: 11px 13px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }

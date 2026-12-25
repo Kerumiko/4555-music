@@ -408,13 +408,22 @@ test('news bell is on public pages and news list is well-formed', () => {
   assert.match(upd, /news\.json/, 'update page reads the release list');
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /app\.get\('\/updates'/, 'updates page is routed');
+  assert.match(srv, /\/api\/me\/role/, 'news button can learn the viewer role');
   assert.match(js, /news_seen/, 'read state is kept in localStorage');
   assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
-  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
-  assert.match(srv, /\/api\/me\/role/, 'news bell can learn the viewer role');
+  assert.match(js, /\[data-news-open\]/, 'dedicated news buttons open the panel');
+  assert.match(js, /e\.stopPropagation\(\)/, 'news button click does not self-close the panel');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.news-host \{ position: fixed; right: 18px; bottom: 82px;/, 'bell sits above the support button');
-  const news = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', 'news.json'), 'utf8'));
+  assert.match(css, /\.tb-news-btn \{/, 'topbar news button is styled');
+  assert.match(css, /\.news-open-btn \{/, 'welcome news button is styled');
+
+  const welcome = fs.readFileSync(path.join(ROOT, 'public', 'welcome.html'), 'utf8');
+  const app = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(welcome, /id="btnNewsWelcome" data-news-open/, 'main page has a dedicated news button');
+  assert.match(welcome, /<symbol id="i-bell"/, 'main page has the bell icon');
+  assert.match(app, /id="btnNewsTop" data-news-open/, 'cabinet has a dedicated news button');
+
   assert.ok(Array.isArray(news.items) && news.items.length >= 1, 'news.json has items');
   const ids = news.items.map(i => i.id);
   assert.equal(new Set(ids).size, ids.length, 'news ids are unique');
@@ -423,6 +432,13 @@ test('news bell is on public pages and news list is well-formed', () => {
     assert.ok(i.title && i.text && i.at, `news ${i.id} has title, text and date`);
     assert.ok(!/[<>]/.test(i.title + i.text), `news ${i.id} is plain text (rendered with esc)`);
   }
+  const plans = news.items.find(i => i.id === 15);
+  assert.ok(plans && !plans.audience, 'plans announcement is public');
+  for (const phrase of ['YouTube', 'TikTok', 'Рейтинг заказов', 'закрытом доступе', 'мем-алерт', 'плановые работы']) {
+    assert.ok(plans.text.includes(phrase), `plans announcement mentions ${phrase}`);
+  }
+  const privateAya = news.items.find(i => i.id === 13);
+  assert.ok(privateAya && privateAya.audience === 'owner', 'owner-only Aya notes stay hidden from viewers');
 });
 
 test('admin panel has the per-channel stats section fed by the overview', () => {
@@ -669,9 +685,9 @@ test('avatar brain has persona, memory, safe web lookup and emotion commands', (
   const disc = fs.readFileSync(path.join(ROOT, 'lib', 'avatar-discord.cjs'), 'utf8');
   assert.match(disc, /DISCORD_BOT_TOKEN/, 'discord bot uses a bot token, never a user token');
   assert.match(disc, /VOICE_STATE_UPDATE/, 'discord bot reads voice channel members');
-  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
-  assert.match(ui, /setAvatarEnabled/, 'tools screen has an avatar toggle');
-  assert.match(ui, /btnAvatarTest/, 'tools screen can test a line');
+  const appUi = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(appUi, /setAvatarEnabled/, 'tools screen has an avatar toggle');
+  assert.match(appUi, /btnAvatarTest/, 'tools screen can test a line');
 });
 
 test('owner can audit an account sessions and messages', () => {
