@@ -557,6 +557,41 @@ document.addEventListener('click', e => {
   if (b) chooseLib(b.dataset.lib, b);
 });
 
+// ИИ-аватар Ая: включение, авто-реплики и тестовая фраза.
+function paintAvatarCtrl(s) {
+  const on = $('#setAvatarEnabled');
+  const auto = $('#setAvatarAuto');
+  if (on) on.checked = !!(s && s.avatarEnabled);
+  if (auto) auto.checked = !!(s && s.avatarAuto);
+  const ctrl = $('#avatarCtrl');
+  if (ctrl) ctrl.classList.toggle('is-on', !!(s && s.avatarEnabled));
+}
+async function saveAvatarFlags(patch) {
+  try {
+    const d = await api('/api/settings', { method: 'POST', body: JSON.stringify(patch) });
+    if (d && d.settings) paintAvatarCtrl(d.settings);
+    toast('Настройки аватара сохранены');
+  } catch (e) { toast(e.message || 'Не удалось сохранить', true); }
+}
+for (const [sel, key] of [['#setAvatarEnabled', 'avatarEnabled'], ['#setAvatarAuto', 'avatarAuto']]) {
+  const el = $(sel);
+  if (el) el.addEventListener('change', () => saveAvatarFlags({ [key]: el.checked }));
+}
+const btnAvatarTest = $('#btnAvatarTest');
+if (btnAvatarTest) btnAvatarTest.addEventListener('click', () => withButton(btnAvatarTest, async () => {
+  const out = $('#avatarTestOut');
+  const a = await api('/api/avatar/think', {
+    method: 'POST',
+    body: JSON.stringify({ event: 'test', message: 'Ая, поздоровайся с чатом!' })
+  });
+  if (out) {
+    out.hidden = false;
+    out.textContent = a.text
+      ? `Ая (${a.emotion}): ${a.text}` + (a.scene ? ` · видит: ${a.scene}` : '')
+      : 'Ая пока промолчала — попробуй ещё раз';
+  }
+}));
+
 // «5:07» — человеку понятнее, чем 307.
 function clock(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0));
@@ -953,6 +988,7 @@ function render(s) {
       setField('#setPriorityCost', s.settings.priorityCost ?? 50);
       setField('#setDaily', s.settings.dailyBonus ?? 50);
       setField('#setOrderPrice', s.settings.orderPrice ?? '');
+      paintAvatarCtrl(s.settings);
       const eff = num(s.settings.effectiveOrderPrice);
       const own = s.settings.orderPrice;
       $('#orderPriceHint').textContent = own === null || own === undefined || own === ''

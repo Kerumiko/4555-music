@@ -9,6 +9,27 @@
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   let ws;
   let timer;
+  // Аниме-тембр: высокий pitch и чуть быстрее обычной речи. Можно выключить
+  // параметром ?voice=0 и подменить голос в Warudo через событие avatar-command.
+  const params = new URLSearchParams(location.search);
+  const voiceOn = params.get('voice') !== '0';
+  const pitch = Number(params.get('pitch') || 1.45);
+  const rate = Number(params.get('rate') || 1.12);
+
+  function speak(text) {
+    if (!voiceOn || !('speechSynthesis' in window) || !text) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ru-RU';
+      u.pitch = Math.max(0.5, Math.min(2, pitch));
+      u.rate = Math.max(0.5, Math.min(2, rate));
+      const voices = speechSynthesis.getVoices();
+      const female = voices.find(v => /ru/i.test(v.lang) && /female|милана|алина|irina|milena/i.test(v.name));
+      if (female) u.voice = female;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
 
   function show(cmd) {
     if (!cmd) return;
@@ -19,6 +40,7 @@
       meta.textContent = 'реплика · ' + (cmd.emotion || 'neutral');
       clearTimeout(timer);
       timer = setTimeout(() => { bubble.hidden = true; }, 9000);
+      speak(cmd.text);
     }
     window.dispatchEvent(new CustomEvent('avatar-command', { detail: cmd }));
     try { window.parent.postMessage({ type: 'avatar-command', cmd }, '*'); } catch {}

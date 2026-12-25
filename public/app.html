@@ -693,6 +693,21 @@
         <div class="tools-section" id="toolsConnected">
           <div class="tools-sec-title">Подключено</div>
           <div class="list" id="libList"><div class="empty">Загрузка…</div></div>
+          <div class="panel avatar-ctrl" id="avatarCtrl">
+            <div class="avatar-ctrl-head">
+              <span class="ava-badge">Ая</span>
+              <div class="grow">
+                <div class="tool-name">ИИ-аватар Ая</div>
+                <div class="muted">Смотрит эфир, слышит голос и отвечает в чат и оверлей</div>
+              </div>
+              <label class="field check"><input id="setAvatarEnabled" type="checkbox"> Включить</label>
+            </div>
+            <div class="row between mt">
+              <label class="field check"><input id="setAvatarAuto" type="checkbox"> Авто-реплики, когда я не у экрана</label>
+              <button class="sm" id="btnAvatarTest" type="button">Проверить реплику</button>
+            </div>
+            <div class="hint mt" id="avatarTestOut" hidden></div>
+          </div>
         </div>
 
         <div class="tools-section" id="toolsCatalog">

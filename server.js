@@ -792,7 +792,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261224-96',
+    ok: true, now: Date.now(), v: '20261224-97',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,
@@ -1344,6 +1344,9 @@ if (process.env.DISABLE_TWITCH !== '1') {
   Promise.resolve(twitchRewards.start()).catch(e => console.error('[twitch] старт:', e.message));
   chatWatch.start(twitchRewards);
 }
+
+// Discord-бот Аи: включается только если задан DISCORD_BOT_TOKEN.
+Promise.resolve(require('./lib/avatar-discord.cjs').start()).catch(e => console.warn('[avatar-discord] старт:', e.message));
 
 server.listen(PORT, () => console.log(`Открой: ${PUBLIC_URL}/app`));
 

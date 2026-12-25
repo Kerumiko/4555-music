@@ -653,6 +653,15 @@ test('avatar brain has persona, memory, safe web lookup and emotion commands', (
   assert.match(ui, /function broadcastAvatar\(ctx, cmd\)/, 'avatar commands are broadcast to the tenant only');
   const html = fs.readFileSync(path.join(ROOT, 'public', 'avatar.html'), 'utf8');
   assert.match(html, /src="\/js\/avatar\.js"/, 'overlay uses an external script');
+  assert.ok(brain.CHARACTER.name && brain.DEFAULT_PERSONA.includes(brain.CHARACTER.name), 'character has a name and persona');
+  assert.equal(typeof brain.describeScene, 'function', 'eyes describe the frame');
+  assert.equal(typeof brain.describeAudio, 'function', 'ears describe the audio');
+  const disc = fs.readFileSync(path.join(ROOT, 'lib', 'avatar-discord.cjs'), 'utf8');
+  assert.match(disc, /DISCORD_BOT_TOKEN/, 'discord bot uses a bot token, never a user token');
+  assert.match(disc, /VOICE_STATE_UPDATE/, 'discord bot reads voice channel members');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /setAvatarEnabled/, 'tools screen has an avatar toggle');
+  assert.match(ui, /btnAvatarTest/, 'tools screen can test a line');
 });
 
 test('owner can audit an account sessions and messages', () => {
