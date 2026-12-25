@@ -413,6 +413,7 @@ test('news bell is on public pages and news list is well-formed', () => {
   assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
   assert.match(js, /\[data-news-open\]/, 'dedicated news buttons open the panel');
   assert.match(js, /e\.stopPropagation\(\)/, 'news button click does not self-close the panel');
+  assert.match(js, /drawVersion\(\)/, 'live version survives health/news fetch race');
   const css = fs.readFileSync(path.join(ROOT, 'public', 'css', 'theme.css'), 'utf8');
   assert.match(css, /\.news-host \{ position: fixed; right: 18px; bottom: 82px;/, 'bell sits above the support button');
   assert.match(css, /\.tb-news-btn \{/, 'topbar news button is styled');

@@ -38,6 +38,7 @@
   const list = document.getElementById('newsList');
   const timeline = document.getElementById('newsTimeline');
   let items = [];
+  let versionText = '';
   let seen = Number(store.get(K_SEEN, '0')) || 0;
 
   function unread() {
@@ -80,6 +81,7 @@
           <div class="tl-day"><span class="tl-date">${esc(d)}</span><span class="tl-dots">${
             arr.map(i => `<span class="tl-dot" title="${esc(i.title)}"></span>`).join('')
           }</span><span class="tl-count">${arr.length} обн.</span></div>`).join('');
+      drawVersion();
     }
     list.innerHTML = items.map(i => `
       <article class="news-item ${Number(i.id) > seen ? 'is-new' : ''}">
@@ -89,11 +91,14 @@
       </article>`).join('');
   }
   // Текущая версия живого сервера — чтобы «отвалилось» можно было проверить за секунду.
+  function drawVersion() {
+    const el = document.getElementById('newsVersion');
+    if (el && versionText) el.textContent = versionText;
+  }
   fetch('/api/health', { cache: 'no-store' })
     .then(r => r.ok ? r.json() : null)
     .then(h => {
-      const el = document.getElementById('newsVersion');
-      if (el && h && h.v) el.textContent = 'сейчас на сайте: v ' + esc(h.v) + ' · всё работает';
+      if (h && h.v) { versionText = 'сейчас на сайте: v ' + h.v + ' · всё работает'; drawVersion(); }
     })
     .catch(() => {});
   function setOpen(open) {
