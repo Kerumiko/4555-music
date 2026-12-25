@@ -3,6 +3,18 @@
 
 let mode = 'login';
 
+// Живой статус сайта на экране входа: версия и рабочий адрес,
+// чтобы «всё отвалилось» проверялось одной строкой, без догадок.
+fetch('/api/health', { cache: 'no-store' })
+  .then(r => r.ok ? r.json() : null)
+  .then(h => {
+    const el = document.getElementById('siteStatus');
+    if (!el || !h || !h.ok) return;
+    el.hidden = false;
+    el.innerHTML = `Сайт работает · v ${esc(h.v)} · <a href="https://77-221-143-59.nip.io/app">${esc(location.host)}</a>`;
+  })
+  .catch(() => {});
+
 function setMode(m) {
   mode = m;
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.m === m));

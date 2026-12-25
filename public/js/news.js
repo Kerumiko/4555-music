@@ -26,6 +26,7 @@
         <div><div class="sup-title">Новости сайта</div><div class="sup-sub">Что нового и что это меняет для тебя</div></div>
         <button class="sup-x" id="newsClose" type="button" aria-label="Закрыть">×</button>
       </header>
+      <div class="news-timeline" id="newsTimeline"></div>
       <div class="news-list" id="newsList"><div class="empty">Загрузка…</div></div>
     </section>`;
   // В кабинете колокольчик живёт в верхней шапке, а не плавает над текстом.
@@ -36,6 +37,7 @@
   const panel = document.getElementById('newsPanel');
   const dot = document.getElementById('newsDot');
   const list = document.getElementById('newsList');
+  const timeline = document.getElementById('newsTimeline');
   let items = [];
   let seen = Number(store.get(K_SEEN, '0')) || 0;
 
@@ -53,6 +55,22 @@
       list.innerHTML = '<div class="empty">Пока нет новостей.</div>';
       return;
     }
+    // График обновлений: группы по дням, каждая точка — релиз.
+    const byDay = new Map();
+    for (const i of items) {
+      const d = day(i.at) || 'без даты';
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d).push(i);
+    }
+    if (timeline) {
+      timeline.innerHTML = '<div class="tl-head"><b>График обновлений</b>' +
+        '<a href="https://77-221-143-59.nip.io/app" target="_blank" rel="noopener">Рабочий адрес ↗</a></div>' +
+        '<div class="tl-ver" id="newsVersion">версия…</div>' +
+        [...byDay.entries()].map(([d, arr]) => `
+          <div class="tl-day"><span class="tl-date">${esc(d)}</span><span class="tl-dots">${
+            arr.map(i => `<span class="tl-dot" title="${esc(i.title)}"></span>`).join('')
+          }</span><span class="tl-count">${arr.length} обн.</span></div>`).join('');
+    }
     list.innerHTML = items.map(i => `
       <article class="news-item ${Number(i.id) > seen ? 'is-new' : ''}">
         <div class="news-meta"><span class="news-tag">${esc(i.tag || 'Новость')}</span><time>${esc(day(i.at))}</time></div>
@@ -60,6 +78,14 @@
         <div class="news-text">${esc(i.text)}</div>
       </article>`).join('');
   }
+  // Текущая версия живого сервера — чтобы «отвалилось» можно было проверить за секунду.
+  fetch('/api/health', { cache: 'no-store' })
+    .then(r => r.ok ? r.json() : null)
+    .then(h => {
+      const el = document.getElementById('newsVersion');
+      if (el && h && h.v) el.textContent = 'сейчас на сайте: v ' + esc(h.v) + ' · всё работает';
+    })
+    .catch(() => {});
   function setOpen(open) {
     panel.hidden = !open;
     fab.setAttribute('aria-expanded', open ? 'true' : 'false');

@@ -397,7 +397,11 @@ test('news bell is on public pages and news list is well-formed', () => {
   assert.match(js, /fetch\('\/news\.json'/, 'news list is fetched from news.json');
   assert.match(js, /news-bell\.svg/, 'bell button uses the custom icon instead of an emoji');
   assert.match(js, /id="newsDot"/, 'unread counter is kept');
+  assert.match(js, /newsTimeline/, 'news panel includes an update timeline');
+  assert.match(js, /api\/health/, 'timeline shows the live server version');
   assert.ok(fs.existsSync(path.join(ROOT, 'public', 'news-bell.svg')), 'bell icon file exists');
+  const news = require('../public/news.json');
+  assert.ok(news.items.some(i => i.title.includes('График обновлений')), 'update schedule is announced');
   assert.match(js, /news_seen/, 'read state is kept in localStorage');
   assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
