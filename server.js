@@ -582,6 +582,8 @@ app.get('/app', (req, res) => {
   sendHtml(res, 'app.html');
 });
 app.get('/order', (req, res) => sendHtml(res, 'order.html'));
+// Тестовый оверлей ИИ-аватара для Warudo/OBS (Busy Source / Browser Source).
+app.get('/avatar', (req, res) => sendHtml(res, 'avatar.html'));
 // Юридические страницы для проверки расширения Twitch (EULA и политика).
 app.get('/legal/eula', (req, res) => res.sendFile(path.join(__dirname, 'public', 'legal', 'eula.html')));
 app.get('/legal/privacy', (req, res) => res.sendFile(path.join(__dirname, 'public', 'legal', 'privacy.html')));
@@ -790,7 +792,7 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
 app.get('/api/health', (req, res) => {
   const st = store.diagnostics();
   res.json({
-    ok: true, now: Date.now(), v: '20261224-95',
+    ok: true, now: Date.now(), v: '20261224-96',
     // Видно, что состояние реально сохраняется и не упёрлось в лимит KV.
     save: {
       lastAt: st.lastSavedAt, fails: st.fails, writesToday: st.writesToday,

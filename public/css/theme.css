@@ -2773,3 +2773,30 @@ body.page-app .danger-zone .panel-title { color: var(--txt); }
 .tool-logo-img { width: 72px; height: 48px; flex: none; object-fit: contain; border-radius: 8px; background: #0b0b0b; border: 1px solid var(--line); }
 body.page-shop .tool-meta { margin-bottom: 4px; }
 body.page-shop .tool-meta:empty { display: none; }
+
+/* Тестовый оверлей ИИ-аватара (Browser Source для OBS / Warudo) */
+body.page-avatar { margin: 0; background: transparent; overflow: hidden; font: 14px/1.4 system-ui, sans-serif; }
+.av-stage { position: relative; width: 100vw; height: 100vh; display: flex; align-items: flex-end; justify-content: center; }
+.av-face {
+  width: 180px; height: 180px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe3ec, #f7b9d2 70%, #d982ad);
+  border: 3px solid rgba(255,255,255,.6); box-shadow: 0 12px 40px rgba(0,0,0,.35);
+  display: grid; place-items: center; position: relative; margin-bottom: 40px;
+  transition: transform .25s ease, filter .25s ease;
+}
+.av-face[data-emotion="excited"], .av-face[data-emotion="happy"] { transform: translateY(-8px) scale(1.04); }
+.av-face[data-emotion="surprised"] { transform: scale(1.08); }
+.av-face[data-emotion="sad"] { filter: saturate(.7) brightness(.92); transform: translateY(4px); }
+.av-face[data-emotion="shy"] { filter: hue-rotate(-8deg); }
+.av-eyes { display: flex; gap: 42px; margin-top: -22px; }
+.av-eyes i { width: 14px; height: 20px; border-radius: 50%; background: #2b1630; display: block; }
+.av-mouth { width: 34px; height: 12px; border-radius: 0 0 20px 20px; background: #a33b64; margin-top: 26px; }
+.av-face[data-emotion="laugh"] .av-mouth, .av-face[data-emotion="happy"] .av-mouth { height: 18px; }
+.av-face[data-emotion="sad"] .av-mouth { border-radius: 20px 20px 0 0; }
+.av-bubble {
+  position: absolute; bottom: 250px; max-width: 560px; padding: 12px 18px;
+  background: rgba(16,12,24,.88); color: #fff; border: 1px solid rgba(255,255,255,.18);
+  border-radius: 14px; font-size: 17px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,.4);
+}
+.av-bubble[hidden] { display: none; }
+.av-meta { position: absolute; top: 10px; left: 12px; color: rgba(255,255,255,.7); font-size: 12px; }

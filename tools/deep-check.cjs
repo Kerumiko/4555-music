@@ -1278,7 +1278,10 @@ async function sourceMeta(url) {
 
 async function downloadSource(url, dest) {
   await ytFetch(String(url || ''), {
-    format: 'best[height<=720][ext=mp4]/best[height<=720]/best',
+    // TikTok и другие площадки отдают HEVC — Chromium в OBS его не играет
+    // (чёрный экран), поэтому сначала просим H.264, к лучшему формату
+    // возвращаемся только если H.264 у площадки нет.
+    format: 'best[height<=720][ext=mp4][vcodec^=avc1]/best[height<=720][ext=mp4]/best[height<=720]/best',
     mergeOutputFormat: 'mp4', output: dest,
     ffmpegLocation: path.dirname(ffmpeg()),
     noPlaylist: true, noWarnings: true, concurrentFragments: 4
@@ -1287,6 +1290,21 @@ async function downloadSource(url, dest) {
   const alt = fs.readdirSync(path.dirname(dest)).find(f => path.basename(f).startsWith(path.basename(dest) + '.'));
   if (alt) { fs.renameSync(path.join(path.dirname(dest), alt), dest); return dest; }
   throw new Error('не удалось скачать источник');
+}
+
+// H.265/HEVC и прочие «экзотические» кодеки Chromium в OBS не показывает —
+// вместо картинки чёрный прямоугольник. Перегоняем видео в гарантированно
+// поддерживаемый H.264. Звук не трогаем. Если транскод не удался, caller
+// зальёт исходник как есть (пусть лучше запись, чем никакой обработки).
+async function transcodeToH264(src, dest) {
+  await run(['-y', '-i', src,
+    '-map', '0:v:0', '-map', '0:a?',
+    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p',
+    '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', dest],
+    { timeout: 300000 });
+  if (!fs.existsSync(dest) || fs.statSync(dest).size < 1024)
+    throw new Error('транскод не создал файл');
+  return dest;
 }
 
 // Прогрев: заранее поднять модель речи, чтобы первый трек не ждал загрузки.
@@ -1301,7 +1319,7 @@ async function warm() {
 }
 
 module.exports = {
-  check, warm, sourceMeta, downloadSource, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb,
+  check, warm, sourceMeta, downloadSource, transcodeToH264, webSearch, scan, translit, profanityHits, mergeFlags, sanitizeWeb,
   fetchLyrics, titleCandidates, titleRelated, splitLyrics,
   musicProfile, audioProfile, checkPlan
 };

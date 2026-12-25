@@ -631,6 +631,30 @@ test('library and shop are merged into one tools screen with frame previews', ()
   assert.match(css, /\.tool-preview \{[\s\S]{0,120}aspect-ratio: 16 \/ 9/, 'frame previews are 16:9');
 });
 
+test('avatar brain has persona, memory, safe web lookup and emotion commands', () => {
+  const brain = require('../lib/avatar-brain.cjs');
+  assert.ok(brain.DEFAULT_PERSONA.length > 40, 'neutral test persona exists before character is chosen');
+  assert.equal(brain.safeUrl('https://ru.wikipedia.org/w/api.php?a=1'), 'https://ru.wikipedia.org/w/api.php?a=1');
+  assert.equal(brain.safeUrl('http://ru.wikipedia.org/'), null, 'plain http is refused');
+  assert.equal(brain.safeUrl('https://127.0.0.1/admin'), null, 'internal hosts are refused');
+  assert.equal(brain.safeUrl('https://evil.example/x'), null, 'unknown hosts are refused');
+  assert.equal(brain.parseTool('{"tool":"search","query":"аниме"}'), 'search');
+  assert.equal(brain.parseTool('просто фраза'), null);
+  assert.equal(brain.emotionOf('хахаха 😂'), 'laugh');
+  assert.equal(brain.emotionOf('ого, невероятно!'), 'surprised');
+  assert.equal(brain.emotionOf('привет', 'order'), 'excited');
+  assert.equal(brain.sanitize('"Привет, чат! https://evil.test !giveaway"'), 'Привет, чат!');
+  brain.clearMemory('t1');
+  brain.remember('t1', 'user', 'привет');
+  brain.remember('t1', 'assistant', 'привет-привет');
+  assert.equal(brain.memoryOf('t1').length, 2);
+  const ui = fs.readFileSync(path.join(ROOT, 'lib', 'queue.js'), 'utf8');
+  assert.match(ui, /app\.post\('\/api\/avatar\/think'/, 'think endpoint is registered');
+  assert.match(ui, /function broadcastAvatar\(ctx, cmd\)/, 'avatar commands are broadcast to the tenant only');
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'avatar.html'), 'utf8');
+  assert.match(html, /src="\/js\/avatar\.js"/, 'overlay uses an external script');
+});
+
 test('owner can audit an account sessions and messages', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');

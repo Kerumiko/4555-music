@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { check, warm, sourceMeta, downloadSource } = require('./deep-check.cjs');
+const { check, warm, sourceMeta, downloadSource, transcodeToH264 } = require('./deep-check.cjs');
 const learn = require('./deep-learn.cjs');
 
 const ROOT = path.join(__dirname, '..');
@@ -218,6 +218,18 @@ async function worker(n) {
           sourceInfo = await sourceMeta(job.sourceUrl);
           const ext = /^[a-z0-9]{2,4}$/.test(String(sourceInfo.ext || '')) ? sourceInfo.ext : 'mp4';
           localFile = await downloadSource(job.sourceUrl, path.join(srcDir, `src.${ext}`));
+          // HEVC/H.265 Chromium в OBS не показывает — перегоняем в H.264.
+          if (/hevc|265/i.test(String(sourceInfo.vcodec || ''))) {
+            const h264 = path.join(srcDir, 'src.h264.mp4');
+            try {
+              await transcodeToH264(localFile, h264);
+              localFile = h264;
+              sourceInfo.vcodec = 'h264';
+              log(`${tag} ${job.youtubeId}: HEVC -> H.264 (${(fs.statSync(h264).size / 1024 / 1024).toFixed(1)} МБ)`);
+            } catch (e) {
+              log(`${tag} ${job.youtubeId}: транскод не удался (${String(e.message).slice(0, 120)}), заливаю как есть`);
+            }
+          }
         }
       }
       let timer;
