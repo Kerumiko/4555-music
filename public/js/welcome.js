@@ -11,7 +11,7 @@ fetch('/api/health', { cache: 'no-store' })
     const el = document.getElementById('siteStatus');
     if (!el || !h || !h.ok) return;
     el.hidden = false;
-    el.innerHTML = `Сайт работает · v ${esc(h.v)} · <a href="https://77-221-143-59.nip.io/app">${esc(location.host)}</a>`;
+    el.innerHTML = `Сайт работает · v ${esc(h.v)} · <a href="https://77-221-143-59.nip.io/app">${esc(location.host)}</a> · <a href="/updates">График обновлений</a>`;
   })
   .catch(() => {});
 

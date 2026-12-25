@@ -2830,3 +2830,43 @@ body.page-app .avatar-ctrl .field.check { flex: none; font-size: 13.5px; }
 .site-status[hidden] { display: none; }
 .site-status a { color: var(--ok); text-decoration: none; }
 .site-status a:hover { text-decoration: underline; }
+
+/* ==================== График обновлений сайта (/updates) ==================== */
+body.page-updates { margin: 0; background: var(--bg); color: var(--txt); font: 14px/1.5 system-ui, sans-serif; }
+.upd-wrap { max-width: 920px; margin: 0 auto; padding: 40px 20px 80px; }
+.upd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+.upd-back { color: var(--acc); text-decoration: none; font-size: 13px; }
+.upd-head h1 { margin: 10px 0 4px; font-size: 28px; letter-spacing: -.02em; }
+.upd-head .muted { margin: 0; font-size: 14px; }
+.upd-status {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+  padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 13px;
+}
+.upd-ok { color: var(--ok); font-size: 13.5px; }
+.upd-bad { color: var(--warn); }
+.upd-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  margin: 24px 0 28px; padding: 12px 16px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.upd-link { font-size: 13.5px; color: var(--mut); }
+.upd-link a { color: var(--acc); text-decoration: none; }
+.upd-link a:hover { text-decoration: underline; }
+.upd-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.upd-timeline { position: relative; padding-left: 22px; }
+.upd-timeline::before { content: ''; position: absolute; left: 5px; top: 6px; bottom: 6px; width: 2px; background: var(--line); }
+.upd-day { position: relative; margin-bottom: 28px; }
+.upd-day::before {
+  content: ''; position: absolute; left: -21px; top: 8px; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--acc); border: 2px solid var(--bg);
+}
+.upd-day-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.upd-date { font-size: 16px; font-weight: 600; }
+.upd-day-h .muted { font-size: 13px; }
+.upd-cards { display: flex; flex-direction: column; gap: 10px; }
+.upd-card { padding: 14px 16px; max-width: none; }
+.upd-meta { display: flex; align-items: center; gap: 8px; }
+.upd-title { font-size: 15.5px; font-weight: 600; margin-top: 6px; }
+.upd-text { margin: 6px 0 0; font-size: 13.5px; color: var(--mut); }
+@media (max-width: 600px) { .upd-wrap { padding: 24px 14px 60px; } .upd-head h1 { font-size: 22px; } }

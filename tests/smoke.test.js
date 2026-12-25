@@ -402,6 +402,12 @@ test('news bell is on public pages and news list is well-formed', () => {
   assert.ok(fs.existsSync(path.join(ROOT, 'public', 'news-bell.svg')), 'bell icon file exists');
   const news = require('../public/news.json');
   assert.ok(news.items.some(i => i.title.includes('График обновлений')), 'update schedule is announced');
+  assert.ok(fs.existsSync(path.join(ROOT, 'public', 'updates.html')), 'full update timeline page exists');
+  const upd = fs.readFileSync(path.join(ROOT, 'public', 'js', 'updates.js'), 'utf8');
+  assert.match(upd, /api\/health/, 'update page shows live server status');
+  assert.match(upd, /news\.json/, 'update page reads the release list');
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /app\.get\('\/updates'/, 'updates page is routed');
   assert.match(js, /news_seen/, 'read state is kept in localStorage');
   assert.match(js, /i\.audience !== 'owner'/, 'admin-only notes are filtered out for everyone else');
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');

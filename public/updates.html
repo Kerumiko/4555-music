@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>График обновлений сайта — 4555</title>
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="page-updates">
+  <main class="upd-wrap">
+    <header class="upd-head">
+      <div>
+        <a class="upd-back" href="/app">← В панель</a>
+        <h1>График обновлений сайта</h1>
+        <p class="muted">Что менялось и когда. Все релизы по дням, от новых к старым.</p>
+      </div>
+      <div class="upd-status" id="updStatus">Проверяем статус…</div>
+    </header>
+
+    <div class="upd-bar">
+      <div class="upd-link">Рабочий адрес: <a href="https://77-221-143-59.nip.io/app">https://77-221-143-59.nip.io</a></div>
+      <div class="upd-filters" id="updFilters">
+        <button class="sm primary" type="button" data-upd-filter="all">Все обновления</button>
+        <button class="sm" type="button" data-upd-filter="site">Сайт и доступность</button>
+        <button class="sm" type="button" data-upd-filter="feature">Новое и дизайн</button>
+      </div>
+    </div>
+
+    <div class="upd-timeline" id="updTimeline"><div class="empty">Загрузка графика…</div></div>
+  </main>
+  <script src="/js/common.js?v=__ASSET_VERSION__" defer></script>
+  <script src="/js/updates.js?v=__ASSET_VERSION__" defer></script>
+</body>
+</html>

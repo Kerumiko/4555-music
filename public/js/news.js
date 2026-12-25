@@ -64,7 +64,7 @@
     }
     if (timeline) {
       timeline.innerHTML = '<div class="tl-head"><b>График обновлений</b>' +
-        '<a href="https://77-221-143-59.nip.io/app" target="_blank" rel="noopener">Рабочий адрес ↗</a></div>' +
+        '<a href="/updates">Вся история ↗</a></div>' +
         '<div class="tl-ver" id="newsVersion">версия…</div>' +
         [...byDay.entries()].map(([d, arr]) => `
           <div class="tl-day"><span class="tl-date">${esc(d)}</span><span class="tl-dots">${

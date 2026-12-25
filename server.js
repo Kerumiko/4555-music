@@ -582,6 +582,7 @@ app.get('/app', (req, res) => {
   sendHtml(res, 'app.html');
 });
 app.get('/order', (req, res) => sendHtml(res, 'order.html'));
+app.get('/updates', (req, res) => sendHtml(res, 'updates.html'));
 // Тестовый оверлей ИИ-аватара для Warudo/OBS (Busy Source / Browser Source).
 app.get('/avatar', (req, res) => sendHtml(res, 'avatar.html'));
 // Юридические страницы для проверки расширения Twitch (EULA и политика).
