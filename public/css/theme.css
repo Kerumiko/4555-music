@@ -2829,6 +2829,8 @@ body.page-app .ava-badge {
   background: linear-gradient(135deg, #ffe3ec, #d982ad); color: #3b1230;
 }
 body.page-app .avatar-ctrl .field.check { flex: none; font-size: 13.5px; }
+body.page-app .avatar-say { flex-wrap: nowrap; }
+body.page-app .avatar-say input { flex: 1 1 auto; min-width: 0; }
 
 /* График обновлений в колокольчике */
 .news-timeline { padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface-2); }

@@ -700,9 +700,13 @@
               <span class="ava-badge">Ая</span>
               <div class="grow">
                 <div class="tool-name">ИИ-аватар Ая</div>
-                <div class="muted">Смотрит эфир, слышит голос и отвечает в чат и оверлей</div>
+                <div class="muted">Отвечает голосом: модель показывает Warudo, голос идёт в OBS</div>
               </div>
               <label class="field check"><input id="setAvatarEnabled" type="checkbox"> Включить</label>
+            </div>
+            <div class="row between mt avatar-say">
+              <input id="avatarSayInput" placeholder="Написать Ае: например «как дела?»" maxlength="200" autocomplete="off" aria-label="Сообщение Ае">
+              <button class="sm" id="btnAvatarSay" type="button">Сказать</button>
             </div>
             <div class="row between mt">
               <label class="field check"><input id="setAvatarAuto" type="checkbox"> Авто-реплики, когда я не у экрана</label>

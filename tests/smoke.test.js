@@ -689,6 +689,9 @@ test('avatar brain has persona, memory, safe web lookup and emotion commands', (
   const appUi = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
   assert.match(appUi, /setAvatarEnabled/, 'tools screen has an avatar toggle');
   assert.match(appUi, /btnAvatarTest/, 'tools screen can test a line');
+  assert.match(appUi, /btnAvatarSay/, 'tools screen can talk to Aya directly');
+  const appHtml = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(appHtml, /id="avatarSayInput"/, 'Aya dialog has a message input');
 });
 
 test('owner can audit an account sessions and messages', () => {

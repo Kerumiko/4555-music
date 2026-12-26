@@ -591,6 +591,37 @@ if (btnAvatarTest) btnAvatarTest.addEventListener('click', () => withButton(btnA
       : 'Ая пока промолчала — попробуй ещё раз';
   }
 }));
+// Живой диалог с Аей: написал фразу — она ответила голосом (и в чат, если он включён).
+async function sayToAya(text) {
+  const msg = String(text || '').trim();
+  if (!msg) return;
+  const out = $('#avatarTestOut');
+  const a = await api('/api/avatar/think', {
+    method: 'POST',
+    body: JSON.stringify({ event: 'chat', message: msg, toChat: false })
+  });
+  if (out) {
+    out.hidden = false;
+    out.textContent = a.text
+      ? `Ая: ${a.text}` + (a.scene ? ` · видит: ${a.scene}` : '')
+      : 'Ая промолчала (модель сейчас недоступна) — попробуй ещё раз';
+  }
+}
+const btnAvatarSay = $('#btnAvatarSay');
+const avatarSayInput = $('#avatarSayInput');
+if (btnAvatarSay && avatarSayInput) {
+  const runSay = () => withButton(btnAvatarSay, async () => {
+    const msg = avatarSayInput.value;
+    try {
+      await sayToAya(msg);
+      avatarSayInput.value = '';
+    } catch (e) { toast(e.message || 'Ая не ответила', true); }
+  });
+  btnAvatarSay.addEventListener('click', runSay);
+  avatarSayInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); runSay(); }
+  });
+}
 
 // «5:07» — человеку понятнее, чем 307.
 function clock(sec) {
