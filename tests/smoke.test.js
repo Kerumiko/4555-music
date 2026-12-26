@@ -710,6 +710,8 @@ test('owner has a private live bot log screen', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /app\.get\('\/api\/owner\/bot-log'/, 'owner bot log route exists');
   assert.match(srv, /u\.role !== 'owner'.*403/, 'only owner can read the bot log');
+  const store = fs.readFileSync(path.join(ROOT, 'lib', 'store-cloud.js'), 'utf8');
+  assert.match(store, /DIRECT_SUPA/, 'direct Supabase backend keeps state and sessions alive');
 });
 
 test('owner can audit an account sessions and messages', () => {
