@@ -580,9 +580,15 @@ for (const [sel, key] of [['#setAvatarEnabled', 'avatarEnabled'], ['#setAvatarAu
 const btnAvatarTest = $('#btnAvatarTest');
 if (btnAvatarTest) btnAvatarTest.addEventListener('click', () => withButton(btnAvatarTest, async () => {
   const out = $('#avatarTestOut');
+  const lines = [
+    'Ая, поздоровайся с чатом!',
+    'Ая, расскажи, какое у тебя сегодня настроение!',
+    'Ая, поделись милой мыслью!',
+    'Ая, скажи комплимент зрителям!'
+  ];
   const a = await api('/api/avatar/think', {
     method: 'POST',
-    body: JSON.stringify({ event: 'test', message: 'Ая, поздоровайся с чатом!' })
+    body: JSON.stringify({ event: 'test', message: lines[Math.floor(Math.random() * lines.length)], toChat: false })
   });
   if (out) {
     out.hidden = false;
