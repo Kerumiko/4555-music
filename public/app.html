@@ -511,8 +511,27 @@
           <button type="button" class="on" data-owner-tab="overview">Обзор</button>
           <button type="button" data-owner-tab="support">Поддержка <span class="badge owner-sup-badge" id="ownerSupBadge" hidden>0</span></button>
           <button type="button" data-owner-tab="users">Пользователи</button>
+          <button type="button" data-owner-tab="bots">Журнал ботов</button>
           <button type="button" data-owner-tab="system">Система</button>
         </nav>
+
+        <div class="owner-pane" data-owner-pane="bots" hidden>
+          <div class="panel">
+            <div class="panel-title row between">Журнал ботов <span class="muted">видно только тебе</span></div>
+            <div class="hint" style="margin-top:0">Всё, что обрабатывают сайт и проверщик: взятый трек, вердикт, отмена, скип, ответ ИИ и ошибки. Обновляется сам раз в 5 секунд.</div>
+            <div class="row between mt">
+              <div class="mo-filters" id="botLogFilters">
+                <button class="sm primary" type="button" data-blog="all">Все</button>
+                <button class="sm" type="button" data-blog="check">Проверка</button>
+                <button class="sm" type="button" data-blog="cancel">Отмена и скип</button>
+                <button class="sm" type="button" data-blog="ai">ИИ</button>
+                <button class="sm" type="button" data-blog="error">Ошибки</button>
+              </div>
+              <button class="sm" id="btnBotLogRefresh" type="button">Обновить</button>
+            </div>
+            <div class="bot-log mt" id="botLog"><div class="empty">Загрузка…</div></div>
+          </div>
+        </div>
 
         <div class="owner-pane" data-owner-pane="overview">
         <div class="panel role-mode" id="roleModeWrap" hidden>

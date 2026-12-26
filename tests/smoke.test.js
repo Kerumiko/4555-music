@@ -700,6 +700,18 @@ test('avatar brain has persona, memory, safe web lookup and emotion commands', (
   assert.match(mem, /avatar:fact:/, 'internet facts are cached');
 });
 
+test('owner has a private live bot log screen', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
+  assert.match(html, /data-owner-tab="bots"/, 'admin has a bot log tab');
+  assert.match(html, /id="botLog"/, 'bot log panel exists');
+  const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
+  assert.match(ui, /\/api\/owner\/bot-log/, 'owner log is loaded from a dedicated endpoint');
+  assert.match(ui, /setInterval\(loadBotLog, 5000\)/, 'log refreshes automatically');
+  const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
+  assert.match(srv, /app\.get\('\/api\/owner\/bot-log'/, 'owner bot log route exists');
+  assert.match(srv, /u\.role !== 'owner'.*403/, 'only owner can read the bot log');
+});
+
 test('owner can audit an account sessions and messages', () => {
   const srv = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
   assert.match(srv, /\/api\/admin\/account\/audit/, 'audit endpoint exists');

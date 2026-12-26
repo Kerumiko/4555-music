@@ -787,6 +787,29 @@ app.post('/api/mfa/verify', wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// Полный журнал работы ботов — ТОЛЬКО владельцу. Собирает живые строки
+// сайта и deep-агента, чтобы создатель видел всё: что взяли, проверили,
+// отменили, скипнули, что ответил ИИ и где была ошибка.
+app.get('/api/owner/bot-log', wrap(async (req, res) => {
+  const u = currentUser(req);
+  if (!u || u.role !== 'owner') return res.status(403).json({ error: 'Только для владельца' });
+  const { execFile } = require('node:child_process');
+  const limit = Math.max(20, Math.min(400, Number(req.query.n) || 160));
+  const run = unit => new Promise(resolve => {
+    execFile('journalctl', ['-u', unit, '-n', String(limit), '--no-pager', '-o', 'short-iso'],
+      { timeout: 4000, maxBuffer: 512 * 1024 }, (err, out) => resolve({ unit, text: err ? '' : String(out || '') }));
+  });
+  const [site, deep] = await Promise.all([run('4555'), run('4555-deep')]);
+  const parse = (text, src) => text.split('\n').filter(Boolean).map(line => {
+    const m = line.match(/^(\S+)\s+\S+\s+(.+)$/);
+    return { at: m ? m[1] : '', src, text: m ? m[2] : line };
+  });
+  const lines = [...parse(site.text, 'сайт'), ...parse(deep.text, 'проверщик')]
+    .filter(x => !/systemd\[1\]:|Stopping |Started |Deactivated |Consumed /.test(x.text))
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  res.json({ ok: true, lines: lines.slice(-limit), at: Date.now() });
+}));
+
 // Проверка живости без ключа и без сессии. Раньше healthCheckPath указывал
 // на /api/player/state — после ужесточения проверки ключа это сломало бы
 // healthcheck Render.

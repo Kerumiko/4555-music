@@ -1215,10 +1215,61 @@ document.addEventListener('click', e => {
     nav.querySelectorAll('[data-owner-tab]').forEach(b => b.classList.toggle('on', b.dataset.ownerTab === id));
     document.querySelectorAll('#sec-owner [data-owner-pane]').forEach(p => { p.hidden = p.dataset.ownerPane !== id; });
   };
+  let botLogTimer = null;
+  let botLogFilter = 'all';
+  let botLogLines = [];
+  function paintBotLog() {
+    const box = $('#botLog');
+    if (!box) return;
+    const match = x => {
+      const t = x.text.toLowerCase();
+      if (botLogFilter === 'check') return /взял|итог|вердикт|провер|кадр|глаза|слух/.test(t);
+      if (botLogFilter === 'cancel') return /отмен|скип|снят|возвращ|reject|refund|вернул/.test(t);
+      if (botLogFilter === 'ai') return /ая|avatar|ai-chat|нvidia|nvidia|ответ/.test(t);
+      if (botLogFilter === 'error') return /ошибк|err|fail|warn|не удал|503|429|403/.test(t);
+      return true;
+    };
+    const list = botLogLines.filter(match);
+    box.innerHTML = list.length ? list.map(x =>
+      `<div class="bot-log-line"><time>${esc(x.at)}</time><span class="bot-log-src">${esc(x.src)}</span><span>${esc(x.text)}</span></div>`
+    ).join('') : '<div class="empty">Строк по этому фильтру пока нет.</div>';
+    box.scrollTop = box.scrollHeight;
+  }
+  async function loadBotLog() {
+    const box = $('#botLog');
+    if (!box) return;
+    try {
+      const d = await api('/api/owner/bot-log?n=160');
+      botLogLines = Array.isArray(d.lines) ? d.lines : [];
+      paintBotLog();
+    } catch (e) { box.innerHTML = `<div class="empty">Не удалось загрузить журнал: ${esc(e.message)}</div>`; }
+  }
+  const filters = $('#botLogFilters');
+  if (filters) filters.addEventListener('click', e => {
+    const b = e.target.closest('button[data-blog]');
+    if (!b) return;
+    botLogFilter = b.dataset.blog;
+    filters.querySelectorAll('button').forEach(x => x.classList.toggle('primary', x === b));
+    paintBotLog();
+  });
+  const refresh = $('#btnBotLogRefresh');
+  if (refresh) refresh.addEventListener('click', loadBotLog);
+
   nav.addEventListener('click', e => {
     const b = e.target.closest('[data-owner-tab]');
-    if (b) apply(b.dataset.ownerTab);
+    if (!b) return;
+    apply(b.dataset.ownerTab);
+    clearInterval(botLogTimer);
+    if (b.dataset.ownerTab === 'bots') {
+      loadBotLog();
+      botLogTimer = setInterval(loadBotLog, 5000);
+    }
   });
+  if (location.hash === '#owner-bots') {
+    apply('bots');
+    loadBotLog();
+    botLogTimer = setInterval(loadBotLog, 5000);
+  }
   // Счётчик непрочитанных обращений дублируем на вкладку «Поддержка», чтобы
   // его было видно, даже когда открыта другая вкладка админки.
   const src = $('#supportBadge');
