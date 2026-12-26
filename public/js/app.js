@@ -469,11 +469,6 @@ function paintConnectedTools() {
   const box = $('#libList');
   if (!box) return;
   const rows = [];
-  if (libItems.rating) {
-    rows.push(`<div class="li"><span class="li-t"><span class="li-n">Рейтинг заказов</span>` +
-      `<span class="li-s">Виджет · добавлено</span></span>` +
-      `<button class="sm" type="button" data-lib="rating" data-on="1">Отключить</button></div>`);
-  }
   if (libActiveFrame !== 'none') {
     rows.push(`<div class="li"><span class="li-t"><span class="li-n">${esc(LIB_NAMES[libActiveFrame] || libActiveFrame)}</span>` +
       `<span class="li-s">Рамка · используется в плеере</span></span>` +
@@ -504,18 +499,6 @@ function paintConnectedTools() {
         status.textContent = `${LIB_NAMES[id] || id} · используется`;
       } else if (status) status.remove();
     });
-    const ratingCard = catalog.querySelector('[data-shop-open="rating"]');
-    if (ratingCard) {
-      let badge = ratingCard.querySelector('.tool-state');
-      if (libItems.rating) {
-        if (!badge) {
-          badge = document.createElement('span');
-          badge.className = 'tag clean tool-state';
-          badge.textContent = 'Добавлено';
-          ratingCard.querySelector('.tool-body').append(badge);
-        }
-      } else if (badge) badge.remove();
-    }
   }
 }
 async function loadLibrary() {

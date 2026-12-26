@@ -775,14 +775,6 @@
               </div>
               <button class="sm" type="button" data-lib="none">Выбрать</button>
             </article>
-            <article class="panel shop-tile" data-cat="widget" data-shop-open="rating">
-              <div class="tool-preview"><img src="/panels/rating-panel.png" alt="Пример виджета Рейтинг заказов"></div>
-              <div class="tool-body">
-                <div class="tool-name">Рейтинг заказов</div>
-                <div class="muted">Виджет для OBS и панели Twitch</div>
-              </div>
-              <button class="sm" type="button" data-shop-open="rating">Открыть</button>
-            </article>
             <article class="panel shop-tile" data-cat="widget" data-shop-open="packs">
               <div class="tool-preview"><img src="/panels/random-reward-preview.svg" alt="Пример рандом-награды"></div>
               <div class="tool-body">
@@ -977,7 +969,7 @@
             <div class="mo-list mt" id="myOrders"><div class="empty">Загрузка…</div></div>
             <div class="row center mt" id="moMoreWrap" hidden><button class="sm" id="moMore" type="button">Показать ещё</button></div>
           </div>
-          <div class="panel cab-wide" id="myRatingPanel">
+          <div class="panel cab-wide" id="myRatingPanel" hidden>
             <div class="mo-head">
               <div class="mo-rating">
                 <div class="mo-rank" id="myRatingPlace">—</div>
@@ -1013,7 +1005,7 @@
     <div class="ss-body">
     <div class="msg" id="shopMsg2" role="alert" aria-live="polite"></div>
 
-    <section class="ss-detail" id="shopDetail-rating" hidden>
+    <section class="ss-detail" id="shopDetail-rating" hidden disabled>
       <div class="ss-head">
         <div class="ss-head-t">
           <div class="shop-tile-top"><span class="muted">Виджет · только стримеры</span></div>

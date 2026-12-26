@@ -692,6 +692,12 @@ test('avatar brain has persona, memory, safe web lookup and emotion commands', (
   assert.match(appUi, /btnAvatarSay/, 'tools screen can talk to Aya directly');
   const appHtml = fs.readFileSync(path.join(ROOT, 'public', 'app.html'), 'utf8');
   assert.match(appHtml, /id="avatarSayInput"/, 'Aya dialog has a message input');
+  const catalog = appHtml.slice(appHtml.indexOf('id="toolsCatalogGrid"'), appHtml.indexOf('id="toolsConnected"') > 0 ? appHtml.indexOf('id="toolsCatalogGrid"') + 6000 : appHtml.length);
+  assert.ok(!catalog.includes('data-shop-open="rating"'), 'disabled rating widget is not offered in tools catalog');
+  const mem = fs.readFileSync(path.join(ROOT, 'lib', 'avatar-memory.cjs'), 'utf8');
+  assert.match(mem, /SUPABASE_SERVICE_ROLE_KEY/, 'avatar memory uses Supabase superbase');
+  assert.match(mem, /avatar:mem:/, 'dialogue memory is stored per channel');
+  assert.match(mem, /avatar:fact:/, 'internet facts are cached');
 });
 
 test('owner can audit an account sessions and messages', () => {
