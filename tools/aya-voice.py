@@ -115,8 +115,22 @@ def worker(cfg, voice, syn, q):
             log(cfg, 'ошибка озвучки: %r' % (e,))
 
 
+def minimize_console():
+    # Свёрнутое окно консоли остаётся в списке «Захвата звука приложения» OBS,
+    # но не мешает на экране.
+    try:
+        import ctypes
+        hwnd = ctypes.windll.kernel32.GetConsoleWindow()
+        if hwnd:
+            ctypes.windll.user32.ShowWindow(hwnd, 6)
+    except Exception:
+        pass
+
+
 def run(cfg):
     import websocket
+    if cfg.get('minimize', True):
+        minimize_console()
     url = cfg.get('url') or 'wss://77-221-143-59.nip.io/ws'
     token = cfg.get('token') or ''
     if not token:
