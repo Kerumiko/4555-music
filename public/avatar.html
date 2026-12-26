@@ -3,18 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ИИ-аватар · тест</title>
+  <title>Ая · голос</title>
   <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body class="page-avatar">
-  <div class="av-stage" id="avStage">
-    <div class="av-face" id="avFace" aria-hidden="true">
-      <div class="av-eyes"><i></i><i></i></div>
-      <div class="av-mouth"></div>
-    </div>
-    <div class="av-bubble" id="avBubble" hidden></div>
-    <div class="av-meta" id="avMeta">Подключение…</div>
-  </div>
+  <!-- Служебная страница-приёмник реплик Аи. В OBS больше не используется:
+       модель показывает Warudo (Spout), голос озвучивает локальный мост
+       tools/aya-voice.py. Здесь только статус для ручной проверки в браузере. -->
+  <div class="av-status" id="avStatus" aria-live="polite">Подключение…</div>
   <script src="/js/avatar.js"></script>
 </body>
 </html>
