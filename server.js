@@ -75,7 +75,7 @@ async function main() {
   }
 
   const loginLimiter = new LoginLimiter({ backend: createStoreBackend(store, 'authLimits') });
-  const { mountQueue, ensurePlayerAlias, ensurePlayerKey, playerAliasOf, resolvePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile } = require('./lib/queue');
+  const { mountQueue, ensurePlayerAlias, ensurePlayerKey, playerAliasOf, resolvePlayerKey, setBotEnabled, settingsFor: queueSettings, saveUsettings: queueSaveSettings, allUsettings, pinProfileSettings: queuePinProfile, setPlayerDisabled } = require('./lib/queue');
   const twitchRewards = require('./lib/twitch-rewards');
   // Сохранённые выкупы Twitch поднимаем ДО mountQueue: стартовая чистка
   // очереди вызывает хуки возврата, и они должны найти запись выкупа.
@@ -1184,7 +1184,7 @@ app.post('/api/owner/channel-disconnect', wrap(async (req, res) => {
   const uid = String(req.body.userId || '').trim();
   const text = String(req.body.text || '').trim().slice(0, 280);
   if (!uid) return res.status(400).json({ error: 'Нужен userId' });
-  const disabled = queue.setPlayerDisabled(uid, true);
+  const disabled = setPlayerDisabled(uid, true);
   let chat = false, chatError = '';
   if (text) {
     try { chat = !!(await twitchRewards.sendChat(uid, text)); }

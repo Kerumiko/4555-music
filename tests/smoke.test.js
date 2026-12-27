@@ -646,7 +646,8 @@ test('library and shop are merged into one tools screen with frame previews', ()
   assert.match(shop, /id="toolsConnected"[\s\S]*id="libList"/, 'connected tools section exists');
   assert.match(shop, /id="toolsCatalog"[\s\S]*class="tool-preview"/, 'catalog has real previews');
   assert.match(shop, /data-tool-frame="gold"[\s\S]*frame-gold\.svg/, 'frames preview their images');
-  assert.match(shop, /data-shop-open="rating"[\s\S]*panels\/rating-panel\.png/, 'widget preview uses a real screenshot');
+  assert.match(shop, /data-shop-open="packs"[\s\S]*panels\/random-reward-preview\.svg/, 'widget preview uses a real screenshot');
+  assert.ok(!shop.includes('data-shop-open="rating"'), 'the rating widget stays disabled until it is fixed');
   assert.ok(!/shop-tile-logo|покупка не нужна|Подключение в один клик/.test(shop),
     'placeholder letters and repeated free copy are gone');
   const ui = fs.readFileSync(path.join(ROOT, 'public', 'js', 'app.js'), 'utf8');
