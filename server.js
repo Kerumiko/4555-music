@@ -1175,6 +1175,23 @@ app.post('/api/bot/global-toggle', (req, res) => {
   res.json({ ok: true, globalEnabled: botCfg.enabled });
 });
 
+// Владелец может отключить плеер конкретного канала и написать в его чат.
+// Работает внутри процесса сервера, где уже загружены токены Twitch.
+app.post('/api/owner/channel-disconnect', wrap(async (req, res) => {
+  const u = currentUser(req);
+  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только для владельца' });
+  const uid = String(req.body.userId || '').trim();
+  const text = String(req.body.text || '').trim().slice(0, 280);
+  if (!uid) return res.status(400).json({ error: 'Нужен userId' });
+  const disabled = queue.setPlayerDisabled(uid, true);
+  let chat = false, chatError = '';
+  if (text) {
+    try { chat = !!(await twitchRewards.sendChat(uid, text)); }
+    catch (e) { chatError = e.message; }
+  }
+  res.json({ ok: true, disabled, chat, chatError });
+}));
+
 // Сетевой адрес OBS (wss-туннель). Читает и меняет только владелец в панели.
 // Локальный агент публикует адрес через отдельный узкий маршрут ниже — так
 // ключ бота не даёт ни читать настройки, ни трогать чужие маршруты владельца.
