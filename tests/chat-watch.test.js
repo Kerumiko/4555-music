@@ -1,7 +1,7 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { applySnapshot, recordJoins, pruneAbsent } = require('../lib/chat-watch.cjs');
+const { applySnapshot, recordJoins, pruneAbsent, isBotLogin } = require('../lib/chat-watch.cjs');
 
 const viewers = names => names.map(n => ({ user_login: n, user_name: n.toUpperCase() }));
 
@@ -64,4 +64,24 @@ test('очистка пустой/битой записи не падает', ()
   assert.equal(pruneAbsent(null), 0);
   assert.equal(pruneAbsent({}), 0);
   assert.equal(pruneAbsent({ seen: { x: { last: 1 } } }), 1);
+});
+
+test('боты сторонних сервисов не попадают в монитор и вычищаются из истории', () => {
+  assert.equal(isBotLogin('StreamElements'), true);
+  assert.equal(isBotLogin('Quantum075Bot'), true);
+  assert.equal(isBotLogin('bytemate'), true);
+  assert.equal(isBotLogin('alice'), false);
+  const rec = {
+    seen: {
+      alice: { name: 'Alice', first: 100, last: 100 },
+      streamelements: { name: 'StreamElements', first: 100, last: 100 },
+      quantum075bot: { name: 'Quantum075Bot', first: 100, last: 100 }
+    },
+    joins: [{ name: 'StreamElements', at: 100 }, { name: 'alice', at: 100 }],
+    present: []
+  };
+  assert.equal(applySnapshot(rec, viewers(['alice', 'streamelements', 'tune2livebot', 'Quantum075Bot']), 1000), 0);
+  assert.deepEqual(Object.keys(rec.seen), ['alice']);
+  assert.deepEqual(rec.present, ['alice']);
+  assert.deepEqual(rec.joins.map(j => j.name), ['alice']);
 });
