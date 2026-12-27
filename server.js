@@ -1178,8 +1178,9 @@ app.post('/api/bot/global-toggle', (req, res) => {
 // Владелец может отключить плеер конкретного канала и написать в его чат.
 // Работает внутри процесса сервера, где уже загружены токены Twitch.
 app.post('/api/owner/channel-disconnect', wrap(async (req, res) => {
+  const botKeyOk = !!BOT_KEY && safeEqualStr(req.get('x-bot-key') || '', BOT_KEY);
   const u = currentUser(req);
-  if (!u || !isOwner(u)) return res.status(403).json({ error: 'Только для владельца' });
+  if (!botKeyOk && (!u || !isOwner(u))) return res.status(403).json({ error: 'Только для владельца' });
   const uid = String(req.body.userId || '').trim();
   const text = String(req.body.text || '').trim().slice(0, 280);
   if (!uid) return res.status(400).json({ error: 'Нужен userId' });
